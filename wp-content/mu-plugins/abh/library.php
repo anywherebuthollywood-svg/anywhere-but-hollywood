@@ -1161,11 +1161,11 @@ function abh_loop_nav_markup( $args = array() ) {
 	$someday_n = isset( $counts['unwatched'] ) ? (int) $counts['unwatched'] : 0;
 	$saw_n     = isset( $counts['watched'] ) ? (int) $counts['watched'] : 0;
 	$html = '<nav class="' . esc_attr( $class ) . '" aria-label="' . esc_attr__( 'Picks and shelves', 'abh' ) . '">';
-	$html .= '<span class="abh-loop-nav-start">';
 	$search_mark = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'search' ) : '';
 	$html       .= '<a class="abh-loop-nav-search" href="#abh-header-search" aria-label="' . esc_attr__( 'Search', 'abh' ) . '">';
 	$html       .= $search_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	$html       .= '<span class="screen-reader-text">' . esc_html__( 'Search', 'abh' ) . '</span></a>';
+	$html .= '<span class="abh-loop-nav-scroll">';
 	if ( $picks_mode === 'link' ) {
 		if ( $guest ) {
 			$html .= $item( 'abh-loop-nav-picks', home_url( '/' ), __( 'Picks', 'abh' ), $is( 'picks' ) );
@@ -1179,9 +1179,6 @@ function abh_loop_nav_markup( $args = array() ) {
 	}
 	$feat = function_exists( 'abh_front_featured_list_url' ) ? abh_front_featured_list_url() : home_url( '/featured/' );
 	$html .= $item( 'abh-loop-nav-featured', $feat, __( 'Featured', 'abh' ), $is( 'featured' ) );
-	$html .= '</span>';
-	$html .= '<span class="abh-loop-nav-conjure"></span>';
-	$html .= '<span class="abh-loop-nav-end">';
 	$html .= $item( 'abh-loop-nav-someday', $someday, __( 'Someday Stack', 'abh' ), $is( 'someday' ), '', true, __( 'Someday', 'abh' ), $someday_n, 'is-gold' );
 	$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ), '', true, '', $saw_n, 'is-muted' );
 	$svc = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
@@ -1206,8 +1203,8 @@ function abh_loop_nav_cluster_css() {
 		. '.abh-loop-nav-tally.is-muted{color:#889;}'
 		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'
 		. '@media (max-width:720px){.abh-loop-nav-long{display:none;}.abh-loop-nav-short{display:inline;}}'
-		. '.abh-loop-nav-start,.abh-loop-nav-end{display:contents;}'
-		. '.abh-loop-nav-conjure,.abh-loop-nav-search{display:none;}';
+		. '.abh-loop-nav-scroll{display:contents;}'
+		. '.abh-loop-nav-search{display:none;}';
 }
 }
 
@@ -1254,7 +1251,7 @@ function abh_library_loop_head_css() {
 		. $nav . '{display:inline-flex!important;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-start;align-items:baseline!important;gap:28px;margin:0;padding:0;border:0;border-radius:0;background:transparent;max-width:none;overflow:visible;}'
 		. $item . ',' . $nav . ' a:link,' . $nav . ' a:visited{display:inline-flex!important;align-items:baseline;justify-content:flex-start;height:auto;padding:0 0 4px;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent!important;color:#7a8f9e!important;font-size:13px;font-weight:400;letter-spacing:0;line-height:1.2;text-transform:none;text-decoration:none;white-space:nowrap;box-shadow:none;cursor:pointer;transition:color .15s,border-color .15s;}'
 		. $nav . ' .abh-loop-nav-search{display:none!important;}'
-		. '@media (max-width:640px){' . $nav . ' .abh-loop-nav-search{display:inline-flex!important;align-items:center;padding-bottom:2px;color:#7a8f9e!important;}'
+		. '@media (max-width:640px){' . $nav . ' .abh-loop-nav-search{display:inline-flex!important;align-items:center;flex:0 0 auto;z-index:2;padding:0 10px 2px 0;color:#7a8f9e!important;background:#0e1a28;box-shadow:8px 0 10px 2px #0e1a28;}'
 		. $nav . ' .abh-loop-nav-search .abh-library-action-svg{display:block;width:18px;height:18px;}'
 		. $nav . ' .abh-loop-nav-search:hover,' . $nav . ' .abh-loop-nav-search:focus-visible{color:#F4C15A!important;}'
 		. '}'
@@ -1275,20 +1272,11 @@ function abh_library_loop_head_css() {
 		. '@media (max-width:63.9375em){'
 		. $head . ' .header-account-area{display:none!important;}'
 		. '}'
-		. '.abh-loop-nav-start,.abh-loop-nav-end{display:contents;}'
-		. '.abh-loop-nav-conjure{display:none;}'
+		. '.abh-loop-nav-scroll{display:contents;}'
 		. '@media (max-width:640px){'
-		. $nav . ':has(.abh-loop-nav-conjure:not(:empty)){overflow:hidden;align-items:center!important;gap:0;}'
-		. $nav . ':has(.abh-loop-nav-conjure:not(:empty)) .abh-loop-nav-start,'
-		. $nav . ':has(.abh-loop-nav-conjure:not(:empty)) .abh-loop-nav-end{display:flex;flex:1 1 0;min-width:0;align-items:center;gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
-		. $nav . ' .abh-loop-nav-start::-webkit-scrollbar,' . $nav . ' .abh-loop-nav-end::-webkit-scrollbar{display:none;}'
-		. $nav . ':has(.abh-loop-nav-conjure:not(:empty)) .abh-loop-nav-start{justify-content:flex-end;padding-right:8px;}'
-		. $nav . ':has(.abh-loop-nav-conjure:not(:empty)) .abh-loop-nav-end{justify-content:flex-start;padding-left:8px;}'
-		. $nav . ' .abh-loop-nav-conjure:empty{display:none;}'
-		. $nav . ' .abh-loop-nav-conjure:not(:empty){display:flex;flex:0 0 40px;align-items:center;justify-content:center;width:40px;height:40px;z-index:2;--abh-invite-chip:40px;}'
-		. $nav . ' .abh-loop-nav-conjure #abh-conjure-dock,' . $nav . ' .abh-loop-nav-conjure .abh-conjure-dock-open,' . $nav . ' .abh-loop-nav-conjure .abh-conjure-dock-wrap{width:40px;height:40px;flex:0 0 40px;}'
-		. $nav . ' .abh-loop-nav-conjure .abh-conjure-dock-mark{inset:4px;}'
-		. $nav . ' .abh-loop-nav-conjure .abh-conjure-dock-tooltip{display:none;}'
+		. $nav . '{overflow:hidden;align-items:center!important;gap:0;}'
+		. $nav . ' .abh-loop-nav-scroll{display:flex;flex:1 1 auto;min-width:0;align-items:center;gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
+		. $nav . ' .abh-loop-nav-scroll::-webkit-scrollbar{display:none;}'
 		. '}';
 }
 }
