@@ -88,7 +88,7 @@ async function dismissAdminEmailConfirm(page) {
 async function revealLibrarySort(page) {
   const summary = page.locator('.library-sort details.library-sort-menu > summary');
   const opt = page.locator('.library-sort a.library-sort-opt').first();
-  if ((await summary.count()) && !(await opt.isVisible())) {
+  if ((await summary.count()) && (await summary.isVisible()) && !(await opt.isVisible())) {
     await summary.click();
     await expect(opt).toBeVisible();
   }
@@ -122,6 +122,23 @@ async function tap(locator) {
 function mobileNav(page) {
   const width = page.viewportSize()?.width ?? 1280;
   return width <= 1023;
+}
+
+function phoneHeader(page) {
+  return (page.viewportSize()?.width ?? 1280) <= 640;
+}
+
+async function openHeaderSearch(page) {
+  if (!phoneHeader(page)) {
+    return page.locator('.header-library-invite form.abh-movie-search');
+  }
+  const tab = page.locator('a.abh-loop-nav-search').first();
+  await expect(tab).toBeVisible();
+  await tab.click();
+  await expect(page.locator('body')).toHaveClass(/is-abh-header-search/);
+  const search = page.locator('.abh-header-search-slot form.abh-movie-search');
+  await expect(search.locator('input[type="search"]')).toBeVisible();
+  return search;
 }
 
 async function drawerIsOpen(page) {
@@ -182,7 +199,9 @@ async function expectHeaderShelfLinks(page, { picks = true } = {}) {
   await expect(nav.getByRole('link', { name: 'Featured', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Streaming', exact: true })).toHaveCount(0);
-  const shelfOrder = await nav.locator('a').evaluateAll((els) => els.map((el) => (el.textContent || '').trim()));
+  const shelfOrder = await nav.locator('a').evaluateAll((els) =>
+    els.map((el) => ((el.querySelector('.abh-loop-nav-long') || el).textContent || '').trim())
+  );
   expect(shelfOrder.indexOf('Saw it')).toBeLessThan(shelfOrder.indexOf('Streaming services'));
   expect(shelfOrder.indexOf('Streaming services')).toBeLessThan(shelfOrder.indexOf('Pinboard'));
   if (picks) {
@@ -247,11 +266,21 @@ async function openDrawer(page) {
 async function clickFeaturedPoster(cell) {
   await cell.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
   const inner = cell.locator('a.abh-home-recent-poster-link');
-  if (await inner.count()) {
-    await inner.evaluate((el) => el.click());
+  const hasInner = (await inner.count()) > 0;
+  const click = () => (hasInner ? inner.evaluate((el) => el.click()) : cell.click());
+  const page = cell.page();
+  const before = page.url();
+  await click();
+  // A coarse pointer spends the first tap revealing the poster actions.
+  // A tap that already opened the film leaves this cell behind.
+  const left = await page.waitForURL((url) => url.href !== before, { timeout: 1500 }).then(() => true).catch(() => false);
+  if (left) {
     return;
   }
-  await cell.click();
+  const peeked = await cell.evaluate((el) => el.classList.contains('is-poster-peek')).catch(() => false);
+  if (peeked) {
+    await click();
+  }
 }
 
 async function openFirstWriteup(page) {
@@ -389,6 +418,8 @@ module.exports = {
   clickLibrarySort,
   revealLibraryAvail,
   mobileNav,
+  phoneHeader,
+  openHeaderSearch,
   openDrawer,
   closeDrawer,
   expectLibraryNav,

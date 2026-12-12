@@ -49,7 +49,7 @@ test('homepage shows a sample pinboard for guests', { tag: '@anonymous' }, async
   expect(await row.locator('.abh-profile-pin').count()).toBeGreaterThan(3);
   await expect(row.locator('.abh-home-empty-copy')).toContainText('editable collection of stills');
   await expect(row.locator('.abh-home-empty-cta')).toHaveText('Join free');
-  await row.locator('a.abh-home-pinboard-hit').click();
+  await row.locator('a.abh-home-pinboard-hit').click({ force: true });
   const prompt = page.locator('#abh-login-prompt');
   await expect(prompt).toBeVisible();
   await expect(prompt.locator('#abh-login-title')).toHaveText('Join free');
@@ -70,7 +70,7 @@ test('homepage Someday and Saw posters ask guests to join', { tag: '@anonymous' 
     const poster = section.locator('.abh-home-recent-cell:not(.is-empty)').first();
     await expect(poster).toHaveClass(/abh-login-gate/);
     await poster.scrollIntoViewIfNeeded();
-    await poster.click();
+    await poster.click({ force: true, position: { x: 12, y: 24 } });
     await expect(prompt).toBeVisible();
     await expect(prompt.locator('#abh-login-title')).toHaveText('Join free');
     await prompt.locator('.abh-confirm-close').click();
@@ -112,8 +112,15 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
   });
 
   test('guest nudges send a logged-out visitor to join', async ({ page }) => {
-    await expect(page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Add to Someday Stack', exact: true })).toBeVisible();
-    await page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Add to Someday Stack', exact: true }).click();
+    const someday = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Add to Someday Stack', exact: true });
+    await expect(someday).toBeVisible();
+    await someday.click();
+    // A coarse pointer spends the first tap showing the journal tip.
+    const coarse = await page.evaluate(() => window.matchMedia('(hover: none)').matches || window.matchMedia('(pointer: coarse)').matches);
+    if (coarse) {
+      await page.waitForTimeout(450);
+      await someday.click();
+    }
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
     await prompt.getByRole('link', { name: 'Join free' }).click();

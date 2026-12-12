@@ -59,6 +59,48 @@ async function waitForJournalSave(page, journal) {
   await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeHidden();
 }
 
+function watchMovieReload(page) {
+  if (!/\/movie\//.test(new URL(page.url()).pathname)) {
+    return Promise.resolve();
+  }
+  // Movie-page saves reload after the stack sparkle, and a navigation started
+  // before that reload is aborted. The page that is still opening fires its
+  // own load first, so wait for the document that replaces the marked one.
+  let armed = false;
+  let sawLoad = false;
+  let settled = false;
+  const ready = page.evaluate(() => {
+    window.__abhReloadMark = true;
+  }).then(() => {
+    armed = true;
+  }).catch(() => null);
+
+  return new Promise((resolve) => {
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      page.off('load', onLoad);
+      resolve(value);
+    };
+    const consider = async () => {
+      if (settled || !armed || !sawLoad) return;
+      const marked = await page.evaluate(() => window.__abhReloadMark === true).catch(() => null);
+      if (marked === false) {
+        await page.waitForLoadState('domcontentloaded').catch(() => null);
+        finish();
+      }
+    };
+    const onLoad = () => {
+      sawLoad = true;
+      consider();
+    };
+    const timer = setTimeout(() => finish(null), 15_000);
+    page.on('load', onLoad);
+    ready.then(() => consider());
+  });
+}
+
 async function saveJournalInplace(page, sheet) {
   const journal = sheet || journalSheet(page);
   const save = journal.locator('.abh-library-inplace-save');
@@ -68,13 +110,16 @@ async function saveJournalInplace(page, sheet) {
     const posted = res.request().postData() || '';
     return posted.includes('action=abh_save_library');
   }, { timeout: 15_000 });
+  const reloaded = watchMovieReload(page);
   await save.evaluate((el) => el.click());
   await pending;
   await page.waitForLoadState('domcontentloaded').catch(() => {});
   await waitForJournalSave(page, journal);
+  await reloaded;
 }
 
 module.exports = {
+  watchMovieReload,
   journalSheet,
   inplaceCard,
   inplaceWatchRow,

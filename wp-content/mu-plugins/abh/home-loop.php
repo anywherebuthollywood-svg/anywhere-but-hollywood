@@ -1484,9 +1484,10 @@ html[data-abh-theme="dark"] .abh-featured-pages span.page-numbers.current,
 html[data-abh-theme="dark"] .abh-featured-pages span.page-numbers.dots,
 .abh-featured-pages span.page-numbers.dots{border:0!important;padding:.4rem .35rem;background:transparent!important;color:#9fb2bd!important;opacity:1;}
 @media screen and (max-width:900px){
-html.abh-front-page,body.abh-front-page,.abh-front-page #page,.abh-front-page #page.site{overflow-x:hidden;}
-.abh-front-page main.abh-front-main{overflow-x:hidden!important;}
+html.abh-front-page,body.abh-front-page,.abh-front-page #page,.abh-front-page #page.site{overflow-x:clip;}
+.abh-front-page main.abh-front-main{overflow-x:clip!important;}
 .abh-front-page .abh-home-row-hit{pointer-events:none;}
+.abh-front-page .abh-home-pinboard .abh-home-row-hit{pointer-events:auto;}
 .abh-front-page .abh-home-row-board{
   min-width:0;
   width:100%;
@@ -1500,7 +1501,8 @@ html.abh-front-page,body.abh-front-page,.abh-front-page #page,.abh-front-page #p
   pointer-events:auto;
   scrollbar-width:thin;
 }
-.abh-front-page .abh-home-row-board > .abh-home-recent-row{
+.abh-front-page .abh-home-row-board > .abh-home-recent-row,
+.abh-front-page .abh-home-recent-sample > .abh-home-recent-row{
   display:flex!important;
   flex-wrap:nowrap!important;
   align-items:flex-start;

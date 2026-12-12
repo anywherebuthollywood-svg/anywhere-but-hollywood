@@ -2962,7 +2962,10 @@ function abh_conjure_keyword_list( $post_id ) {
 		return array();
 	}
 	if ( metadata_exists( 'post', $post_id, 'cf_keywords' ) ) {
-		return abh_conjure_parse_keyword_csv( get_post_meta( $post_id, 'cf_keywords', true ) );
+		$stored = abh_conjure_parse_keyword_csv( get_post_meta( $post_id, 'cf_keywords', true ) );
+		if ( $stored ) {
+			return $stored;
+		}
 	}
 	$tmdb = '';
 	if ( function_exists( 'abh_tmdb_id_from_movie' ) ) {
@@ -3328,7 +3331,9 @@ function abh_conjure_terms_for_post( $post_id ) {
 	if ( $runtime >= 140 ) {
 		$terms['an-epic-sit'] = 'an epic sit';
 	}
-	if ( $lang !== '' && $lang !== 'en' ) {
+	$spoken = strtolower( (string) get_post_meta( $post_id, 'cf_spoken_languages', true ) );
+	$speaks_english = (bool) preg_match( '/\benglish\b/', $spoken );
+	if ( $lang !== '' && $lang !== 'en' && ! $speaks_english ) {
 		$terms['nobody-speaks-english'] = 'nobody speaks english';
 	}
 	$term_cache[ $post_id ] = $terms;

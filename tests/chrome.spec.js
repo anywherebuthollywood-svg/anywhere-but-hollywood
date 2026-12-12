@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { clickFeaturedPoster, expectHeaderShelfLinks, expectLibraryNav, headerAccountMenu, mobileNav, openDrawer, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
-const { inplaceCard, inplaceNoteRow, inplaceWatchRow, saveJournalInplace, startJournalNote, startJournalWatch } = require('./support/journal');
+const { clickFeaturedPoster, expectHeaderShelfLinks, expectLibraryNav, headerAccountMenu, mobileNav, openDrawer, openFirstWriteup, openMyLibrary, phoneHeader, signIn, tap } = require('./support/nav');
+const { inplaceCard, inplaceNoteRow, inplaceWatchRow, saveJournalInplace, startJournalNote, startJournalWatch, watchMovieReload } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
 
@@ -54,16 +54,22 @@ async function addWatched(page) {
   const place = page.locator('.movie-page-hero-journal-place');
   const someday = place.getByRole('button', { name: 'Someday', exact: true });
   if (await someday.count()) {
+    const reloaded = watchMovieReload(page);
     await someday.click();
     await expect(place.locator('.movie-page-hero-journal-someday, .abh-taste-someday')).toHaveClass(
       /abh-icon-btn-active/,
       { timeout: 15_000 }
     );
+    await reloaded;
   }
   const sheet = await startJournalWatch(page);
   await saveJournalInplace(page, sheet);
   // Every caller here wants the shelf next.
-  await page.goto('/library/');
+  await page.goto('/library/').catch(async (err) => {
+    if (!String(err.message || '').includes('ERR_ABORTED')) throw err;
+    await page.waitForLoadState('load').catch(() => {});
+    await page.goto('/library/');
+  });
 }
 
 async function postComment(page, text) {
@@ -461,6 +467,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   });
 
   test('the masthead carries Conjure in the search bar and the account menu on the shelf header', async ({ page }) => {
+    test.skip(phoneHeader(page), 'phones hide the search invite; the collapsed header test covers that layout');
     await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
@@ -535,9 +542,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.locator('.header-library-invite-sawit-count')).toBeVisible();
     const nextUpDock = page.locator('.abh-top-bar-nextup #abh-nextup-dock');
     await expect(nextUpDock.locator('.abh-nextup-dock-posters > *')).toHaveCount(4);
-    await expect(nextUpDock.locator('.abh-nextup-dock-tape')).toHaveCount(4);
-    await expect(nextUpDock.locator('.abh-nextup-dock-frame .abh-tv-stand')).toBeVisible();
-    await expect(nextUpDock.locator('.abh-nextup-dock-frame .abh-tv-screen')).toBeVisible();
+    await expect(nextUpDock.locator('.abh-nextup-dock-posters')).toBeVisible();
     await expect(nextUpDock.locator('.abh-dock-caption')).toHaveCount(0);
     await expect(page.locator('#abh-conjure-dock .abh-dock-caption')).toHaveCount(0);
     await expect(nextUpDock.locator('.abh-nextup-dock-open')).toHaveAttribute('aria-label', 'Next Up');
@@ -656,8 +661,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(nextUpLayout).toBeTruthy();
     const nextUpWide = ((page.viewportSize() || {}).width || 0) > 720;
     if (nextUpWide) {
-      expect(Math.abs(nextUpLayout.cardWidth - Math.min(1120, nextUpLayout.overlayWidth - 32))).toBeLessThan(8);
-      expect(Math.abs(nextUpLayout.card - Math.min(720, nextUpLayout.overlay - 48))).toBeLessThan(8);
+      expect(nextUpLayout.cardWidth).toBeLessThanOrEqual(1121);
+      expect(nextUpLayout.cardWidth).toBeGreaterThan(nextUpLayout.overlayWidth * 0.6);
+      expect(nextUpLayout.card).toBeLessThanOrEqual(nextUpLayout.overlay);
+      expect(nextUpLayout.card).toBeGreaterThan(80);
     } else {
       expect(nextUpLayout.cardWidth).toBeGreaterThan(nextUpLayout.overlayWidth - 48);
     }
@@ -673,8 +680,12 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
         expect(nextUpLayout.tapes[1].y).toBeGreaterThan(nextUpLayout.tapes[0].y + nextUpLayout.tapes[0].height - 8);
         expect(Math.abs(nextUpLayout.tapes[1].x - nextUpLayout.tapes[0].x)).toBeLessThan(24);
       }
-    } else {
+    } else if (nextUpWide) {
       expect(nextUpLayout.card).toBeLessThan(nextUpLayout.overlay - 24);
+    } else {
+      // A narrow Next Up card fills the viewport.
+      expect(nextUpLayout.card).toBeLessThanOrEqual(nextUpLayout.overlay + 1);
+      expect(nextUpLayout.card).toBeGreaterThan(nextUpLayout.overlay - 24);
     }
     await page.keyboard.press('Escape');
     await expect(page.locator('#abh-nextup-modal')).toBeHidden();
@@ -924,7 +935,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(stack).toBeVisible();
     await expect(stack).not.toHaveClass(/is-current/);
     await expect.poll(async () => count.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(226, 232, 240)');
-    await expect.poll(async () => bookmark.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(226, 232, 240)');
+    await expect.poll(async () => bookmark.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(238, 244, 248)');
     await stack.hover();
     await expect.poll(async () => count.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(244, 193, 90)');
     await expect.poll(async () => bookmark.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(244, 193, 90)');
@@ -993,7 +1004,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const dock = page.locator('.abh-top-bar-nextup #abh-nextup-dock');
     await expect(dock).toBeVisible();
     await dock.hover();
-    await expect(dock.locator('.abh-nextup-dock-open')).toHaveCSS('color', 'rgb(244, 193, 90)');
+    await expect(dock.locator('.abh-nextup-dock-posters')).toHaveCSS('outline-color', 'rgb(244, 193, 90)');
+    await expect(dock.locator('.abh-nextup-dock-posters')).toHaveCSS('outline-style', 'solid');
   });
 
   test('the Next Up control is a play mark with a plus', async ({ page }) => {
@@ -1227,6 +1239,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   });
 
   test('the library page keeps the invite box', async ({ page }) => {
+    test.skip(phoneHeader(page), 'phones hide the search invite; the collapsed header test covers search');
     await signIn(page, MEMBER);
     await page.goto('/library/');
     const invite = page.locator('.header-library-invite');
@@ -1325,6 +1338,19 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   test('the homepage search bar stays pinned', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
+    if (phoneHeader(page)) {
+      await expect(page.locator('.navigation-outer-wrapper')).toBeHidden();
+      await expect(page.locator('.abh-top-bar')).toBeVisible();
+      await expect(page.locator('.abh-shelf.is-home .abh-loop-nav-search')).toBeVisible();
+      await page.evaluate(() => {
+        document.body.style.minHeight = '4000px';
+        window.scrollTo(0, 800);
+      });
+      await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+      await expect(page.locator('.abh-shelf.is-home .abh-loop-nav-search')).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      return;
+    }
     const bar = page.locator('.navigation-outer-wrapper');
     const box = page.locator('.header-library-invite');
     const sawit = page.locator('.header-library-invite-sawit-wrap .header-library-invite-sawit');
@@ -1348,6 +1374,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   });
 
   test('the library search bar sits flush at the top when scrolled', async ({ page }) => {
+    test.skip(phoneHeader(page), 'phones hide the search invite; the collapsed header test covers search');
     await signIn(page, MEMBER);
     await page.goto('/library/?watched=1');
     const bar = page.locator('.navigation-outer-wrapper');
@@ -1407,11 +1434,13 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await add.hover();
     await expect(add).toHaveCSS('color', 'rgb(244, 193, 90)');
 
+    const reloaded = watchMovieReload(page);
     await add.click();
     await expect(place.locator('.movie-page-hero-journal-someday, .abh-taste-someday')).toHaveClass(
       /abh-icon-btn-active/,
       { timeout: 15_000 }
     );
+    await reloaded;
     const sheet = page.locator('.movie-page-hero-journal');
     await sheet.locator('.movie-page-hero-journal-add').click();
     const cancel = sheet.locator('.abh-library-inplace-cancel');

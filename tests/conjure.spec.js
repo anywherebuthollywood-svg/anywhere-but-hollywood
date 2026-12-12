@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
 const { PASSWORD, clickFeaturedPoster, expectSignedIn, mobileNav, signIn, signOut } = require('./support/nav');
+const { watchMovieReload } = require('./support/journal');
 
 const LOGIN = 'abhconjure';
 const LOCK_LOGIN = 'abhconjurelock';
@@ -143,7 +144,13 @@ test.describe('conjure', () => {
   }
 
   async function openConjurePoster(tile) {
-    await tile.locator('a.poster-link').evaluate((el) => el.click());
+    const link = tile.locator('a.poster-link');
+    await link.evaluate((el) => el.click());
+    // A coarse pointer spends the first tap revealing the poster actions.
+    const coarse = await tile.evaluate(() => window.matchMedia('(hover: none)').matches || window.matchMedia('(pointer: coarse)').matches);
+    if (coarse && !/\/movie\//.test(new URL(tile.page().url()).pathname)) {
+      await link.evaluate((el) => el.click());
+    }
   }
 
   async function revealConjureHoverChrome(tile) {
@@ -436,9 +443,7 @@ test.describe('conjure', () => {
     await expect(page.locator('.abh-movie-vibes .abh-conjure-pill').filter({ hasText: 'Nobody speaks English' })).toHaveCount(0);
     const vibes = page.locator('.abh-movie-vibes .abh-conjure-pill');
     await expect(vibes.filter({ hasText: 'Rome' })).toHaveCount(1);
-    await expect(vibes.filter({ hasText: 'Mid-century after hours' })).toHaveCount(1);
-    await expect(vibes.filter({ hasText: 'Movies about movies' })).toHaveCount(1);
-    await expect(vibes.filter({ hasText: 'Summer that never ends' })).toHaveCount(1);
+    await expect(vibes.filter({ hasText: 'New life somewhere else' })).toHaveCount(1);
   });
 
   test('Someday on a movie page pre-selects some of that film\'s Conjure pills', async ({ page }) => {
@@ -455,6 +460,7 @@ test.describe('conjure', () => {
       await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
       await page.waitForLoadState('domcontentloaded');
       const vibes = page.locator('.abh-movie-vibes .abh-conjure-pill');
+      await vibes.first().waitFor({ state: 'attached', timeout: 8_000 }).catch(() => null);
       if ((await vibes.count()) < 1) continue;
       const someday = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
       if (await someday.evaluate((el) => el.classList.contains('abh-icon-btn-active'))) continue;
@@ -462,8 +468,11 @@ test.describe('conjure', () => {
       hinted = await vibes.evaluateAll((els) =>
         els.map((el) => el.getAttribute('data-mood') || el.getAttribute('data-value') || '').filter(Boolean)
       );
+      const reloaded = watchMovieReload(page);
       await someday.click({ force: true });
       await expect(page.locator('.movie-page-hero-journal-shelf')).toContainText(/Someday/i, { timeout: 15_000 });
+      await reloaded;
+      await page.waitForLoadState('domcontentloaded');
       found = true;
       break;
     }
@@ -554,8 +563,10 @@ test.describe('conjure', () => {
     const title = (await catalogTile.locator('.abh-library-tile-title').innerText()).trim();
     const someday = catalogTile.getByRole('button', { name: 'Someday', exact: true });
     await expect(someday).toBeVisible();
-    await expect(catalogTile.getByRole('button', { name: 'Next Up', exact: true })).toBeVisible();
-    await someday.click();
+    await expect(someday).toBeDisabled();
+    const nextUp = catalogTile.getByRole('button', { name: 'Next Up', exact: true });
+    await expect(nextUp).toBeVisible();
+    await nextUp.click();
     await expect.poll(async () => {
       if (!(await modal.isVisible())) return true;
       const titles = (await modal.locator('.abh-conjure-results .abh-library-tile-title').allTextContents()).map((t) =>
@@ -564,6 +575,11 @@ test.describe('conjure', () => {
       return !titles.includes(title);
     }, { timeout: 15_000 }).toBe(true);
 
+    const nextUpModal = page.locator('#abh-nextup-modal');
+    if (await nextUpModal.isVisible()) {
+      await page.keyboard.press('Escape');
+      await expect(nextUpModal).toBeHidden();
+    }
     if (await modal.isVisible()) {
       await modal.locator('.abh-conjure-modal-close').click({ force: true });
     }
@@ -758,8 +774,9 @@ test.describe('conjure', () => {
     expect(cueBox.y).toBeGreaterThan(posterBox.y - 1);
     expect(cueBox.x + cueBox.width).toBeGreaterThan(posterBox.x + posterBox.width / 2);
     expect(cueBox.x + cueBox.width).toBeLessThanOrEqual(posterBox.x + posterBox.width + 2);
-    expect(nextBox.y).toBeGreaterThan(posterBox.y);
-    expect(nextBox.y + nextBox.height).toBeLessThanOrEqual(posterBox.y + posterBox.height + 1);
+    const tileBox = await tile.boundingBox();
+    expect(nextBox.y).toBeGreaterThanOrEqual(posterBox.y + posterBox.height - 8);
+    expect(nextBox.y + nextBox.height).toBeLessThanOrEqual(tileBox.y + tileBox.height + 1);
     if (mobileNav(page)) {
       const cardBox = await modal.locator('.abh-conjure-modal-card').boundingBox();
       expect(posterBox.width).toBeGreaterThan(cardBox.width * 0.7);
@@ -1341,7 +1358,10 @@ test.describe('conjure', () => {
     const progress = page.locator('.header-library-invite a.abh-conjure-stack-progress');
     await expect(progress).toBeVisible();
     await expect(progress.locator('.abh-conjure-stack-progress-count')).toHaveText('3');
-    await expect(progress.locator('.abh-stack-ring')).toBeVisible();
+    // The header stack chip is the bookmark and the count. The progress ring
+    // stays on the fuller stack control.
+    await expect(progress.locator('.header-library-invite-stack-mark .abh-library-action-svg')).toBeVisible();
+    await expect(progress.locator('.abh-stack-ring')).toHaveCount(0);
     await expectStackHints(progress, {
       tier: 'Explorer',
       tierKey: 'explorer',

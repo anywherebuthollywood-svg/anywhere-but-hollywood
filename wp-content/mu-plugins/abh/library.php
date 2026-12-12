@@ -7408,6 +7408,9 @@ add_action(
 		$css .= '.library-sort .library-sort-menu>summary{display:none!important;}';
 		$css .= '.library-sort .library-sort-menu ul{display:flex!important;flex-wrap:wrap;align-items:center;gap:2px;position:static!important;inset:auto!important;min-width:0!important;width:auto!important;margin:0!important;padding:0!important;list-style:none;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;}';
 		$css .= '.library-sort .library-sort-menu li{display:contents;}';
+		// Closed <details> hide their contents. On a wide screen the summary is
+		// hidden and the sort pills stay in the row, so the closed menu stays painted.
+		$css .= '@media (min-width:769px){.library-sort .library-sort-menu::details-content{content-visibility:visible;display:contents;}}';
 		$css .= '.controls-bar .library-sort .library-sort-opt{display:inline-flex!important;align-items:center;justify-content:center;height:32px;margin:0;padding:0 14px!important;border-radius:999px;background:transparent!important;color:#9aafbb!important;font-size:.78rem!important;font-weight:700!important;line-height:1;text-decoration:none!important;white-space:nowrap;}';
 		$css .= '.controls-bar .library-sort .library-sort-opt:hover,.controls-bar .library-sort .library-sort-opt:focus{color:#F4C15A!important;outline:none;}';
 		$css .= '.controls-bar .library-sort .library-sort-opt.is-current,.controls-bar .library-sort .library-sort-opt[aria-current="true"]{color:#182533!important;background:#F4C15A!important;}';

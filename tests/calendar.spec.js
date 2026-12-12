@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
 const { clickFeaturedPoster, signIn, tap } = require('./support/nav');
-const { inplaceWatchRow, saveJournalInplace, startJournalWatch } = require('./support/journal');
+const { inplaceWatchRow, saveJournalInplace, startJournalWatch, watchMovieReload } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
 
@@ -82,13 +82,28 @@ async function openJournal(page) {
   const add = place.getByRole('button', { name: 'Someday', exact: true });
   const sheet = page.locator('.movie-page-hero-journal');
   if (await add.isVisible() && !(await add.evaluate((el) => el.classList.contains('abh-icon-btn-active')))) {
+    const saved = page.waitForResponse((res) => {
+      if (!res.url().includes('admin-ajax.php')) return false;
+      return (res.request().postData() || '').includes('action=abh_save_library');
+    }, { timeout: 15_000 });
+    const reloaded = watchMovieReload(page);
     await add.click();
+    await saved;
     await expect(place.locator('.movie-page-hero-journal-someday, .abh-taste-someday')).toHaveClass(
       /abh-icon-btn-active/,
       { timeout: 15_000 }
     );
+    await reloaded;
+    await page.waitForLoadState('domcontentloaded');
   }
   await startJournalWatch(page);
+  // The Someday save reloads the movie page. If that reload lands after the
+  // watch form opens, open the form again on the settled page.
+  const settled = await page.waitForEvent('load', { timeout: 1500 }).then(() => true).catch(() => false);
+  if (settled || !(await inplaceWatchRow(sheet).isVisible().catch(() => false))) {
+    await page.waitForLoadState('domcontentloaded');
+    await startJournalWatch(page);
+  }
   return sheet;
 }
 
@@ -100,23 +115,33 @@ async function checkWatched(modal) {
   await expect(inplaceWatchRow(modal)).toBeVisible();
 }
 
+async function chooseSelect(locator, value) {
+  await expect(locator).toBeVisible();
+  await locator.evaluate((el, next) => {
+    el.value = next;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+  await expect(locator).toHaveValue(value);
+}
+
 async function setViewingParts(row, { year = '', month = '', day = '', format = '' } = {}) {
   const yearEl = row.locator('.abh-library-viewing-year');
   const monthEl = row.locator('.abh-library-viewing-month');
   const dayEl = row.locator('.abh-library-viewing-day');
-  await yearEl.selectOption(year);
+  await chooseSelect(yearEl, year);
   if (year) {
     await expect(monthEl).toBeEnabled();
-    await monthEl.selectOption(month);
+    await chooseSelect(monthEl, month);
   }
   if (year && month) {
     await expect(dayEl).toBeEnabled();
     if (day) {
-      await dayEl.selectOption(day);
+      await chooseSelect(dayEl, day);
     }
   }
   if (format) {
-    await row.locator('select.abh-library-viewing-format-input').selectOption(format);
+    await chooseSelect(row.locator('select.abh-library-viewing-format-input'), format);
   }
 }
 
@@ -335,24 +360,28 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const modal = await openJournal(page);
     await checkWatched(modal);
     await setViewingParts(inplaceWatchRow(modal), { year, month });
+    await saveJournal(page, modal);
 
+    // One watch form at a time: save the open row before Add watch can open the next.
+    await expect(modal.getByRole('button', { name: 'Add watch' })).toBeEnabled();
     await modal.getByRole('button', { name: 'Add watch' }).click();
+    await expect(inplaceWatchRow(modal)).toBeVisible();
     await setViewingParts(inplaceWatchRow(modal), { year });
+    await saveJournal(page, modal);
 
+    await expect(modal.getByRole('button', { name: 'Add watch' })).toBeEnabled();
     await modal.getByRole('button', { name: 'Add watch' }).click();
-    const undated = inplaceWatchRow(modal);
-    await setViewingParts(undated, {});
-    await undated.locator('.abh-library-viewing-format-input').selectOption('Streaming');
-
+    await expect(inplaceWatchRow(modal)).toBeVisible();
+    const current = inplaceWatchRow(modal);
+    await chooseSelect(current.locator('.abh-library-viewing-format-input'), 'Streaming');
     await saveJournal(page, modal);
 
     const cal = await openCalendar(page);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"]')).toContainText('Sometime this month');
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item')).toContainText(title);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"]')).toContainText(`Sometime in ${year}`);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item')).toContainText(title);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"]')).toContainText('No watch date');
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item')).toContainText(title);
+    await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item')).toHaveCount(2);
+    await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item').first()).toContainText(title);
   });
 
   test('the journal drops its Date, Format, and Rating headers for one Log', async ({ page }) => {
@@ -374,18 +403,18 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(row.getByRole('group', { name: 'Date' })).toHaveCount(1);
     await expect(row.getByRole('combobox', { name: 'Format' })).toHaveCount(1);
 
-    // Today rides the date row instead of taking a row of its own. On a phone
-    // the three selects need the full width, so they drop to the next row
-    // beneath the Today button rather than squeezing in beside it.
-    const today = await row.getByRole('button', { name: 'Today' }).boundingBox();
-    const dates = await row.locator('.abh-library-viewing-date-input').boundingBox();
-    if ((page.viewportSize()?.width ?? 1280) > 560) {
-      const shared = Math.min(today.y + today.height, dates.y + dates.height) - Math.max(today.y, dates.y);
-      expect(shared).toBeGreaterThan(today.height / 2);
-    } else {
-      expect(dates.y).toBeGreaterThanOrEqual(today.y + today.height);
-      expect(dates.width).toBeGreaterThan(today.width);
-    }
+    // The journal sidebar is narrow, so the three selects sit on the row
+    // beneath Today rather than squeezing in beside it.
+    const today = await row.getByRole('button', { name: 'Today' }).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    });
+    const dates = await row.locator('.abh-library-viewing-date-input').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    });
+    expect(dates.y).toBeGreaterThanOrEqual(today.y + today.height - 1);
+    expect(dates.width).toBeGreaterThan(today.width);
 
   });
 
@@ -405,10 +434,11 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(clear).toBeVisible();
     await tap(clear);
 
-    // The date fields fall back to their placeholders, and the two selects that
-    // hang off the year close again.
-    await expect(row.locator('.abh-library-viewing-year')).toHaveValue('');
-    await expect(row.locator('.abh-library-viewing-month')).toBeDisabled();
+    // Clear returns the row to this year with month and day open again.
+    const nowYear = await row.locator('.abh-library-viewing-year').getAttribute('data-abh-now');
+    await expect(row.locator('.abh-library-viewing-year')).toHaveValue(nowYear);
+    await expect(row.locator('.abh-library-viewing-month')).toHaveValue('');
+    await expect(row.locator('.abh-library-viewing-month')).toBeEnabled();
     await expect(row.locator('.abh-library-viewing-day')).toBeDisabled();
     await expect(clear).toBeHidden();
     // Only the date went: the row survives, format and all, unlike the row's X.
@@ -419,11 +449,12 @@ test.describe('library calendar', { tag: '@local' }, () => {
 
     await saveJournal(page, modal);
 
-    // And it stays cleared: the saved viewing reads as undated.
+    // And it stays cleared: the saved viewing reads as this year only.
     const cal = await openCalendar(page);
-    const undated = cal.locator('.abh-log-cal-bucket[data-kind="undated"]');
-    await expect(undated).toContainText('No watch date');
-    await expect(undated.locator('.abh-log-cal-item')).toContainText(title);
+    const nowYearSaved = (await cal.getAttribute('data-now')).slice(0, 4);
+    const yearOnly = cal.locator('.abh-log-cal-bucket[data-kind="year"]');
+    await expect(yearOnly).toContainText(`Sometime in ${nowYearSaved}`);
+    await expect(yearOnly.locator('.abh-log-cal-item')).toContainText(title);
   });
 
   test('the year dropdown re-renders in place while the calendar script runs', async ({ page }) => {

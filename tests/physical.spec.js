@@ -1467,12 +1467,12 @@ test.describe('physical media refresh', () => {
       throw new Error(check.error);
     }
     // Nothing listed: no fold, and the guest is asked to add one in the open.
-    expect(check.none).toEqual({ fold: false, shown: 0, folded: 0, login: true, add_link: false, empty: true });
-    // One edition and two: still nothing to hide, so the invitation to sign in
-    // is a line on the page rather than a summary over an empty shelf.
+    expect(check.none).toEqual({ fold: false, shown: 0, folded: 0, login: false, add_link: false, empty: true });
+    // One edition and two: still nothing to hide. A guest gets the editions
+    // without an invitation to add one.
     for (const step of ['one', 'two']) {
       expect(check[step].fold).toBe(false);
-      expect(check[step].login).toBe(true);
+      expect(check[step].login).toBe(false);
       expect(check[step].empty).toBe(false);
       expect(check[step].folded).toBe(0);
     }
@@ -1795,15 +1795,14 @@ test.describe('member collection and catalog credit', () => {
     await page.context().clearCookies();
     await page.goto(fixture.path);
     const invite = page.getByRole('link', { name: /Join free and help us build the collection/ });
-    // A film with three or more editions keeps adding and correcting under More
-    // editions, so the invitation travels with the fold instead of sitting
-    // above it.
+    // A guest can read the editions. Adding and correcting stay off the page.
     const more = page.locator('#abh-discs details.abh-disc-more');
     await expect(more).toHaveCount(1);
     await expect(more).not.toHaveAttribute('open', '');
-    await expect(invite).toBeHidden();
+    await expect(invite).toHaveCount(0);
     await more.locator('> summary').click();
-    await expect(invite).toBeVisible();
+    await expect(invite).toHaveCount(0);
+    await expect(page.locator('#abh-discs details.abh-disc-add')).toHaveCount(0);
     await expect(page.locator('.abh-disc-own')).toHaveCount(0);
     await expect(page.locator('.abh-disc-correct-box')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Submit a correction', exact: true })).toHaveCount(0);
@@ -1819,6 +1818,7 @@ test.describe('member collection and catalog credit', () => {
     await expect(page.locator('#abh-discs details.abh-disc-more')).toHaveCount(0);
     await expect(
       page.getByRole('link', { name: /Join free and help us build the collection/ })
-    ).toBeVisible();
+    ).toHaveCount(0);
+    await expect(page.locator('#abh-discs details.abh-disc-add')).toHaveCount(0);
   });
 });

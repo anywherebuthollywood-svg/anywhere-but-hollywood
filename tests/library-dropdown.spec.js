@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { clickFeaturedPoster, mobileNav, signIn } = require('./support/nav');
+const { watchMovieReload } = require('./support/journal');
 const { execFileSync } = require('node:child_process');
 
 const MEMBER = 'abhplay1';
@@ -42,8 +43,10 @@ async function openWriteup(page, index = 0) {
 
 async function addToSomeday(page) {
   const btn = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
+  const reloaded = watchMovieReload(page);
   await btn.click();
-  await expect(btn).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+  await expect(page.locator('.movie-page-hero-journal-place button.movie-page-hero-journal-someday')).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+  await reloaded;
 }
 
 // The header box is one control with two datasets: Catalog suggests TMDB results,
@@ -104,7 +107,11 @@ test.describe('header library search', () => {
     );
     const prefix = token || seeded.slice(0, 8);
 
-    await page.goto('/library/');
+    await page.goto('/library/').catch(async (err) => {
+      if (!String(err.message || '').includes('ERR_ABORTED')) throw err;
+      await page.waitForLoadState('load').catch(() => {});
+      await page.goto('/library/');
+    });
     const box = page.locator('.header-library-invite form.abh-movie-search');
     await box.locator('input[type="search"]').click();
     await box.locator('.abh-search-mode-menu summary').click();

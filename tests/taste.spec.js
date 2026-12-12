@@ -210,7 +210,14 @@ test.describe('taste', () => {
     // pick in the Someday Stack. The ✕ that clears a pick sits first in the
     // row, so the four slots read clear, save, watched it, loved it.
     const firstTile = row.locator('.abh-taste-tile').first();
-    await firstTile.hover();
+    const canHover = await firstTile.evaluate(() => window.matchMedia('(hover: hover)').matches);
+    if (canHover) {
+      await firstTile.hover();
+    } else {
+      // A coarse pointer reveals the listing cue on the first tap.
+      await firstTile.locator('a.poster-link').click({ position: { x: 36, y: 18 }, force: true });
+      await expect(firstTile).toHaveClass(/is-picks-peek/);
+    }
     await expect(firstTile.locator('.abh-taste-listing-cue')).toBeVisible();
     await expect(firstTile.locator('.abh-taste-photos')).toBeVisible();
     const controls = firstTile.locator('.abh-taste-actions .abh-icon-btn');
