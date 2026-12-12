@@ -289,8 +289,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     });
     expect(gaps).toBeTruthy();
     expect(gaps.toFeatured).toBeGreaterThanOrEqual(4);
-    // Rail should end just under the buttons, not leave a button-sized void.
-    expect(gaps.underActionsInRail).toBeLessThan(16);
+    // Buttons hang in the bump; the rail should not leave a pocket under them.
+    expect(gaps.underActionsInRail).toBeLessThan(8);
   });
 
   test('the movie poster uses the larger hero size', async ({ page }) => {
