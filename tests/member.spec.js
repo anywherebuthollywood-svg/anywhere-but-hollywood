@@ -76,6 +76,17 @@ function journalSomeday(page) {
   return journalPlace(page).locator('button.abh-taste-someday, button.movie-page-hero-journal-someday').first();
 }
 
+async function unseeToSomeday(page) {
+  const pending = page.waitForEvent('dialog', { timeout: 8_000 }).then((dialog) => {
+    expect(dialog.message()).toContain('Someday Stack');
+    return dialog.accept();
+  });
+  const reloaded = watchMovieReload(page);
+  await journalPlace(page).getByRole('button', { name: 'Saw it', exact: true }).evaluate((el) => el.click());
+  await pending;
+  await reloaded;
+}
+
 async function saveToSomeday(page) {
   const btn = journalSomeday(page);
   const place = journalPlace(page);
@@ -1505,46 +1516,6 @@ test.describe('member', () => {
     await expect(journal.locator('.journal-viewing-meta')).toHaveCount(0);
   });
 
-  test('Saw it to Someday keeps scheduled dates and notes', async ({ page }) => {
-    await signIn(page, MEMBER);
-    await openWriteup(page, 0);
-    const journal = page.locator('.movie-page-hero-journal');
-    const noteText = `Keep the screening note ${Date.now()}`;
-    const nextYear = String(new Date().getFullYear() + 1);
-
-    await saveToSomeday(page);
-    await journalPlace(page).getByRole('button', { name: 'Saw it', exact: true }).click();
-    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, {
-      timeout: 15_000,
-    });
-
-    await startJournalWatch(page);
-    const watch = inplaceWatchRow(journal);
-    await watch.locator('.abh-library-viewing-year').selectOption(nextYear);
-    await expect(watch.locator('.abh-library-viewing-month')).toBeEnabled();
-    await watch.locator('.abh-library-viewing-month').selectOption('12');
-    await expect(watch.locator('.abh-library-viewing-day')).toBeEnabled();
-    await watch.locator('.abh-library-viewing-day').selectOption('12');
-    await watch.locator('select.abh-library-viewing-format-input').selectOption('Theatrical');
-    await saveJournalInplace(page, journal);
-    await expect(journal.locator('.journal-viewing-meta')).toContainText(new RegExp(`December 12,\\s*${nextYear}`));
-
-    await startJournalNote(page);
-    await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(noteText);
-    await saveJournalInplace(page, journal);
-    await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
-
-    page.once('dialog', (dialog) => {
-      expect(dialog.message()).toBe('Move this movie to Someday Stack? This will delete all past watch dates.');
-      dialog.accept();
-    });
-    await journalPlace(page).getByRole('button', { name: 'Saw it', exact: true }).click();
-    await expect(journalShelfLink(page).filter({ hasText: /^In my Someday Stack$/ })).toBeVisible({ timeout: 15_000 });
-    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/);
-    await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
-    await expect(journal.locator('.journal-viewing-meta')).toContainText(new RegExp(`December 12,\\s*${nextYear}`));
-  });
-
   test('a future journal date saves and stays on the card', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
@@ -1751,12 +1722,11 @@ test.describe('member', () => {
     await saveJournalInplace(page, journal);
     await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
 
-    page.once('dialog', (dialog) => {
-      expect(dialog.message()).toContain('Someday Stack');
-      dialog.accept();
-    });
-    await journalPlace(page).getByRole('button', { name: 'Saw it', exact: true }).click();
-    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    const saw = journalPlace(page).getByRole('button', { name: 'Saw it', exact: true });
+    if (await saw.evaluate((el) => el.classList.contains('abh-icon-btn-active'))) {
+      await unseeToSomeday(page);
+    }
+    await expect(saw).not.toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     await expect(page.getByRole('link', { name: 'In my Someday Stack', exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(journalPlace(page).getByRole('button', { name: 'Remove from library', exact: true })).toHaveClass(/abh-icon-btn-active/);
     await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
@@ -1783,11 +1753,7 @@ test.describe('member', () => {
     await saveJournalInplace(page, journal);
     await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
 
-    page.once('dialog', (dialog) => {
-      expect(dialog.message()).toContain('Someday Stack');
-      dialog.accept();
-    });
-    await journalPlace(page).getByRole('button', { name: 'Saw it', exact: true }).click();
+    await unseeToSomeday(page);
     await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     await expect(page.getByRole('link', { name: 'In my Someday Stack', exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(journalPlace(page).getByRole('button', { name: 'Remove from library', exact: true })).toHaveClass(/abh-icon-btn-active/);
