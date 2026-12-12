@@ -877,7 +877,15 @@ function abh_front_section_label_html( $id, $title, $href = '', $open_picks = fa
 		);
 		if ( $nav !== '' ) {
 			$html  = '<div class="abh-front-section-label abh-library-loop-head">';
-			$html .= '<h2 id="' . esc_attr( $id ) . '" class="screen-reader-text">' . esc_html( $title ) . '</h2>';
+			$html .= '<h2 id="' . esc_attr( $id ) . '" class="abh-front-section-title">';
+			if ( $open_picks ) {
+				$html .= '<button type="button" class="abh-front-section-link" data-abh-open-picks="1">' . esc_html( $title ) . '</button>';
+			} elseif ( is_string( $href ) && $href !== '' ) {
+				$html .= '<a class="abh-front-section-link" href="' . esc_url( $href ) . '">' . esc_html( $title ) . '</a>';
+			} else {
+				$html .= esc_html( $title );
+			}
+			$html .= '</h2>';
 			$html .= $nav;
 			$want_account = ( $loop_current === 'picks' && $picks_mode !== 'inactive' )
 				|| ( $loop_current === 'featured' && function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() );
