@@ -838,31 +838,17 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await page.goto('/');
     await expect(page.locator('.navigation-outer-wrapper')).toBeHidden();
-    await expect(page.locator('.abh-header-search-toggle')).toBeVisible();
+    await expect(page.locator('.abh-header-search-toggle')).toBeHidden();
+    await expect(page.locator('.abh-shelf.is-home .abh-loop-nav-search')).toBeVisible();
     await expect(page.locator('.abh-nextup-dock-compact')).toBeHidden();
     await expect(page.locator('.abh-nextup-dock-strip')).toBeVisible();
     await expect(page.locator('.abh-nextup-dock-strip .abh-nextup-dock-posters > *')).toHaveCount(4);
-    await expect(page.locator('.abh-top-bar-conjure')).toBeHidden();
-    await expect(page.locator('.abh-shelf.is-home .abh-loop-nav-conjure #abh-conjure-dock')).toBeVisible();
-    const dodge = await page.evaluate(() => {
-      const dock = document.querySelector('.abh-shelf.is-home .abh-loop-nav-conjure #abh-conjure-dock');
-      const nav = document.querySelector('.abh-shelf.is-home .abh-library-loop-nav');
-      if (!dock || !nav) return null;
-      const hole = dock.getBoundingClientRect();
-      const hits = [...nav.querySelectorAll('a')].filter((a) => {
-        const r = a.getBoundingClientRect();
-        const overlap = Math.min(r.right, hole.right) - Math.max(r.left, hole.left);
-        return overlap > 4 && r.height > 0;
-      }).map((a) => a.className);
-      return { hits, holeLeft: hole.left, holeRight: hole.right };
-    });
-    expect(dodge).toBeTruthy();
-    expect(dodge.hits).toEqual([]);
+    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock')).toBeVisible();
     const someday = page.locator('.abh-shelf.is-home .abh-loop-nav-someday .abh-loop-nav-tally');
     const saw = page.locator('.abh-shelf.is-home .abh-loop-nav-watched .abh-loop-nav-tally');
     await expect(someday).toBeVisible();
     await expect(saw).toBeVisible();
-    await page.locator('.abh-header-search-toggle').click();
+    await page.locator('.abh-shelf.is-home .abh-loop-nav-search').click();
     await expect(page.locator('body')).toHaveClass(/is-abh-header-search/);
     await expect(page.locator('.abh-header-search-slot #abh-header-search input[type="search"]')).toBeFocused();
     await page.locator('.abh-header-search-close').click();

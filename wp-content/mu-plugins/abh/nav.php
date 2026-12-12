@@ -1512,22 +1512,18 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
     grid-template-columns:auto minmax(0,1fr) auto;
     grid-template-areas:"burger mark end";
   }
-  .abh-top-bar .abh-top-bar-conjure{display:none!important;}
+  .abh-top-bar .abh-top-bar-conjure{
+    display:flex!important;
+    grid-area:auto;
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    z-index:4;
+    --abh-invite-chip:40px;
+  }
+  .abh-header-search-toggle{display:none!important;}
   .navigation-outer-wrapper{display:none!important;}
-  .abh-header-search-toggle{
-    display:flex;
-    width:48px;
-    height:48px;
-    color:#F4C15A;
-  }
-  .abh-header-search-toggle .abh-library-action-svg{
-    width:32px;
-    height:32px;
-  }
-  .abh-header-search-toggle .abh-library-action-svg circle,
-  .abh-header-search-toggle .abh-library-action-svg path{
-    stroke-width:2.4;
-  }
   .abh-nextup-dock-compact,
   .abh-nextup-dock-pop{display:none!important;}
   .abh-nextup-dock-strip{display:flex!important;}
@@ -2417,6 +2413,15 @@ jQuery(function ($) {
       q.focus();
     }
   }
+  $(document).on("click", ".abh-loop-nav-search", function (e) {
+    e.preventDefault();
+    if (!abhCompactHeader()) return;
+    if (document.body.classList.contains("is-abh-header-search")) {
+      abhCloseHeaderSearch();
+    } else {
+      abhOpenHeaderSearch();
+    }
+  });
   $(document).on("click", ".abh-header-search-toggle", function (e) {
     e.preventDefault();
     if (!abhCompactHeader()) return;
@@ -2480,13 +2485,8 @@ jQuery(function ($) {
   function abhPlaceConjureDock() {
     var dock = document.getElementById("abh-conjure-dock");
     var home = document.querySelector(".abh-top-bar-conjure");
-    var slot = document.querySelector(".abh-library-loop-head .abh-loop-nav-conjure");
     if (!dock || !home) return;
-    if (abhCompactHeader() && slot) {
-      if (dock.parentNode !== slot) slot.appendChild(dock);
-    } else if (dock.parentNode !== home) {
-      home.appendChild(dock);
-    }
+    if (dock.parentNode !== home) home.appendChild(dock);
   }
   abhPlaceConjureDock();
   $(window).on("resize", abhPlaceConjureDock);

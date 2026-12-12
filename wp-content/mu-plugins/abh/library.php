@@ -1162,6 +1162,7 @@ function abh_loop_nav_markup( $args = array() ) {
 	$saw_n     = isset( $counts['watched'] ) ? (int) $counts['watched'] : 0;
 	$html = '<nav class="' . esc_attr( $class ) . '" aria-label="' . esc_attr__( 'Picks and shelves', 'abh' ) . '">';
 	$html .= '<span class="abh-loop-nav-start">';
+	$html .= '<a class="abh-loop-nav-search" href="#abh-header-search">' . esc_html__( 'Search', 'abh' ) . '</a>';
 	if ( $picks_mode === 'link' ) {
 		if ( $guest ) {
 			$html .= $item( 'abh-loop-nav-picks', home_url( '/' ), __( 'Picks', 'abh' ), $is( 'picks' ) );
@@ -1203,7 +1204,7 @@ function abh_loop_nav_cluster_css() {
 		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'
 		. '@media (max-width:720px){.abh-loop-nav-long{display:none;}.abh-loop-nav-short{display:inline;}}'
 		. '.abh-loop-nav-start,.abh-loop-nav-end{display:contents;}'
-		. '.abh-loop-nav-conjure{display:none;}';
+		. '.abh-loop-nav-conjure,.abh-loop-nav-search{display:none;}';
 }
 }
 
@@ -1249,6 +1250,8 @@ function abh_library_loop_head_css() {
 		. $head . ' .abh-mystuff-edit:hover,' . $head . ' .abh-mystuff-edit:focus{color:#F4C15A!important;}'
 		. $nav . '{display:inline-flex!important;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-start;align-items:baseline!important;gap:28px;margin:0;padding:0;border:0;border-radius:0;background:transparent;max-width:none;overflow:visible;}'
 		. $item . ',' . $nav . ' a:link,' . $nav . ' a:visited{display:inline-flex!important;align-items:baseline;justify-content:flex-start;height:auto;padding:0 0 4px;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent!important;color:#7a8f9e!important;font-size:13px;font-weight:400;letter-spacing:0;line-height:1.2;text-transform:none;text-decoration:none;white-space:nowrap;box-shadow:none;cursor:pointer;transition:color .15s,border-color .15s;}'
+		. $nav . ' .abh-loop-nav-search{display:none!important;}'
+		. '@media (max-width:640px){' . $nav . ' .abh-loop-nav-search{display:inline-flex!important;}}'
 		. $nav . ' a:hover,' . $nav . ' a:focus,' . $nav . ' a:focus-visible{color:#b0c4d4!important;background:transparent!important;outline:none;}'
 		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
 		. '.abh-loop-nav-tally{display:none;font-size:9px;font-weight:500;line-height:1;margin-left:2px;}'
