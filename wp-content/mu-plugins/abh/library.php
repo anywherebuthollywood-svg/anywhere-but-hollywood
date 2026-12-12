@@ -1202,10 +1202,11 @@ function abh_loop_nav_cluster_css() {
 		. '.abh-loop-nav-count{font-weight:600;opacity:.72;}'
 		. '.abh-loop-nav-short{display:none;}'
 		. '.abh-loop-nav-long,.abh-loop-nav-short{font:inherit!important;font-size:inherit!important;font-weight:inherit!important;color:inherit!important;letter-spacing:inherit;line-height:inherit;}'
-		. '.abh-loop-nav-tally{display:inline;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
+		. '.abh-loop-nav-tally{display:none;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
+		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'
 		. '@media (max-width:720px){.abh-loop-nav-long{display:none;}.abh-loop-nav-short{display:inline;}}'
 		. '.abh-loop-nav-scroll{display:contents;}'
-		. '.abh-loop-nav-search{display:none;}';
+		. '.abh-loop-nav-search{display:none!important;}';
 }
 }
 
@@ -1260,7 +1261,8 @@ function abh_library_loop_head_css() {
 		. '}'
 		. $nav . ' a:hover,' . $nav . ' a:focus,' . $nav . ' a:focus-visible{color:#b0c4d4!important;background:transparent!important;outline:none;}'
 		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
-		. '.abh-loop-nav-tally{display:inline;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
+		. '.abh-loop-nav-tally{display:none;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
+		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'
 		. '@media (max-width:720px){'
 		. $head . '{width:100%;max-width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:0;box-sizing:border-box;}'
 		// Avatar is gone on phones (hamburger owns account); free the scroll row.
