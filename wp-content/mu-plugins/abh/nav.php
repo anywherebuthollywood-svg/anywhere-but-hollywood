@@ -1564,11 +1564,23 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   body.is-abh-header-search .abh-header-search-slot .abh-movie-search{
     width:100%;
   }
+  body.is-abh-header-search .abh-header-search-slot .abh-movie-search-box,
+  body.is-abh-header-search .abh-header-search-slot .abh-movie-search-query{
+    width:100%;
+  }
   body.is-abh-header-search .abh-header-search-slot .abh-movie-search-field{
+    width:100%;
     background:#0a1420;
     border:1px solid rgba(200,164,78,.27);
     border-radius:20px;
-    padding:7px 14px;
+    padding:4px 4px 4px 14px;
+  }
+  body.is-abh-header-search .abh-header-search-slot input[type="search"]{
+    padding-right:48px;
+  }
+  body.is-abh-header-search .abh-header-search-slot .abh-movie-search-submit{
+    right:4px!important;
+    left:auto!important;
   }
   body.is-abh-header-search .abh-header-search-slot .abh-movie-search-sheet-head{display:none!important;}
   body.is-abh-header-search .abh-header-search-overlay{z-index:6;}
