@@ -1206,7 +1206,7 @@ function abh_loop_nav_cluster_css() {
 		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'
 		. '@media (max-width:720px){.abh-loop-nav-long{display:none;}.abh-loop-nav-short{display:inline;}}'
 		. '.abh-loop-nav-scroll{display:contents;}'
-		. '.abh-loop-nav-search{display:none!important;}';
+		. 'a.abh-loop-nav-search,a.abh-loop-nav-search:link,a.abh-loop-nav-search:visited{display:none!important;}';
 }
 }
 
@@ -1214,7 +1214,7 @@ if ( ! function_exists( 'abh_library_loop_head_css' ) ) {
 function abh_library_loop_head_css() {
 	$head  = '.abh-library-loop-head';
 	$nav   = $head . ' .abh-library-loop-nav';
-	$item  = $nav . ' a,' . $nav . ' .abh-loop-nav-picks';
+	$item  = $nav . ' a:not(.abh-loop-nav-search),' . $nav . ' .abh-loop-nav-picks';
 	$cur   = $nav . ' a.is-current,' . $nav . ' a[aria-current="page"],' . $nav . ' .abh-loop-nav-picks.is-current,' . $nav . ' .abh-loop-nav-picks[aria-current="true"]';
 	$later = '.abh-front-page .abh-front-featured > ' . $head
 		. ',.abh-front-page .abh-home-recent-stack > ' . $head
@@ -1253,13 +1253,13 @@ function abh_library_loop_head_css() {
 		. $head . ' .abh-pinboard-head-actions .abh-mystuff-edit{margin-left:0;}'
 		. $head . ' .abh-mystuff-edit:hover,' . $head . ' .abh-mystuff-edit:focus{color:#F4C15A!important;}'
 		. $nav . '{display:inline-flex!important;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-start;align-items:baseline!important;gap:28px;margin:0;padding:0;border:0;border-radius:0;background:transparent;max-width:none;overflow:visible;}'
-		. $item . ',' . $nav . ' a:link,' . $nav . ' a:visited{display:inline-flex!important;align-items:baseline;justify-content:flex-start;height:auto;padding:0 0 4px;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent!important;color:#7a8f9e!important;font-size:13px;font-weight:400;letter-spacing:0;line-height:1.2;text-transform:none;text-decoration:none;white-space:nowrap;box-shadow:none;cursor:pointer;transition:color .15s,border-color .15s;}'
-		. $nav . ' .abh-loop-nav-search{display:none!important;}'
-		. '@media (max-width:640px){' . $nav . ' .abh-loop-nav-search{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;z-index:6;width:36px;height:36px;padding:0 8px 0 0;border-bottom:0!important;color:#F4C15A!important;background:#0e1a28!important;box-shadow:10px 0 12px 2px #0e1a28;}'
-		. $nav . ' .abh-loop-nav-search .abh-library-action-svg{display:block;width:24px;height:24px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));}'
-		. $nav . ' .abh-loop-nav-search:hover,' . $nav . ' .abh-loop-nav-search:focus-visible{color:#FFE08A!important;}'
+		. $item . ',' . $nav . ' a:not(.abh-loop-nav-search):link,' . $nav . ' a:not(.abh-loop-nav-search):visited{display:inline-flex!important;align-items:baseline;justify-content:flex-start;height:auto;padding:0 0 4px;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent!important;color:#7a8f9e!important;font-size:13px;font-weight:400;letter-spacing:0;line-height:1.2;text-transform:none;text-decoration:none;white-space:nowrap;box-shadow:none;cursor:pointer;transition:color .15s,border-color .15s;}'
+		. $nav . ' a.abh-loop-nav-search,' . $nav . ' a.abh-loop-nav-search:link,' . $nav . ' a.abh-loop-nav-search:visited{display:none!important;}'
+		. '@media (max-width:640px){' . $nav . ' a.abh-loop-nav-search,' . $nav . ' a.abh-loop-nav-search:link,' . $nav . ' a.abh-loop-nav-search:visited{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;z-index:6;width:36px;height:36px;padding:0 8px 0 0;border-bottom:0!important;color:#F4C15A!important;background:#0e1a28!important;box-shadow:10px 0 12px 2px #0e1a28;}'
+		. $nav . ' a.abh-loop-nav-search .abh-library-action-svg{display:block;width:24px;height:24px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));}'
+		. $nav . ' a.abh-loop-nav-search:hover,' . $nav . ' a.abh-loop-nav-search:focus-visible{color:#FFE08A!important;}'
 		. '}'
-		. $nav . ' a:hover,' . $nav . ' a:focus,' . $nav . ' a:focus-visible{color:#b0c4d4!important;background:transparent!important;outline:none;}'
+		. $nav . ' a:not(.abh-loop-nav-search):hover,' . $nav . ' a:not(.abh-loop-nav-search):focus,' . $nav . ' a:not(.abh-loop-nav-search):focus-visible{color:#b0c4d4!important;background:transparent!important;outline:none;}'
 		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
 		. '.abh-loop-nav-tally{display:none;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
 		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'

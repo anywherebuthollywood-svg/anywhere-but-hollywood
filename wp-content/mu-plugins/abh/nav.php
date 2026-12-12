@@ -1900,6 +1900,9 @@ body.admin-bar header#masthead{
   text-decoration:none;
   white-space:nowrap;
 }
+.abh-header-loop-nav a.abh-loop-nav-search,
+.abh-header-loop-nav a.abh-loop-nav-search:link,
+.abh-header-loop-nav a.abh-loop-nav-search:visited{display:none!important;}
 .abh-header-loop-nav a .abh-library-action-svg,
 .abh-header-loop-nav a .library-view-icon{width:20px;height:20px;flex:0 0 20px;color:currentColor;}
 .abh-header-loop-nav a .library-view-icon-mask{background:currentColor;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain;}
