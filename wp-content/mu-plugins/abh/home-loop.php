@@ -827,6 +827,10 @@ h2.abh-front-section-label{
   padding-top:2px;
   padding-bottom:4px;
 }
+.abh-front-page .abh-front-featured > h2.abh-front-section-label{
+  margin-top:0;
+  padding-top:0;
+}
 }
 .abh-front-page .abh-shelf.is-home.is-picks > h2.abh-front-section-label{
   margin-top:0;

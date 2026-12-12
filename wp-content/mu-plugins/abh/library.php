@@ -1237,6 +1237,7 @@ function abh_library_loop_head_css() {
 		. $later . ' .abh-library-loop-nav{display:none!important;}'
 		. '}'
 		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding-top:0;border-top:none;position:relative;}'
+		. '@media (max-width:640px){.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-bottom:20px;}}'
 		. $head . ' .abh-pinboard-head-actions{margin-left:auto;flex:0 0 auto;align-self:center;}'
 		. $head . ' .header-account-area{margin-left:auto;flex:0 0 auto;align-self:center;position:relative;z-index:40;}'
 		. $head . ' .abh-pinboard-head-actions + .header-account-area{margin-left:12px;}'

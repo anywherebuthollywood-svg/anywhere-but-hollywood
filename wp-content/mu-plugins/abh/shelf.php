@@ -3230,7 +3230,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	#abh-picks-modal .abh-shelf.is-home.is-picks,
 	.abh-conjure-shelf .abh-shelf.is-home.is-picks{
 		/* Keep Featured clear of the hanging bump without inflating the rail. */
-		margin-bottom:calc(var(--abh-picks-btn, 56px) + 2px);
+		margin-bottom:calc(var(--abh-picks-btn, 56px) - 8px);
 	}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
