@@ -1336,8 +1336,9 @@ body.blog:not(.home) main article{
 			return;
 		}
 		echo '<style id="abh-front-movie-grid">
-html,body.abh-front-page{overflow-x:clip;}
-.abh-front-page #page,.abh-front-page #page.site{display:block!important;margin-top:0!important;overflow-x:clip;max-width:100%;}
+html,body.abh-front-page,body.abh-featured-page{overflow-x:clip;}
+.abh-front-page #page,.abh-front-page #page.site,
+.abh-featured-page #page,.abh-featured-page #page.site{display:block!important;margin-top:0!important;margin-left:auto;margin-right:auto;overflow-x:clip;width:100%;max-width:75rem;box-sizing:border-box;}
 .abh-front-page #primary,.abh-front-page .abh-front{width:100%!important;max-width:100%!important;float:none!important;margin-top:0!important;padding-top:18px!important;}
 .abh-featured-page #primary,.abh-featured-page .abh-featured-primary{padding-bottom:18px!important;}
 .abh-front-page #secondary{display:none}

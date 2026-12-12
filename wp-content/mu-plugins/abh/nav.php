@@ -1707,6 +1707,9 @@ body.admin-bar header#masthead{
 }
 .abh-top-bar-inner{
   width:100%;
+  max-width:75rem;
+  margin-left:auto;
+  margin-right:auto;
   box-sizing:border-box;
 }
 .abh-header-loop-row{
