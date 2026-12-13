@@ -426,6 +426,8 @@ add_action(
 		// the strip's row — that jump used to drag the board twenty pixels.
 		$css .= ".abh-profile-shelf .abh-profile-empty{grid-row:2;grid-column:1;position:absolute;align-self:center;justify-self:start;margin:0;font-size:.85rem;font-weight:500;line-height:1.3;color:#5c6f7c;pointer-events:none;z-index:1}";
 		$css .= ".abh-profile-shelf .abh-profile-empty[hidden]{display:none!important}";
+		$css .= ".abh-profile-shelf:has(> .abh-profile-empty:not([hidden])){--abh-shelf-strip:1.4rem}";
+		$css .= ".abh-profile-shelf:has(> .abh-profile-empty:not([hidden])) .abh-profile-shelf-list{height:var(--abh-shelf-strip);min-height:var(--abh-shelf-strip)}";
 		$css .= ".abh-profile-shelf-item{position:relative;display:flex;flex-direction:column;flex:0 0 var(--abh-shelf-thumb)!important;width:var(--abh-shelf-thumb)!important;min-width:var(--abh-shelf-thumb)!important;max-width:var(--abh-shelf-thumb)!important;float:none!important;margin:0!important;scroll-snap-align:start}";
 		$css .= ".abh-profile-shelf-item.is-owner{cursor:grab;touch-action:none;user-select:none}";
 		$css .= ".abh-profile-shelf-item.is-owner .abh-profile-shelf-face{cursor:grab}";
