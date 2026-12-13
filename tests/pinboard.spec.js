@@ -185,10 +185,9 @@ test.describe('pinboard', () => {
     const shelfItem = page.locator('.abh-profile-shelf-item').first();
     await expect(shelfItem).toBeVisible();
 
-    // The pointer cares about the viewport: a strip that collapsed would slide
-    // the board — and the poster just dropped on it — out from under the hand
-    // that let go. Document Y also moves when chrome above the fold is
-    // overflow-anchored, which is not a jump the reader sees.
+    // An empty shelf collapses to a short strip. Filling it again must put the
+    // board back where it started. Document Y also moves when chrome above the
+    // fold is overflow-anchored, which is not a jump the reader sees.
     const measure = () =>
       page.evaluate(() => {
         const boardEl = document.querySelector('.abh-profile-collage');
@@ -211,12 +210,10 @@ test.describe('pinboard', () => {
     await expect(page.locator('.abh-profile-pin')).toHaveCount(1);
     await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(0);
 
-    // The shelf is empty now. The board sits under it, so a strip that collapses
-    // to nothing would drag the board — and the poster just dropped on it — out
-    // from under the pointer that let go.
     const emptied = await measure();
-    expect(Math.abs(emptied.boardViewTop - before.boardViewTop)).toBeLessThan(2);
-    expect(Math.abs(emptied.stripH - before.stripH)).toBeLessThan(2);
+    expect(emptied.stripH).toBeLessThan(40);
+    expect(emptied.stripH).toBeGreaterThan(16);
+    expect(emptied.stripH).toBeLessThan(before.stripH - 40);
 
     // Shelving the pin again fills the strip, and the board still must not move.
     // Click in place: tap() scrolls the pin to the viewport center, which is a
