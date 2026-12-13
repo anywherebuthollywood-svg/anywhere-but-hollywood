@@ -3438,6 +3438,7 @@ test.describe('member', () => {
     await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(edited);
     await saveJournalInplace(page, journal);
     await journal.locator('.movie-page-hero-journal-add').click();
+    await journal.getByRole('button', { name: 'Add date' }).click();
     const second = inplaceWatchRow(journal);
     const secondToday = second.getByRole('button', { name: 'Today' });
     await expect(secondToday).toBeVisible();
