@@ -851,6 +851,12 @@ test.describe('member', () => {
     await expect(pin).toHaveClass(/is-pinned/, { timeout: 15000 });
     await page.goto('/library/?tab=pinboard&edit=1');
     await expect(page.locator('.abh-profile-shelf-item.is-still').first()).toBeVisible({ timeout: 15000 });
+    await page.goBack();
+    await expect(pin).toBeVisible({ timeout: 15000 });
+    await pin.click();
+    await expect(pin).not.toHaveClass(/is-pinned/, { timeout: 15000 });
+    await page.goto('/library/?tab=pinboard&edit=1');
+    await expect(page.locator('.abh-profile-shelf-item.is-still')).toHaveCount(0);
   });
 
   test('Featured posters show the journal icons on hover', async ({ page }) => {

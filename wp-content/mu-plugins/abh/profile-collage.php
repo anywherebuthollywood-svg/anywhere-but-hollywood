@@ -1483,7 +1483,10 @@ add_action(
 		$uid  = abh_profile_collage_require_owner();
 		$tmdb = isset( $_POST['tmdb_id'] ) ? wp_unslash( $_POST['tmdb_id'] ) : '';
 		$post = isset( $_POST['movie_id'] ) ? (int) wp_unslash( $_POST['movie_id'] ) : 0;
-		$out  = abh_profile_collage_add_movie_stills( $uid, $tmdb, $post );
+		$on  = abh_profile_collage_movie_stills_pinned( $tmdb, $post );
+		$out = $on
+			? abh_profile_collage_remove_movie_stills( $uid, $tmdb, $post )
+			: abh_profile_collage_add_movie_stills( $uid, $tmdb, $post );
 		if ( is_wp_error( $out ) ) {
 			abh_profile_collage_error( $out );
 		}
@@ -1676,6 +1679,7 @@ function abh_profile_collage_add_movie_stills( $user_id, $tmdb, $post_id = 0 ) {
 			'pins'    => $pins,
 			'added'   => 0,
 			'already' => true,
+			'pinned'  => true,
 			'html'    => 'Those stills are already on your pinboard. ' . $link . '.',
 		);
 	}
@@ -1699,8 +1703,63 @@ function abh_profile_collage_add_movie_stills( $user_id, $tmdb, $post_id = 0 ) {
 		'pins'    => $pins,
 		'added'   => $n,
 		'already' => false,
+		'pinned'  => true,
 		'html'    => $msg,
 		'shelf'   => $html,
+	);
+}
+
+function abh_profile_collage_remove_movie_stills( $user_id, $tmdb, $post_id = 0 ) {
+	$user_id = (int) $user_id;
+	$post_id = (int) $post_id;
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' )
+		? abh_normalize_tmdb_id( $tmdb )
+		: preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	if ( $user_id < 1 ) {
+		return new WP_Error( 'abh_collage', 'Please sign in.' );
+	}
+	if ( $post_id < 1 && $tmdb !== '' && function_exists( 'abh_movie_post_id_from_tmdb' ) ) {
+		$post_id = (int) abh_movie_post_id_from_tmdb( $tmdb );
+	}
+	$want = array();
+	foreach ( abh_profile_collage_movie_stills( $post_id, 4 ) as $src ) {
+		$ok = abh_profile_collage_src_ok( $src );
+		if ( $ok !== '' ) {
+			$want[ $ok ] = true;
+		}
+	}
+	$keep    = array();
+	$removed = 0;
+	foreach ( abh_profile_collage_read( $user_id ) as $pin ) {
+		$src      = ! empty( $pin['src'] ) ? abh_profile_collage_src_ok( $pin['src'] ) : '';
+		$pin_tmdb = function_exists( 'abh_normalize_tmdb_id' )
+			? abh_normalize_tmdb_id( isset( $pin['tmdb_id'] ) ? $pin['tmdb_id'] : '' )
+			: preg_replace( '/[^0-9]/', '', (string) ( isset( $pin['tmdb_id'] ) ? $pin['tmdb_id'] : '' ) );
+		$by_src  = $src !== '' && ! empty( $want[ $src ] );
+		$by_film = $tmdb !== '' && $pin_tmdb === $tmdb && ( isset( $pin['kind'] ) ? $pin['kind'] : '' ) === 'still';
+		if ( $by_src || $by_film ) {
+			$removed++;
+			continue;
+		}
+		$keep[] = $pin;
+	}
+	if ( $removed < 1 ) {
+		return array(
+			'pins'     => $keep,
+			'removed'  => 0,
+			'pinned'   => false,
+			'html'     => 'Those stills were not on your pinboard.',
+		);
+	}
+	$pins = abh_profile_collage_write_keep_auto( $user_id, $keep );
+	$msg  = $removed === 1
+		? 'Removed 1 still from your pinboard.'
+		: 'Removed ' . (int) $removed . ' stills from your pinboard.';
+	return array(
+		'pins'    => $pins,
+		'removed' => $removed,
+		'pinned'  => false,
+		'html'    => $msg,
 	);
 }
 
@@ -1748,7 +1807,9 @@ function abh_profile_collage_stills_pin_button( $tmdb = '', $post_id = 0 ) {
 	$on      = abh_profile_collage_movie_stills_pinned( $tmdb, $post_id );
 	$hidden  = abh_profile_collage_movie_in_library( $tmdb ) ? '' : ' hidden';
 	$class   = 'abh-collage-pin' . ( $on ? ' is-pinned' : '' );
-	$label   = 'Add this movie\'s stills to the pinboard shelf';
+	$label   = $on
+		? 'Remove this movie\'s stills from the pinboard'
+		: 'Add this movie\'s stills to the pinboard shelf';
 	$html    = '<button type="button" class="' . esc_attr( $class ) . '"' . $hidden . ' data-tmdb="' . esc_attr( $tmdb ) . '" data-movie="' . esc_attr( (string) $post_id ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_profile_collage' ) ) . '" aria-label="' . esc_attr( $label ) . '">';
 	$html   .= '<span class="abh-collage-pin-icon" aria-hidden="true"></span>';
 	$html   .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $label ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $label ) . '</span>';
@@ -3486,7 +3547,14 @@ body.single-movie .movie-page-hero .poster-hero.is-playing .abh-collage-pin{disp
       var fail = "Could not add those stills.";
       var html = "";
       if (data && data.success && data.data) {
-        btn.classList.add("is-pinned");
+        var pinned = !!data.data.pinned;
+        btn.classList.toggle("is-pinned", pinned);
+        var lab = pinned
+          ? "Remove this movie's stills from the pinboard"
+          : "Add this movie's stills to the pinboard shelf";
+        btn.setAttribute("aria-label", lab);
+        var tip = btn.querySelector(".abh-icon-tip");
+        if (tip) tip.textContent = lab;
         html = data.data.html || "";
         fail = data.data.message || "";
       } else if (data && data.data) {
