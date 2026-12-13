@@ -546,7 +546,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-top-bar-nextup #abh-nextup-dock')).toHaveCount(1);
     await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark')).toBeVisible();
     await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-count')).toHaveCount(0);
-    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark .abh-conjure-reel')).toBeVisible();
+    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark .abh-conjure-aperture')).toBeVisible();
     await expect(page.locator('.abh-top-bar-sawit')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-sawit')).toBeVisible();
     await expect(invite.locator('.header-library-invite-sawit')).toHaveAttribute('href', /watched=1/);
@@ -970,7 +970,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
-    await expect(dock.locator('.abh-conjure-reel')).toBeVisible();
+    await expect(dock.locator('.abh-conjure-aperture')).toBeVisible();
     await page.evaluate(() => window.abhPreviewConjureGlance && window.abhPreviewConjureGlance());
     await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
     await expect(dock).not.toHaveClass(/is-pop/);
@@ -981,7 +981,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(dock.locator('.abh-conjure-dock-mark')).toBeVisible();
-    await expect(dock.locator('.abh-conjure-reel')).toBeVisible();
+    await expect(dock.locator('.abh-conjure-aperture')).toBeVisible();
     await dock.locator('.abh-conjure-dock-open').click();
     await expect(dock).toHaveClass(/is-pop/);
     await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
@@ -992,7 +992,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(dock).toBeVisible();
-    await expect(dock.locator('.abh-conjure-dock-mark .abh-conjure-reel')).toBeVisible();
+    await expect(dock.locator('.abh-conjure-dock-mark .abh-conjure-aperture')).toBeVisible();
     const n = Number(await dock.getAttribute('data-stack')) || 0;
     await page.evaluate((next) => window.abhSyncConjureStack(next), n + 1);
     await expect(dock).toHaveAttribute('data-stack', String(n + 1));

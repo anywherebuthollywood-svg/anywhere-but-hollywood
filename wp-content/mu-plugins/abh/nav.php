@@ -50,7 +50,7 @@ add_action(
 			. '#abh-conjure-dock .abh-conjure-dock-wrap{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;}'
 			. '#abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:7px;display:flex;align-items:center;justify-content:center;overflow:visible;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;}'
 			. '#abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:100%;height:100%;overflow:visible;z-index:2;}'
-			. ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' )
+			. ( function_exists( 'abh_conjure_aperture_css' ) ? abh_conjure_aperture_css() : ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' ) )
 			. '#abh-conjure-dock .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;}'
 			. '#abh-conjure-dock .abh-conjure-wand-cast{opacity:0;}'
 			. '#abh-conjure-dock .abh-conjure-dock-tooltip{position:absolute;left:-9999px;opacity:0;visibility:hidden;pointer-events:none;white-space:nowrap;}'
