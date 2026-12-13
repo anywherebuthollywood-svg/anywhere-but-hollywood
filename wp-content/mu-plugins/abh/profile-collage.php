@@ -1749,8 +1749,9 @@ function abh_profile_collage_stills_pin_button( $tmdb = '', $post_id = 0 ) {
 	$hidden  = abh_profile_collage_movie_in_library( $tmdb ) ? '' : ' hidden';
 	$class   = 'abh-collage-pin' . ( $on ? ' is-pinned' : '' );
 	$label   = 'Add this movie\'s stills to the pinboard shelf';
+	$pin_src = plugins_url( 'collage-pin.png', __FILE__ );
 	$html    = '<button type="button" class="' . esc_attr( $class ) . '"' . $hidden . ' data-tmdb="' . esc_attr( $tmdb ) . '" data-movie="' . esc_attr( (string) $post_id ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_profile_collage' ) ) . '" aria-label="' . esc_attr( $label ) . '">';
-	$html   .= '<svg class="abh-collage-pin-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.2A5.3 5.3 0 0 1 17.3 7.5c0 3.7-4.1 9.7-5.1 11.1a.3.3 0 0 1-.4 0C10.8 17.2 6.7 11.2 6.7 7.5A5.3 5.3 0 0 1 12 2.2zm0 3.4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>';
+	$html   .= '<img class="abh-collage-pin-icon" src="' . esc_url( $pin_src ) . '" alt="" width="32" height="32" />';
 	$html   .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $label ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $label ) . '</span>';
 	$html   .= '</button>';
 	return $html;
@@ -3446,12 +3447,13 @@ add_action(
 <style>
 .poster-hero,.movie-editorial-images,.movie-page-stills{position:relative}
 .movie-editorial-images,.movie-page-stills{overflow:visible}
-.abh-collage-pin{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.78);color:#F4C15A;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.abh-collage-pin{position:absolute;top:4px;right:4px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#F4C15A;cursor:pointer;box-shadow:none}
 .movie-editorial-images > .abh-collage-pin{top:50%;right:auto;left:50%;transform:translate(-50%,-50%)}
 .abh-collage-pin[hidden]{display:none!important}
-.abh-collage-pin-icon{display:block;width:14px;height:14px;flex:0 0 14px}
-.abh-collage-pin:hover,.abh-collage-pin:focus-visible{background:rgba(11,22,32,.95);color:#fff;outline:none}
-.abh-collage-pin.is-pinned{color:#fff;background:#C98C28}
+.abh-collage-pin-icon{display:block;width:32px;height:32px;flex:0 0 32px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.55));mix-blend-mode:screen}
+.abh-collage-pin:hover,.abh-collage-pin:focus-visible{background:transparent;outline:none}
+.abh-collage-pin:hover .abh-collage-pin-icon,.abh-collage-pin:focus-visible .abh-collage-pin-icon{transform:scale(1.08)}
+.abh-collage-pin.is-pinned .abh-collage-pin-icon{filter:drop-shadow(0 0 8px rgba(244,193,90,.9)) drop-shadow(0 2px 6px rgba(0,0,0,.55))}
 .abh-collage-pin .abh-icon-tip{left:50%;right:auto;top:calc(100% + 8px);bottom:auto;transform:translate(-50%,-4px);max-width:14rem;white-space:normal;text-align:center;letter-spacing:0}
 .abh-collage-pin .abh-icon-tip::before{left:50%;right:auto;transform:translateX(-50%) rotate(45deg)}
 .abh-collage-pin:hover .abh-icon-tip,.abh-collage-pin:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
