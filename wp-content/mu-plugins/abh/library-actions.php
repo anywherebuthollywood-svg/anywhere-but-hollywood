@@ -11616,16 +11616,36 @@ function abh_conjure_aperture_url() {
 
 if ( ! function_exists( 'abh_conjure_aperture_markup' ) ) {
 function abh_conjure_aperture_markup( $px = 24 ) {
-	return '<span class="abh-conjure-wand abh-conjure-aperture" aria-hidden="true"></span>';
+	$px   = max( 12, (int) $px );
+	$clip = function_exists( 'wp_unique_id' ) ? wp_unique_id( 'abh-iris-clip-' ) : ( 'abh-iris-clip-' . uniqid() );
+	$blades = '';
+	for ( $i = 0; $i < 6; $i++ ) {
+		$blades .= '<g transform="rotate(' . ( $i * 60 ) . ')">'
+			. '<line class="abh-iris-leaf" x1="45" y1="0" x2="0" y2="0"/>'
+			. '</g>';
+	}
+	return '<span class="abh-conjure-wand abh-conjure-aperture" aria-hidden="true">'
+		. '<svg class="abh-iris-svg" viewBox="0 0 100 100" width="' . $px . '" height="' . $px . '" focusable="false">'
+		. '<defs><clipPath id="' . esc_attr( $clip ) . '"><circle cx="0" cy="0" r="45.5"/></clipPath></defs>'
+		. '<g transform="translate(50 50)">'
+		. '<circle class="abh-iris-ring" r="46.5" fill="none"/>'
+		. '<g class="abh-iris-blades" clip-path="url(#' . esc_attr( $clip ) . ')">' . $blades . '</g>'
+		. '</g></svg></span>';
 }
 }
 
 if ( ! function_exists( 'abh_conjure_aperture_css' ) ) {
 function abh_conjure_aperture_css() {
-	$url = esc_url( abh_conjure_aperture_url() );
-	return '.abh-conjure-aperture{display:block;width:100%;height:100%;flex:0 0 auto;box-sizing:border-box;background:#fff;transform-origin:50% 50%;'
-		. '-webkit-mask-image:url(' . $url . ');-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:contain;'
-		. 'mask-image:url(' . $url . ');mask-repeat:no-repeat;mask-position:center;mask-size:contain;mask-mode:alpha;}'
+	return '.abh-conjure-aperture{display:block;width:100%;height:100%;flex:0 0 auto;box-sizing:border-box;background:transparent;transform-origin:50% 50%;overflow:hidden;border-radius:50%;color:#fff;}'
+		. '.abh-conjure-aperture .abh-iris-svg{display:block;width:100%;height:100%;overflow:visible;}'
+		. '.abh-conjure-aperture .abh-iris-ring,.abh-conjure-aperture .abh-iris-leaf{stroke:#fff;stroke-width:3.8;stroke-linecap:round;fill:none;}'
+		. '.abh-conjure-aperture .abh-iris-leaf{transform-box:fill-box;transform-origin:right center;transform:rotate(46deg);}'
+		. '.abh-conjure-aperture .abh-iris-blades{transform-origin:0 0;}'
+		. '@keyframes abh-iris-twist{0%,100%{transform:rotate(46deg)}38%{transform:rotate(0deg)}}'
+		. '@keyframes abh-iris-mech{0%,100%{transform:rotate(0deg)}38%{transform:rotate(-28deg)}}'
+		. '.abh-conjure.is-casting .abh-iris-leaf,#abh-conjure-dock.is-pop .abh-iris-leaf{animation:abh-iris-twist .95s cubic-bezier(.15,.75,.25,1) 1;}'
+		. '.abh-conjure.is-casting .abh-iris-blades,#abh-conjure-dock.is-pop .abh-iris-blades{animation:abh-iris-mech .95s cubic-bezier(.15,.75,.25,1) 1;}'
+		. '#abh-conjure-dock.is-pop .abh-iris-leaf,#abh-conjure-dock.is-pop .abh-iris-blades{animation-duration:.55s;animation-timing-function:ease-in-out;}'
 		. '#abh-conjure-dock .abh-conjure-aperture{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;animation:abh-reel-glance var(--abh-reel-glance-duration) ease-in-out var(--abh-reel-glance-delay) infinite;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-conjure-aperture{animation:none;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
@@ -11637,9 +11657,7 @@ function abh_conjure_aperture_css() {
 		. '@keyframes abh-reel-glance{0%,82%{transform:rotate(0deg)}90%{transform:rotate(-360deg)}100%{transform:rotate(-360deg)}}'
 		. '.abh-conjure.is-revealed .abh-conjure-aperture{animation:abh-reel-spin 6s ease-in-out infinite;}'
 		. '@keyframes abh-reel-spin{0%,78%{transform:rotate(0deg)}100%{transform:rotate(-360deg)}}'
-		. '#abh-conjure-dock .abh-conjure-dock-open:hover .abh-conjure-aperture,#abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-aperture,'
-		. '.abh-conjure-btn:not(:disabled):hover .abh-conjure-aperture,.abh-conjure-btn:not(:disabled):focus-visible .abh-conjure-aperture{background:#fff;}'
-		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-aperture,#abh-conjure-dock.is-pop .abh-conjure-aperture,.abh-conjure.is-casting .abh-conjure-aperture,.abh-conjure.is-revealed .abh-conjure-aperture,.abh-conjure.is-revealed.is-rising .abh-conjure-aperture{animation:none;}}';
+		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-aperture,#abh-conjure-dock.is-pop .abh-conjure-aperture,.abh-conjure.is-casting .abh-conjure-aperture,.abh-conjure.is-revealed .abh-conjure-aperture,.abh-conjure.is-revealed.is-rising .abh-conjure-aperture,.abh-conjure.is-casting .abh-iris-leaf,.abh-conjure.is-casting .abh-iris-blades,#abh-conjure-dock.is-pop .abh-iris-leaf,#abh-conjure-dock.is-pop .abh-iris-blades{animation:none;}}';
 }
 }
 
@@ -11727,7 +11745,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="76" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="77" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -11752,7 +11770,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="85">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="86">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
