@@ -11622,14 +11622,21 @@ function abh_conjure_aperture_markup( $px = 24 ) {
 
 if ( ! function_exists( 'abh_conjure_shutter_cycle_keyframes' ) ) {
 function abh_conjure_shutter_cycle_keyframes( $name, $from_pct, $to_pct, $frames = 45 ) {
-	$css  = '@keyframes ' . $name . '{0%,' . $from_pct . '%{-webkit-mask-position:0 0;mask-position:0 0}';
+	$step = '-webkit-animation-timing-function:step-end;animation-timing-function:step-end;';
+	$pos  = static function ( $y ) use ( $step ) {
+		$y = rtrim( rtrim( sprintf( '%.4f', $y ), '0' ), '.' );
+		return '-webkit-mask-position:0 ' . $y . '%;mask-position:0 ' . $y . '%;' . $step;
+	};
+	$pct  = static function ( $t ) {
+		return rtrim( rtrim( sprintf( '%.4f', $t ), '0' ), '.' );
+	};
+	$css  = '@keyframes ' . $name . '{0%,' . $from_pct . '%{' . $pos( 0 ) . '}';
 	$span = $to_pct - $from_pct;
+	$last = max( 1, $frames - 1 );
 	for ( $i = 0; $i < $frames; $i++ ) {
-		$t    = $from_pct + ( $i / max( 1, $frames - 1 ) ) * $span;
-		$y    = ( $i / max( 1, $frames - 1 ) ) * 100;
-		$css .= rtrim( sprintf( '%.3f', $t ), '0' ) . '%{-webkit-mask-position:0 ' . rtrim( sprintf( '%.3f', $y ), '0' ) . '%;mask-position:0 ' . rtrim( sprintf( '%.3f', $y ), '0' ) . '%}';
+		$css .= $pct( $from_pct + ( $i / $last ) * $span ) . '%{' . $pos( ( $i / $last ) * 100 ) . '}';
 	}
-	$css .= $to_pct . '%,100%{-webkit-mask-position:0 100%;mask-position:0 100%}}';
+	$css .= $to_pct . '%,100%{' . $pos( 100 ) . '}}';
 	return $css;
 }
 }
@@ -11649,9 +11656,9 @@ function abh_conjure_aperture_css() {
 		. abh_conjure_shutter_cycle_keyframes( 'abh-shutter-idle', 78, 96, $frames )
 		. '.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip{animation:abh-shutter-play .95s steps(' . $steps . ') forwards;}'
 		. '#abh-conjure-dock.is-pop .abh-iris-strip{animation-duration:.55s;}'
-		. '#abh-conjure-dock .abh-iris-strip{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;animation:abh-shutter-glance var(--abh-reel-glance-duration) linear var(--abh-reel-glance-delay) infinite;}'
+		. '#abh-conjure-dock .abh-iris-strip{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;animation:abh-shutter-glance var(--abh-reel-glance-duration) var(--abh-reel-glance-delay) infinite;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
-		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 6s linear infinite;}'
+		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 6s infinite;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
 		. '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-340deg)}}'
 		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}'
@@ -11746,7 +11753,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="82" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="83" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -11771,7 +11778,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="91">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="92">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
