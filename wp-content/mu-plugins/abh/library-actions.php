@@ -11657,7 +11657,7 @@ function abh_conjure_aperture_css() {
 		. abh_conjure_shutter_cycle_keyframes( 'abh-shutter-idle', 78, 96, $frames )
 		. '.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip{animation:abh-shutter-play .95s steps(' . $steps . ') forwards;}'
 		. '#abh-conjure-dock.is-pop .abh-iris-strip{animation-duration:.55s;}'
-		. '#abh-conjure-dock .abh-iris-strip{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;--abh-glance-spark-at:0.847;animation:abh-shutter-glance var(--abh-reel-glance-duration) var(--abh-reel-glance-delay) infinite;}'
+		. '#abh-conjure-dock .abh-iris-strip{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;--abh-glance-spark-at:0.835;animation:abh-shutter-glance var(--abh-reel-glance-duration) var(--abh-reel-glance-delay) infinite;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
 		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 6s infinite;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
@@ -11754,7 +11754,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="85" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="86" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -11779,7 +11779,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="94">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="95">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
@@ -12348,6 +12348,8 @@ body.abh-conjure-modal-open{overflow:hidden;}
     writeStoredPills();
   };
   var glanceSparkTO = 0;
+  var glanceSparkRaf = 0;
+  var glanceSparkIter = -1;
   function parseCssTime(v) {
     v = String(v || "0").split(",")[0].trim();
     var n = parseFloat(v);
@@ -12359,6 +12361,20 @@ body.abh-conjure-modal-open{overflow:hidden;}
       clearTimeout(glanceSparkTO);
       glanceSparkTO = 0;
     }
+    if (glanceSparkRaf) {
+      cancelAnimationFrame(glanceSparkRaf);
+      glanceSparkRaf = 0;
+    }
+  }
+  function glanceStripAnim(reel) {
+    if (!reel || !reel.getAnimations) return null;
+    var list = reel.getAnimations();
+    var i, name;
+    for (i = 0; i < list.length; i++) {
+      name = list[i].animationName || "";
+      if (name.indexOf("glance") !== -1) return list[i];
+    }
+    return list[0] || null;
   }
   function burstDockSparkles(opts) {
     opts = opts || {};
@@ -12398,23 +12414,54 @@ body.abh-conjure-modal-open{overflow:hidden;}
     }, quiet ? 780 : 1200);
     if (!quiet) sparkleHoldUntil = Date.now() + 720;
   }
+  function armGlanceSpark() {
+    if (!dockRoot) return;
+    var reel = dockRoot.querySelector(".abh-iris-strip");
+    if (!reel) return;
+    var cs = getComputedStyle(reel);
+    var at = parseFloat(cs.getPropertyValue("--abh-glance-spark-at"));
+    if (isNaN(at) || at < 0) at = 0.835;
+    var dur = parseCssTime(cs.getPropertyValue("--abh-reel-glance-duration")) || 16000;
+    var anim = glanceStripAnim(reel);
+    var wait = dur * at;
+    if (anim && anim.effect && anim.effect.getComputedTiming) {
+      var tm = anim.effect.getComputedTiming();
+      var progress = tm.progress;
+      var iter = tm.currentIteration;
+      var cycle = tm.duration || dur;
+      if (progress == null || anim.playState === "idle" || anim.playState === "paused") {
+        glanceSparkTO = setTimeout(function () {
+          glanceSparkTO = 0;
+          armGlanceSpark();
+        }, 120);
+        return;
+      }
+      if (iter !== glanceSparkIter && progress >= at && progress < at + 0.05) {
+        glanceSparkIter = iter;
+        burstDockSparkles({ quiet: true });
+      }
+      if (progress < at) wait = (at - progress) * cycle;
+      else wait = (1 - progress + at) * cycle;
+    }
+    if (wait < 32) {
+      glanceSparkRaf = requestAnimationFrame(function () {
+        glanceSparkRaf = 0;
+        armGlanceSpark();
+      });
+      return;
+    }
+    glanceSparkTO = setTimeout(function () {
+      glanceSparkTO = 0;
+      armGlanceSpark();
+    }, Math.min(wait, 400));
+  }
   function onReelGlance(e) {
     if (e && e.type && e.type.indexOf("webkit") === 0) return;
     var name = (e && e.animationName) || "";
     if (name && name.indexOf("glance") === -1) return;
-    if (!dockRoot) return;
+    glanceSparkIter = -1;
     cancelGlanceSpark();
-    var reel = dockRoot.querySelector(".abh-iris-strip, .abh-conjure-aperture, .abh-conjure-reel");
-    if (!reel) return;
-    var cs = getComputedStyle(reel);
-    var at = parseFloat(cs.getPropertyValue("--abh-glance-spark-at"));
-    if (isNaN(at) || at < 0) at = 0.847;
-    var dur = parseCssTime(cs.getPropertyValue("--abh-reel-glance-duration"));
-    if (!dur) dur = parseCssTime(cs.animationDuration);
-    glanceSparkTO = setTimeout(function () {
-      glanceSparkTO = 0;
-      burstDockSparkles({ quiet: true });
-    }, Math.max(0, dur * at));
+    armGlanceSpark();
   }
   function bindGlanceSparkles() {
     if (!dockRoot) return;
@@ -12425,6 +12472,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
       reel.addEventListener(type, onReelGlance);
     });
     reel.addEventListener("animationcancel", cancelGlanceSpark);
+    armGlanceSpark();
   }
   bindGlanceSparkles();
   window.abhPreviewConjureGlance = function () {
