@@ -11624,8 +11624,8 @@ if ( ! function_exists( 'abh_conjure_aperture_css' ) ) {
 function abh_conjure_aperture_css() {
 	$url = esc_url( abh_conjure_aperture_url() );
 	return '.abh-conjure-aperture{display:block;width:100%;height:100%;flex:0 0 auto;box-sizing:border-box;background:#fff;transform-origin:50% 50%;'
-		. '-webkit-mask-image:url(' . $url . ');-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:120%;'
-		. 'mask-image:url(' . $url . ');mask-repeat:no-repeat;mask-position:center;mask-size:120%;mask-mode:alpha;}'
+		. '-webkit-mask-image:url(' . $url . ');-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:contain;'
+		. 'mask-image:url(' . $url . ');mask-repeat:no-repeat;mask-position:center;mask-size:contain;mask-mode:alpha;}'
 		. '#abh-conjure-dock .abh-conjure-aperture{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;animation:abh-reel-glance var(--abh-reel-glance-duration) ease-in-out var(--abh-reel-glance-delay) infinite;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-conjure-aperture{animation:none;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
@@ -11881,7 +11881,7 @@ add_action( "wp_footer", function () {
   vector-effect:non-scaling-stroke;
   filter:none;
 }
-#abh-conjure-dock .abh-conjure-dock-mark,.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:4px;z-index:2;display:flex;align-items:center;justify-content:center;width:auto!important;height:auto!important;min-width:0;min-height:0;max-width:none;max-height:none;flex:none!important;box-sizing:border-box;overflow:visible;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;transition:transform .2s,box-shadow .2s,opacity .25s,filter .25s;}
+#abh-conjure-dock .abh-conjure-dock-mark,.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:8px;z-index:2;display:flex;align-items:center;justify-content:center;width:auto!important;height:auto!important;min-width:0;min-height:0;max-width:none;max-height:none;flex:none!important;box-sizing:border-box;overflow:hidden;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;transition:transform .2s,box-shadow .2s,opacity .25s,filter .25s;}
 <?php echo function_exists( 'abh_conjure_aperture_css' ) ? abh_conjure_aperture_css() : ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' ); ?>
 .abh-conjure-bolt{display:none!important;}
 .abh-conjure-bolt svg{display:block;width:100%;height:100%;}
