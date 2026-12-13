@@ -11616,7 +11616,7 @@ function abh_conjure_aperture_url() {
 
 if ( ! function_exists( 'abh_conjure_aperture_markup' ) ) {
 function abh_conjure_aperture_markup( $px = 24 ) {
-	$d    = 'M22.6 9.4A49 49 0 0 1 77.4 9.4L61.4 25.5Q50 29 38.6 25.5Z';
+	$d    = 'M8.96 22.32A49.5 49.5 0 0 1 91.04 22.32L58.25 35.71L41.75 35.71Z';
 	$arms = '';
 	for ( $i = 0; $i < 6; $i++ ) {
 		$deg   = (int) ( $i * 60 );
@@ -11634,13 +11634,13 @@ function abh_conjure_aperture_css() {
 		. '.abh-iris-svg{display:block;width:100%;height:100%;overflow:hidden;border-radius:50%;}'
 		. '.abh-iris-blade{fill:#fff;transform-box:view-box;transform-origin:50px 8px;transform:rotate(0deg);transition:transform .42s cubic-bezier(.45,.05,.18,1);}'
 		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:none;}'
-		. '.abh-conjure.is-casting .abh-iris-blade{transform:rotate(26deg);}'
+		. '.abh-conjure.is-casting .abh-iris-blade{transform:rotate(22deg);}'
 		. '.abh-conjure.is-revealed .abh-iris-blade{transform:rotate(0deg);transition-duration:.58s;transition-timing-function:cubic-bezier(.22,1,.36,1);}'
 		. '#abh-conjure-dock .abh-conjure-aperture{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;animation:abh-reel-glance var(--abh-reel-glance-duration) ease-in-out var(--abh-reel-glance-delay) infinite;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-conjure-aperture{animation:none;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:none;}'
 		. '#abh-conjure-dock.is-pop .abh-iris-blade{animation:abh-iris-wink .55s cubic-bezier(.4,0,.2,1);}'
-		. '@keyframes abh-iris-wink{0%{transform:rotate(0deg)}40%{transform:rotate(26deg)}100%{transform:rotate(0deg)}}'
+		. '@keyframes abh-iris-wink{0%{transform:rotate(0deg)}40%{transform:rotate(22deg)}100%{transform:rotate(0deg)}}'
 		. '.abh-conjure.is-revealed.is-rising .abh-conjure-aperture{animation:abh-reel-turn 1.05s cubic-bezier(.22,1,.36,1) 1;}'
 		. '@keyframes abh-reel-turn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'
 		. '@keyframes abh-reel-glance{0%,82%{transform:rotate(0deg)}90%{transform:rotate(360deg)}100%{transform:rotate(360deg)}}'
@@ -11735,7 +11735,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="68" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="69" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
