@@ -1550,6 +1550,25 @@ html[data-abh-theme="dark"] .library-view-toggle .library-view-opt {
   color: var(--abh-text) !important;
 }
 
+html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt {
+  color: #9aafbb !important;
+}
+
+html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt:hover,
+html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt:focus {
+  color: #F4C15A !important;
+}
+
+html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current,
+html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:link,
+html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:visited,
+html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:hover,
+html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:focus,
+html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt[aria-current="true"] {
+  color: #182533 !important;
+  background: #F4C15A !important;
+}
+
 html[data-abh-theme="dark"] .library-view-toggle .library-view-opt:hover,
 html[data-abh-theme="dark"] .library-view-toggle .library-view-opt:focus {
   color: var(--abh-gold) !important;

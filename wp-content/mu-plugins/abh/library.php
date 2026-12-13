@@ -1202,8 +1202,7 @@ function abh_loop_nav_cluster_css() {
 		. '.abh-loop-nav-count{font-weight:600;opacity:.72;}'
 		. '.abh-loop-nav-short{display:none;}'
 		. '.abh-loop-nav-long,.abh-loop-nav-short{font:inherit!important;font-size:inherit!important;font-weight:inherit!important;color:inherit!important;letter-spacing:inherit;line-height:inherit;}'
-		. '.abh-loop-nav-tally{display:none;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
-		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'
+		. '.abh-loop-nav-tally{display:inline;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
 		. '@media (max-width:720px){.abh-loop-nav-long{display:none;}.abh-loop-nav-short{display:inline;}}'
 		. '.abh-loop-nav-scroll{display:contents;}'
 		. 'a.abh-loop-nav-search,a.abh-loop-nav-search:link,a.abh-loop-nav-search:visited{display:none!important;}';
@@ -1261,8 +1260,7 @@ function abh_library_loop_head_css() {
 		. '}'
 		. $nav . ' a:not(.abh-loop-nav-search):hover,' . $nav . ' a:not(.abh-loop-nav-search):focus,' . $nav . ' a:not(.abh-loop-nav-search):focus-visible{color:#b0c4d4!important;background:transparent!important;outline:none;}'
 		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
-		. '.abh-loop-nav-tally{display:none;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
-		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'
+		. '.abh-loop-nav-tally{display:inline;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
 		. '@media (max-width:720px){'
 		. $head . '{width:100%;max-width:100%;margin-left:0;margin-right:0;padding-left:12px;padding-right:12px;box-sizing:border-box;}'
 		// Avatar is gone on phones (hamburger owns account); free the scroll row.
@@ -1345,7 +1343,7 @@ function abh_library_sort_pills_markup( $options, $current ) {
 		$current_label = __( 'Sort', 'abh' );
 	}
 	$html  = '<div class="library-sort" data-sort="' . esc_attr( $current ) . '" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_library' ) ) . '" role="group" aria-label="' . esc_attr__( 'Sort by', 'abh' ) . '">';
-	$html .= '<details class="library-sort-menu" name="abh-header-menus">';
+	$html .= '<details class="library-sort-menu" name="abh-header-menus" open>';
 	$html .= '<summary>' . esc_html( $current_label ) . '</summary>';
 	$html .= '<ul>';
 	foreach ( $items as $item ) {
@@ -7407,14 +7405,14 @@ add_action(
 		$css .= '.library-sort .library-sort-menu{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0;padding:0;border:0;background:transparent;}';
 		$css .= '.library-sort .library-sort-menu>summary{display:none!important;}';
 		$css .= '.library-sort .library-sort-menu ul{display:flex!important;flex-wrap:wrap;align-items:center;gap:2px;position:static!important;inset:auto!important;min-width:0!important;width:auto!important;margin:0!important;padding:0!important;list-style:none;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;}';
-		$css .= '.library-sort .library-sort-menu li{display:contents;}';
+		$css .= '.library-sort .library-sort-menu li{display:inline-flex;margin:0;padding:0;background:transparent!important;list-style:none;}';
 		// Closed <details> hide their contents. On a wide screen the summary is
 		// hidden and the sort pills stay in the row, so the closed menu stays painted.
-		$css .= '@media (min-width:769px){.library-sort .library-sort-menu::details-content{content-visibility:visible;display:contents;}}';
-		$css .= '.controls-bar .library-sort .library-sort-opt{display:inline-flex!important;align-items:center;justify-content:center;height:32px;margin:0;padding:0 14px!important;border-radius:999px;background:transparent!important;color:#9aafbb!important;font-size:.78rem!important;font-weight:700!important;line-height:1;text-decoration:none!important;white-space:nowrap;}';
+		$css .= '@media (min-width:769px){.library-sort .library-sort-menu::details-content{content-visibility:visible;display:contents;}.library-sort .library-sort-menu:not([open]) ul{display:flex!important;}}';
+		$css .= '.controls-bar .library-sort .library-sort-opt,.controls-bar .library-sort a.library-sort-opt:link,.controls-bar .library-sort a.library-sort-opt:visited{display:inline-flex!important;align-items:center;justify-content:center;height:32px;margin:0;padding:0 14px!important;border-radius:999px;background:transparent!important;color:#9aafbb!important;font-size:.78rem!important;font-weight:700!important;line-height:1;text-decoration:none!important;white-space:nowrap;}';
 		$css .= '.controls-bar .library-sort .library-sort-opt:hover,.controls-bar .library-sort .library-sort-opt:focus{color:#F4C15A!important;outline:none;}';
-		$css .= '.controls-bar .library-sort .library-sort-opt.is-current,.controls-bar .library-sort .library-sort-opt[aria-current="true"]{color:#182533!important;background:#F4C15A!important;}';
-		$css .= '.controls-bar .library-sort .library-sort-opt.is-current:hover,.controls-bar .library-sort .library-sort-opt.is-current:focus,.controls-bar .library-sort .library-sort-opt[aria-current="true"]:hover,.controls-bar .library-sort .library-sort-opt[aria-current="true"]:focus{color:#182533!important;background:#F4C15A!important;}';
+		$css .= '.controls-bar .library-sort .library-sort-opt.is-current,.controls-bar .library-sort .library-sort-opt[aria-current="true"],.controls-bar .library-sort a.library-sort-opt.is-current:link,.controls-bar .library-sort a.library-sort-opt.is-current:visited,.controls-bar .library-sort a.library-sort-opt[aria-current="true"]:link,.controls-bar .library-sort a.library-sort-opt[aria-current="true"]:visited,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:link,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:visited,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt[aria-current="true"]{color:#182533!important;background:#F4C15A!important;}';
+		$css .= '.controls-bar .library-sort .library-sort-opt.is-current:hover,.controls-bar .library-sort .library-sort-opt.is-current:focus,.controls-bar .library-sort .library-sort-opt[aria-current="true"]:hover,.controls-bar .library-sort .library-sort-opt[aria-current="true"]:focus,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:hover,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:focus{color:#182533!important;background:#F4C15A!important;}';
 		$css .= '.library-shelf-switch{position:relative;display:inline-flex!important;flex:0 1 auto;flex-wrap:nowrap;align-items:center;gap:2px;min-width:0;max-width:100%;padding:3px;border:1px solid #3d5563;border-radius:999px;background:#162129;box-sizing:border-box;overflow:visible;}';
 		$css .= '.controls-bar .library-shelf-switch .library-shelf-opt{display:inline-flex!important;flex:0 0 auto;align-items:center;justify-content:center;height:32px;margin:0;padding:0 12px!important;border-radius:999px;background:transparent!important;color:#9aafbb!important;font-size:.78rem!important;font-weight:700!important;line-height:1;text-decoration:none!important;white-space:nowrap;overflow:visible;}';
 		$css .= '.controls-bar .abh-mystuff-edit{margin-left:auto;align-self:center;padding:0 4px;white-space:nowrap;}';
@@ -9168,8 +9166,9 @@ document.addEventListener("DOMContentLoaded", function () {
     menu.querySelectorAll("li").forEach(function (li) {
       li.classList.toggle("is-current", !!li.querySelector(".library-sort-opt.is-current"));
     });
-    menu.open = false;
+    menu.open = window.matchMedia("(min-width: 769px)").matches;
   }
+  paintSortMenu(sortRoot);
   function paintSortPill(el, key, on) {
     var a = el.getAttribute("data-sort-a");
     var b = el.getAttribute("data-sort-b");
