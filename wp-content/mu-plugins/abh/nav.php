@@ -39,12 +39,12 @@ add_action(
 			. '.header-library-invite{--abh-invite-chip:52px;}'
 			. '.header-library-invite-stack,.header-library-invite-sawit-wrap{flex:0 0 auto;}'
 			. '.header-library-invite-search{flex:1 1 auto;min-width:0;}'
-			. '.abh-top-bar-conjure{grid-area:conjure;justify-self:center;flex:0 0 auto;--abh-invite-chip:56px;}'
+			. '.abh-top-bar-conjure{grid-area:conjure;justify-self:center;flex:0 0 auto;--abh-invite-chip:68px;}'
 			. '.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;z-index:2;}'
 			. '.header-library-invite .abh-conjure-stack-progress{display:flex;align-items:center;width:auto;max-width:none;margin:0;padding:0;flex:0 0 auto;}'
 			. '.header-library-invite .abh-stack-ring{display:none;}'
 			. '.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:40px;min-height:40px;box-sizing:border-box;}'
-			. '@media screen and (max-width:768px){.header-library-invite.is-logged-in{--abh-invite-chip:44px;}.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:44px;min-height:44px;}.abh-top-bar-conjure{--abh-invite-chip:40px;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap{width:40px;height:40px;flex:0 0 40px;aspect-ratio:1/1;border-radius:50%;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}}'
+			. '@media screen and (max-width:768px){.header-library-invite.is-logged-in{--abh-invite-chip:44px;}.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:44px;min-height:44px;}.abh-top-bar-conjure{--abh-invite-chip:48px;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap{width:48px;height:48px;flex:0 0 48px;aspect-ratio:1/1;border-radius:50%;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}}'
 			. '#abh-conjure-dock{position:relative;display:flex;align-items:center;margin:0;padding:0;background:transparent;overflow:visible;}'
 			. '#abh-conjure-dock .abh-conjure-dock-open{appearance:none;-webkit-appearance:none;position:relative;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;}'
 			. '#abh-conjure-dock .abh-conjure-dock-wrap{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;}'
@@ -890,7 +890,7 @@ body.admin-bar #iot-menu-left {
   position:relative;
   z-index:12;
   overflow:visible;
-  --abh-invite-chip:56px;
+  --abh-invite-chip:68px;
 }
 .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{
   width:100%;
@@ -1499,7 +1499,7 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
     top:50%;
     transform:translate(-50%,-50%);
     z-index:4;
-    --abh-invite-chip:40px;
+    --abh-invite-chip:48px;
   }
   .abh-header-search-toggle{display:none!important;}
   .navigation-outer-wrapper{display:none!important;}
@@ -1608,24 +1608,24 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   }
 }
 @media screen and (max-width:768px){
-  .abh-top-bar-conjure{--abh-invite-chip:40px;}
+  .abh-top-bar-conjure{--abh-invite-chip:48px;}
   .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-open{
-    width:40px;
-    height:40px;
-    min-width:40px;
-    min-height:40px;
+    width:48px;
+    height:48px;
+    min-width:48px;
+    min-height:48px;
     padding:0;
     flex-direction:row;
     aspect-ratio:1 / 1;
   }
   .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap{
-    width:40px;
-    height:40px;
-    min-width:40px;
-    min-height:40px;
-    max-width:40px;
-    max-height:40px;
-    flex:0 0 40px;
+    width:48px;
+    height:48px;
+    min-width:48px;
+    min-height:48px;
+    max-width:48px;
+    max-height:48px;
+    flex:0 0 48px;
     aspect-ratio:1 / 1;
     border-radius:50%;
   }
