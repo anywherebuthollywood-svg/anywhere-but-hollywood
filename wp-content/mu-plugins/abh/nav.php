@@ -50,7 +50,7 @@ add_action(
 			. '#abh-conjure-dock .abh-conjure-dock-wrap{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;}'
 			. '#abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;}'
 			. '#abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:100%;height:100%;z-index:2;}'
-			. '#abh-conjure-dock .abh-conjure-wand.abh-conjure-aperture{overflow:hidden;clip-path:circle(50%);-webkit-clip-path:circle(50%);}'
+			. '#abh-conjure-dock .abh-conjure-wand.abh-conjure-aperture{overflow:hidden;max-height:100%;}'
 			. ( function_exists( 'abh_conjure_aperture_css' ) ? abh_conjure_aperture_css() : ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' ) )
 			. '#abh-conjure-dock .abh-conjure-wand img:not(.abh-iris-strip){position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;}'
 			. '#abh-conjure-dock .abh-conjure-wand-cast{opacity:0;}'
