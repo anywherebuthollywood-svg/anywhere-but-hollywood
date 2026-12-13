@@ -10441,7 +10441,9 @@ function abhConjureBind(wrap, opts) {
     if (randomBtn) randomBtn.hidden = locked || !canRandom;
     if (!btn) return;
     btn.classList.remove("is-dice");
-    btn.innerHTML = conjureHtml;
+    if (!btn.querySelector(".abh-conjure-aperture")) {
+      btn.innerHTML = conjureHtml;
+    }
     if (locked) {
       btn.disabled = true;
       btn.setAttribute("aria-label", "Conjure locked");
@@ -10515,7 +10517,6 @@ function abhConjureBind(wrap, opts) {
           el.style.transition = "transform 1.05s cubic-bezier(.22,1,.36,1)";
           el.style.transform = hubFlightTransform(el, 0, 0);
         });
-        // The reel turns once while it rises, on the same curve as the flight.
         wrap.classList.add("is-rising");
         hubRiseTimer = setTimeout(function () {
           hubRiseTimer = 0;
@@ -11660,7 +11661,7 @@ function abh_conjure_aperture_css() {
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
 		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 6s infinite;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
-		. '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-340deg)}}'
+		. '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}'
 		. '@keyframes abh-iris-rise{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'
 		. '.abh-conjure.is-revealed.is-rising .abh-conjure-aperture{animation:abh-iris-rise 1.05s cubic-bezier(.22,1,.36,1) 1;}'
@@ -11753,7 +11754,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="83" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="84" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -11778,7 +11779,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="92">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="93">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
