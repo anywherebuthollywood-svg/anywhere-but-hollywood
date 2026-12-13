@@ -629,6 +629,7 @@ function abh_library_loop_title_markup() {
 		$html .= abh_loop_nav_markup(
 			array(
 				'class' => 'abh-header-loop-nav abh-library-loop-nav',
+				'guest' => ! is_user_logged_in(),
 			)
 		);
 	}
@@ -1094,10 +1095,6 @@ if ( ! function_exists( 'abh_loop_nav_markup' ) ) {
  * Compact shelf links for the sticky top bar.
  */
 function abh_loop_nav_markup( $args = array() ) {
-	$allow_guest = ! empty( $args['guest'] );
-	if ( ! is_user_logged_in() && ! $allow_guest ) {
-		return '';
-	}
 	$class      = isset( $args['class'] ) ? (string) $args['class'] : 'abh-loop-nav';
 	$someday    = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : home_url( '/library/?unwatched=1' );
 	$saw        = function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'watched' ) : home_url( '/library/?watched=1' );

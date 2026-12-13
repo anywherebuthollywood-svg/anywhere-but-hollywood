@@ -619,9 +619,7 @@ function abh_render_header_top_bar() {
 	echo '<div class="abh-top-bar">';
 	echo '<div class="abh-top-bar-inner grid-container">';
 	echo '<div class="abh-header-loop-row">';
-	if ( is_user_logged_in() ) {
-		echo '<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>';
-	}
+	echo '<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>';
 	$logo = plugins_url( 'icons/abh-logo.png', __DIR__ . '/nav.php' );
 	echo '<a class="abh-wordmark" href="' . esc_url( home_url( '/' ) ) . '" aria-label="' . esc_attr( get_bloginfo( 'name' ) ) . '" style="--abh-wordmark-logo:url(\'' . esc_url( $logo ) . '\')">';
 	echo '<span class="abh-wordmark-logo" aria-hidden="true"></span></a>';
@@ -635,10 +633,11 @@ function abh_render_header_top_bar() {
 	$loop_in_title = ( function_exists( 'abh_library_shows_loop_title' ) && abh_library_shows_loop_title() )
 		|| ( function_exists( 'abh_movie_shows_loop_nav' ) && abh_movie_shows_loop_nav() )
 		|| ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() );
-	$loop          = ( is_user_logged_in() && ! $on_front && ! $loop_in_title && function_exists( 'abh_loop_nav_markup' ) )
+	$loop          = ( ! $on_front && ! $loop_in_title && function_exists( 'abh_loop_nav_markup' ) )
 		? abh_loop_nav_markup(
 			array(
 				'class' => 'abh-header-loop-nav',
+				'guest' => ! is_user_logged_in(),
 			)
 		)
 		: '';
