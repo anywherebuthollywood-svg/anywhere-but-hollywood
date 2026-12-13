@@ -1908,6 +1908,15 @@ html[data-abh-theme="dark"] .entry-content a {
   color: var(--abh-gold) !important;
 }
 
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-nav a.is-current,
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-nav a.is-current:link,
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-nav a.is-current:visited,
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-nav a[aria-current="page"],
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-nav a.is-current span,
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-nav a[aria-current="page"] span {
+  color: #F4C15A !important;
+}
+
 html[data-abh-theme="dark"] .abh-profile-unsaved-banner,
 html[data-abh-theme="dark"] .abh-profile-unsaved-banner span,
 html[data-abh-theme="dark"] .abh-profile-unsaved-banner strong,
