@@ -3442,15 +3442,15 @@ add_action(
 		if ( ! is_singular( 'movie' ) || ! abh_profile_collage_enabled() || ! is_user_logged_in() ) {
 			return;
 		}
-		$pin_url = plugins_url( 'collage-pin-solid.png', __FILE__ );
+		$pin_url = plugins_url( 'collage-pin.png', __FILE__ );
 		?>
 <style>
 .poster-hero,.movie-editorial-images,.movie-page-stills{position:relative}
 .movie-editorial-images,.movie-page-stills{overflow:visible}
-.abh-collage-pin{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.78);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.abh-collage-pin{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.78);color:#F4C15A;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .movie-editorial-images > .abh-collage-pin{top:50%;right:auto;left:50%;transform:translate(-50%,-50%)}
 .abh-collage-pin[hidden]{display:none!important}
-.abh-collage-pin-icon{display:block;width:14px;height:14px;flex:0 0 14px;background:currentColor;-webkit-mask-image:url(<?php echo esc_url( $pin_url ); ?>);mask-image:url(<?php echo esc_url( $pin_url ); ?>);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-mode:luminance;mask-mode:luminance}
+.abh-collage-pin-icon{display:block;width:14px;height:14px;background:currentColor;-webkit-mask:url(<?php echo esc_url( $pin_url ); ?>) center / contain no-repeat;mask:url(<?php echo esc_url( $pin_url ); ?>) center / contain no-repeat}
 .abh-collage-pin:hover,.abh-collage-pin:focus-visible{background:rgba(11,22,32,.95);color:#fff;outline:none}
 .abh-collage-pin.is-pinned{color:#fff;background:#C98C28}
 .abh-collage-pin .abh-icon-tip{left:50%;right:auto;top:calc(100% + 8px);bottom:auto;transform:translate(-50%,-4px);max-width:14rem;white-space:normal;text-align:center;letter-spacing:0}
