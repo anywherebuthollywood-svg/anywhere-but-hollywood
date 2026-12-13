@@ -6829,7 +6829,7 @@ add_action(
 		$css .= '.abh-conjure-sparkles{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible;}';
 		$css .= '.abh-conjure-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px 0 0 -2px;border-radius:50%;background:#F4C15A;box-shadow:0 0 8px 2px rgba(244,193,90,.85);opacity:0;animation:abh-spark .75s ease-out forwards;}';
 		$css .= '.abh-conjure-spark.is-star{width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:0;background:transparent;box-shadow:none;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);background:#F4EFE2;}';
-		// Cast: wheel and iris spin CCW together; pills then fade so sparkles can rise from center.
+		// Cast: iris CCW, word ring clockwise; pills then fade so sparkles can rise from center.
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:abh-orbit-cast .95s cubic-bezier(.15,.75,.25,1) forwards;transform-origin:center center;pointer-events:none;will-change:transform,opacity,filter;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:none;}';
@@ -6844,7 +6844,7 @@ add_action(
 		$css .= '.abh-conjure.is-revealed .abh-conjure-advanced,.abh-conjure.is-revealed .abh-conjure-scope{display:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-results{margin-top:0;padding-top:12px;position:relative;z-index:8;}';
 		$css .= '@keyframes abh-spark{0%{opacity:1;transform:translate(0,0) scale(.3);}70%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1);}}';
-		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}38%{opacity:1;filter:blur(0)}100%{transform:rotate(-340deg);opacity:0;filter:blur(7px)}}';
+		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}38%{opacity:1;filter:blur(0)}100%{transform:rotate(340deg);opacity:0;filter:blur(7px)}}';
 		$css .= '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-340deg)}}';
 		$css .= '@keyframes abh-pill-vanish{to{opacity:0;filter:blur(5px);}}';
 		$css .= '@media (prefers-reduced-motion:reduce){.abh-conjure-spark{animation:none;opacity:0;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:0;filter:none;transform:none;}.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:none;}}';
