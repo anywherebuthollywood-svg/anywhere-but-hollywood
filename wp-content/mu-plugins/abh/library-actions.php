@@ -11629,7 +11629,8 @@ function abh_conjure_aperture_css() {
 		. '#abh-conjure-dock .abh-conjure-aperture{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;animation:abh-reel-glance var(--abh-reel-glance-duration) ease-in-out var(--abh-reel-glance-delay) infinite;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-conjure-aperture{animation:none;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
-		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-reel-spin 1.4s ease-in-out infinite;}'
+		. '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-340deg)}}'
+		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}'
 		. '.abh-conjure.is-revealed.is-rising .abh-conjure-aperture{animation:abh-reel-turn 1.05s cubic-bezier(.22,1,.36,1) 1;}'
 		. '@keyframes abh-reel-turn{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '@keyframes abh-reel-glance{0%,82%{transform:rotate(0deg)}90%{transform:rotate(-360deg)}100%{transform:rotate(-360deg)}}'
@@ -11725,7 +11726,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="74" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="75" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>

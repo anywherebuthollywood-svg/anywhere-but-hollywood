@@ -6829,8 +6829,9 @@ add_action(
 		$css .= '.abh-conjure-sparkles{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible;}';
 		$css .= '.abh-conjure-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px 0 0 -2px;border-radius:50%;background:#F4C15A;box-shadow:0 0 8px 2px rgba(244,193,90,.85);opacity:0;animation:abh-spark .75s ease-out forwards;}';
 		$css .= '.abh-conjure-spark.is-star{width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:0;background:transparent;box-shadow:none;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);background:#F4EFE2;}';
-		// Cast: wheel spins CCW then fades; hub stays put so sparkles can rise from center.
+		// Cast: wheel and iris spin CCW together; pills then fade so sparkles can rise from center.
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:abh-orbit-cast .95s cubic-bezier(.15,.75,.25,1) forwards;transform-origin:center center;pointer-events:none;will-change:transform,opacity,filter;}';
+		$css .= '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:none;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:opacity .28s ease;pointer-events:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-filters{display:none;}';
@@ -6844,6 +6845,7 @@ add_action(
 		$css .= '.abh-conjure.is-revealed .abh-conjure-results{margin-top:0;padding-top:12px;position:relative;z-index:8;}';
 		$css .= '@keyframes abh-spark{0%{opacity:1;transform:translate(0,0) scale(.3);}70%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1);}}';
 		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}38%{opacity:1;filter:blur(0)}100%{transform:rotate(-340deg);opacity:0;filter:blur(7px)}}';
+		$css .= '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-340deg)}}';
 		$css .= '@keyframes abh-pill-vanish{to{opacity:0;filter:blur(5px);}}';
 		$css .= '@media (prefers-reduced-motion:reduce){.abh-conjure-spark{animation:none;opacity:0;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:0;filter:none;transform:none;}.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:none;}}';
 		$css .= '@media (max-width:720px){.abh-conjure-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}.abh-conjure-pill.is-parked{display:none!important;}.abh-conjure:not(.is-locked) .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-hub{position:relative;left:auto;top:auto;transform:none;margin:0 auto 16px;pointer-events:auto;flex:0 0 auto;}.abh-conjure-hub .abh-conjure-btn{pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-orbit{display:flex;flex-direction:column;align-items:center;min-height:0;pointer-events:none;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-cloud-lock{position:static;inset:auto;width:100%;z-index:auto;}.abh-conjure-tools{position:static;transform:none;width:100%;height:auto;padding:0 12px;margin:0 0 8px;display:flex;justify-content:space-between;}.abh-conjure-random,.abh-conjure-clear{position:static;left:auto;top:auto;transform:none;pointer-events:auto;}.abh-conjure-random:hover,.abh-conjure-clear:hover{transform:scale(1.06);}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:1;filter:none;transform:none;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:abh-pill-vanish .55s ease forwards;}}';
