@@ -553,6 +553,22 @@ add_action(
         return parseInt(id, 10);
       }).filter(function (id) { return id > 0; });
     }
+    function paintNavTally() {
+      var n = selectedIds().length;
+      var text = " (" + n + ")";
+      document.querySelectorAll(".abh-loop-nav-services").forEach(function (a) {
+        var tally = a.querySelector(".abh-loop-nav-tally");
+        if (!tally) {
+          tally = document.createElement("span");
+          tally.className = "abh-loop-nav-tally";
+          a.appendChild(tally);
+        }
+        tally.textContent = text;
+        var long = a.querySelector(".abh-loop-nav-long");
+        var label = (long && long.textContent) ? long.textContent.trim() : "Streaming services";
+        a.setAttribute("aria-label", label + text);
+      });
+    }
     function paintSearch() {
       var needle = q ? q.value.trim().toLowerCase() : "";
       chips().forEach(function (btn) {
@@ -639,6 +655,7 @@ add_action(
       setPressed(id, on);
       syncMine();
       paintSearch();
+      paintNavTally();
       save();
     });
     if (q) {
@@ -646,6 +663,7 @@ add_action(
     }
     paintSearch();
     syncMine();
+    paintNavTally();
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bind);
@@ -654,7 +672,7 @@ add_action(
   }
 })();
 JS;
-		wp_register_script( 'abh-member-services', false, array(), '3', true );
+		wp_register_script( 'abh-member-services', false, array(), '4', true );
 		wp_enqueue_script( 'abh-member-services' );
 		wp_add_inline_script( 'abh-member-services', $js );
 	},

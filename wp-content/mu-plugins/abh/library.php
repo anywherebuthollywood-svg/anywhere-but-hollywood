@@ -1185,8 +1185,9 @@ function abh_loop_nav_markup( $args = array() ) {
 	$html  .= $item( 'abh-loop-nav-featured', $feat, __( 'Featured', 'abh' ), $is( 'featured' ), '', false, '', $feat_n );
 	$html .= $item( 'abh-loop-nav-someday', $someday, __( 'Someday Stack', 'abh' ), $is( 'someday' ), '', true, __( 'Someday', 'abh' ), $someday_n, 'is-gold' );
 	$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ), '', true, '', $saw_n, 'is-muted' );
-	$svc = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
-	$html .= $item( 'abh-loop-nav-services', $svc, __( 'Streaming services', 'abh' ), $is( 'services' ), '', true, __( 'Services', 'abh' ) );
+	$svc   = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
+	$svc_n = ( ! $guest && function_exists( 'abh_member_stream_svc_ids' ) ) ? count( abh_member_stream_svc_ids() ) : 0;
+	$html .= $item( 'abh-loop-nav-services', $svc, __( 'Streaming services', 'abh' ), $is( 'services' ), '', true, __( 'Services', 'abh' ), $svc_n );
 	$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true );
 	$html .= $item( 'abh-loop-nav-pinboard', $pin, __( 'Pinboard', 'abh' ), $is( 'pinboard' ), '', true );
 	$html .= '</span>';
