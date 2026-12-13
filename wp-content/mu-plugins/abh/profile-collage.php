@@ -1750,7 +1750,7 @@ function abh_profile_collage_stills_pin_button( $tmdb = '', $post_id = 0 ) {
 	$class   = 'abh-collage-pin' . ( $on ? ' is-pinned' : '' );
 	$label   = 'Add this movie\'s stills to the pinboard shelf';
 	$html    = '<button type="button" class="' . esc_attr( $class ) . '"' . $hidden . ' data-tmdb="' . esc_attr( $tmdb ) . '" data-movie="' . esc_attr( (string) $post_id ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_profile_collage' ) ) . '" aria-label="' . esc_attr( $label ) . '">';
-	$html   .= '<span class="abh-collage-pin-icon" aria-hidden="true"></span>';
+	$html   .= '<svg class="abh-collage-pin-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.2A5.3 5.3 0 0 1 17.3 7.5c0 3.7-4.1 9.7-5.1 11.1a.3.3 0 0 1-.4 0C10.8 17.2 6.7 11.2 6.7 7.5A5.3 5.3 0 0 1 12 2.2zm0 3.4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>';
 	$html   .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $label ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $label ) . '</span>';
 	$html   .= '</button>';
 	return $html;
@@ -3442,7 +3442,6 @@ add_action(
 		if ( ! is_singular( 'movie' ) || ! abh_profile_collage_enabled() || ! is_user_logged_in() ) {
 			return;
 		}
-		$pin_url = plugins_url( 'collage-pin.png', __FILE__ );
 		?>
 <style>
 .poster-hero,.movie-editorial-images,.movie-page-stills{position:relative}
@@ -3450,7 +3449,7 @@ add_action(
 .abh-collage-pin{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.78);color:#F4C15A;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .movie-editorial-images > .abh-collage-pin{top:50%;right:auto;left:50%;transform:translate(-50%,-50%)}
 .abh-collage-pin[hidden]{display:none!important}
-.abh-collage-pin-icon{display:block;width:14px;height:14px;background:currentColor;-webkit-mask:url(<?php echo esc_url( $pin_url ); ?>) center / contain no-repeat;mask:url(<?php echo esc_url( $pin_url ); ?>) center / contain no-repeat}
+.abh-collage-pin-icon{display:block;width:14px;height:14px;flex:0 0 14px}
 .abh-collage-pin:hover,.abh-collage-pin:focus-visible{background:rgba(11,22,32,.95);color:#fff;outline:none}
 .abh-collage-pin.is-pinned{color:#fff;background:#C98C28}
 .abh-collage-pin .abh-icon-tip{left:50%;right:auto;top:calc(100% + 8px);bottom:auto;transform:translate(-50%,-4px);max-width:14rem;white-space:normal;text-align:center;letter-spacing:0}
