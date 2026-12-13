@@ -608,25 +608,6 @@ function abh_header_account_area_markup() {
 	return ob_get_clean();
 }
 
-function abh_header_account_sits_in_loop() {
-	if ( ! is_user_logged_in() ) {
-		return false;
-	}
-	if ( is_singular( 'movie' ) ) {
-		return true;
-	}
-	if ( function_exists( 'abh_library_shows_loop_title' ) && abh_library_shows_loop_title() ) {
-		return true;
-	}
-	if ( is_front_page() || ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() ) ) {
-		return true;
-	}
-	if ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() ) {
-		return true;
-	}
-	return false;
-}
-
 /**
  * Slim sticky nav: ABH wordmark, shelves, Conjure, account.
  */
@@ -684,11 +665,9 @@ function abh_render_header_top_bar() {
 		echo $nextup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
 	}
-	if ( ! function_exists( 'abh_header_account_sits_in_loop' ) || ! abh_header_account_sits_in_loop() ) {
-		echo '<div class="header-account-area">';
-		abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' );
-		echo '</div>';
-	}
+	echo '<div class="header-account-area">';
+	abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' );
+	echo '</div>';
 	echo '</div>';
 	echo '</div>';
 	echo '<div class="abh-header-search-overlay" hidden>';
@@ -1748,10 +1727,24 @@ body.admin-bar header#masthead{
 .abh-header-loop-nav{
   grid-area:nav;
 }
-.abh-header-loop-row .header-account-area{
+.abh-header-loop-row .header-account-area,
+.abh-top-bar-end .header-account-area{
   flex:0 0 auto;
   margin-left:0;
   align-self:center;
+  position:relative;
+  z-index:40;
+}
+.abh-top-bar-end .header-account-trigger svg{
+  display:block;
+  width:22px;
+  height:22px;
+  color:#7a8f9e;
+}
+.abh-top-bar-end .header-account-menu:hover .header-account-trigger svg,
+.abh-top-bar-end .header-account-menu details[open] .header-account-trigger svg,
+.abh-top-bar-end .header-account-menu summary:focus-visible .header-account-trigger svg{
+  color:#F4C15A;
 }
 @media screen and (max-width:63.9375em){
   /* Magazinely shows the hamburger here; the drawer owns Profile / Sign out. */

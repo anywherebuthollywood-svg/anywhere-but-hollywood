@@ -635,9 +635,6 @@ function abh_library_loop_title_markup() {
 	if ( $pinboard && function_exists( 'abh_library_pinboard_edit_markup' ) ) {
 		$html .= abh_library_pinboard_edit_markup();
 	}
-	if ( function_exists( 'abh_header_account_area_markup' ) ) {
-		$html .= abh_header_account_area_markup();
-	}
 	$html .= '</div>';
 	return $html;
 }
@@ -667,8 +664,7 @@ function abh_movie_loop_title_markup() {
 	if ( $nav === '' ) {
 		return '';
 	}
-	$account = function_exists( 'abh_header_account_area_markup' ) ? abh_header_account_area_markup() : '';
-	return '<div class="abh-library-loop-head abh-movie-loop-head">' . $nav . $account . '</div>';
+	return '<div class="abh-library-loop-head abh-movie-loop-head">' . $nav . '</div>';
 }
 }
 
@@ -1241,14 +1237,6 @@ function abh_library_loop_head_css() {
 		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding:0 0 14px;border-top:none;position:relative;}'
 		. '@media (max-width:640px){.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-bottom:20px;}}'
 		. $head . ' .abh-pinboard-head-actions{margin-left:auto;flex:0 0 auto;align-self:center;}'
-		. $head . ' .header-account-area{margin-left:auto;flex:0 0 auto;align-self:center;position:relative;z-index:40;}'
-		. $head . ' .abh-pinboard-head-actions + .header-account-area{margin-left:12px;}'
-		// Keep the homepage Picks tapes/nav where the modal expects them: the
-		// overlay steals this shelf, so an in-flow account would squeeze the
-		// row and then disappear under the close button.
-		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . ' .header-account-area{position:absolute!important;right:18px;top:0;bottom:0;margin:0!important;display:flex;align-items:center;}'
-		. $head . ' .header-account-trigger svg{display:block;width:22px;height:22px;color:#7a8f9e;}'
-		. $head . ' .header-account-menu:hover .header-account-trigger svg,' . $head . ' .header-account-menu details[open] .header-account-trigger svg,' . $head . ' .header-account-menu summary:focus-visible .header-account-trigger svg{color:#F4C15A;}'
 		. $head . ' .abh-mystuff-edit{margin-left:auto;flex:0 0 auto;align-self:center;padding:0 6px;color:#7a8f9e!important;font-size:13px;font-weight:400;line-height:1;text-decoration:none;white-space:nowrap;}'
 		. $head . ' .abh-pinboard-head-actions .abh-mystuff-edit{margin-left:0;}'
 		. $head . ' .abh-mystuff-edit:hover,' . $head . ' .abh-mystuff-edit:focus{color:#F4C15A!important;}'
@@ -1264,14 +1252,9 @@ function abh_library_loop_head_css() {
 		. '.abh-loop-nav-tally{display:inline;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
 		. '@media (max-width:720px){'
 		. $head . '{width:100%;max-width:100%;margin-left:0;margin-right:0;padding-left:12px;padding-right:12px;box-sizing:border-box;}'
-		// Avatar is gone on phones (hamburger owns account); free the scroll row.
-		. $head . ' .header-account-area{display:none!important;}'
 		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-right:0;}'
 		. $nav . '{flex:1 1 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-start;align-items:center!important;gap:12px;max-width:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
 		. $nav . '::-webkit-scrollbar{display:none;}'
-		. '}'
-		. '@media (max-width:63.9375em){'
-		. $head . ' .header-account-area{display:none!important;}'
 		. '}'
 		. '.abh-loop-nav-scroll{display:contents;}'
 		. '@media (max-width:640px){'
