@@ -1268,7 +1268,7 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 .abh-top-bar-end{
   display:flex;
   align-items:center;
-  gap:8px 10px;
+  gap:8px 16px;
   flex:0 0 auto;
   grid-area:end;
   justify-self:end;

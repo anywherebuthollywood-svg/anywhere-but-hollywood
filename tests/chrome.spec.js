@@ -251,7 +251,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       });
       expect(place).toBeTruthy();
       expect(place.sameRow).toBe(true);
-      expect(place.accountLeft).toBeGreaterThanOrEqual(place.nextRight - 4);
+      expect(place.accountLeft - place.nextRight).toBeGreaterThanOrEqual(12);
+      expect(place.accountLeft - place.nextRight).toBeLessThanOrEqual(20);
       await account.locator('summary').click();
       await expect(account.getByRole('link', { name: 'Profile', exact: true })).toBeVisible();
       await expect(account.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
@@ -611,7 +612,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(layout.nextup.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
     if (!mobileNav(page)) {
       expect(layout.nextup.left).toBeGreaterThanOrEqual(layout.wordmark.right - 4);
-      expect(layout.account.left).toBeGreaterThanOrEqual(layout.nextup.right - 4);
+      expect(layout.account.left - layout.nextup.right).toBeGreaterThanOrEqual(12);
       expect(layout.account.right).toBeLessThanOrEqual(layout.loopInner.right + 8);
       expect(layout.account.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
       expect(layout.account.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
