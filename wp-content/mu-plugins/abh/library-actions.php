@@ -12768,6 +12768,12 @@ body.abh-conjure-modal-open{overflow:hidden;}
         }
       }
     } catch (err) {}
+    if (data && data.item && !data.item.queued && typeof window.abhClearNextUpHold === "function") {
+      window.abhClearNextUpHold(data.item);
+    }
+    if (data && Object.prototype.hasOwnProperty.call(data, "nextup_html") && typeof window.abhSyncListingNextUpHolds === "function") {
+      window.abhSyncListingNextUpHolds();
+    }
     if (typeof then === "function") window.abhAfterStackSparkle(then);
   };
   (function wrapLibraryFetch() {

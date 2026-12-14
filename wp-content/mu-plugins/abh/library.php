@@ -4966,9 +4966,6 @@ function abh_library_tile_markup( $row, $args = array() ) {
 	}
 	$tile_put = ( $tile_q && function_exists( 'abh_library_put_back_data_attr' ) ) ? abh_library_put_back_data_attr( $row ) : '';
 	$hold     = $tile_q && ( ! empty( $args['someday'] ) || ! empty( $args['watched_list'] ) );
-	if ( $hold ) {
-		$hover = false;
-	}
 	$html  = '<div class="movie-tile' . ( $hover ? ' has-hover-actions' : '' ) . ( $hold ? ' is-nextup-hold' : '' ) . '" id="abh-library-' . $tile_n . '" data-entry-id="' . esc_attr( (string) (int) $row['id'] ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-movie-id="' . esc_attr( (string) $movie_id ) . '" data-watched="' . ( $tile_w === 1 ? '1' : '0' ) . '" data-queued="' . esc_attr( (string) $tile_q ) . '" data-loved="' . esc_attr( (string) $tile_l ) . '"' . $tile_put . ( $hold ? ' aria-label="' . esc_attr( $label . ' — In Next up' ) . '"' : '' ) . '">';
 	$html .= '<div class="abh-library-tile-poster">';
 	$html .= '<a href="' . esc_url( $href ) . '" class="poster-link">';
@@ -7688,7 +7685,7 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		wp_register_style( 'abh-library', false, array(), '7.13' );
+		wp_register_style( 'abh-library', false, array(), '7.14' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -8184,7 +8181,6 @@ add_action(
   window.abhPaintNextUpHold = function (tile) {
     if (!tile) return;
     tile.classList.add("is-nextup-hold");
-    tile.classList.remove("has-hover-actions");
     tile.setAttribute("data-queued", "1");
     var poster = tile.querySelector(".abh-library-tile-poster");
     if (poster && !poster.querySelector(".abh-library-tile-nextup")) {
@@ -8194,6 +8190,51 @@ add_action(
       mark.textContent = "In Next up";
       poster.appendChild(mark);
     }
+  };
+  window.abhClearNextUpHold = function (item) {
+    if (!item) return;
+    var tmdb = String(item.tmdb || item.tmdb_id || "").replace(/\D/g, "");
+    var id = item.entry_id != null ? String(item.entry_id) : (item.id != null ? String(item.id) : "");
+    if (!tmdb && !id) return;
+    document.querySelectorAll(".movie-tile.is-nextup-hold").forEach(function (tile) {
+      var tileTmdb = String(tile.getAttribute("data-tmdb") || "").replace(/\D/g, "");
+      var tileId = tile.getAttribute("data-entry-id") || "";
+      if (!((tmdb && tileTmdb === tmdb) || (id && tileId === id))) return;
+      tile.classList.remove("is-nextup-hold");
+      tile.setAttribute("data-queued", "0");
+      if (tile.getAttribute("aria-label") && /In Next up/.test(tile.getAttribute("aria-label"))) {
+        tile.removeAttribute("aria-label");
+      }
+      var overlay = tile.querySelector(".abh-library-tile-nextup");
+      if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      if (tile.querySelector(".abh-taste-actions")) tile.classList.add("has-hover-actions");
+      var q = tile.querySelector(".abh-mystuff-queue");
+      if (q) {
+        q.setAttribute("data-queued", "1");
+        q.classList.remove("abh-icon-btn-active");
+        q.setAttribute("aria-pressed", "false");
+        q.disabled = false;
+      }
+    });
+  };
+  window.abhSyncListingNextUpHolds = function () {
+    var modal = document.getElementById("abh-nextup-modal");
+    if (!modal) return;
+    var still = {};
+    modal.querySelectorAll(".abh-shelf-box").forEach(function (box) {
+      var t = String(box.getAttribute("data-tmdb") || "").replace(/\D/g, "");
+      if (t) still[t] = true;
+      var eid = box.getAttribute("data-entry-id") || "";
+      if (eid) still["e" + eid] = true;
+    });
+    document.querySelectorAll(".movie-tile.is-nextup-hold").forEach(function (tile) {
+      var t = String(tile.getAttribute("data-tmdb") || "").replace(/\D/g, "");
+      var eid = tile.getAttribute("data-entry-id") || "";
+      if ((t && still[t]) || (eid && still["e" + eid])) return;
+      if (typeof window.abhClearNextUpHold === "function") {
+        window.abhClearNextUpHold({ tmdb: t, entry_id: eid });
+      }
+    });
   };
   function bindLibraryListing() {
     var listing = document.querySelector(".abh-library-wrap:not(.abh-mystuff-desk)");

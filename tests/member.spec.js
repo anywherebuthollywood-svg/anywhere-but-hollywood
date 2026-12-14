@@ -995,6 +995,18 @@ test.describe('member', () => {
     const held = page.locator('.abh-library-grid .movie-tile').filter({ hasText: title });
     await expect(held).toHaveClass(/is-nextup-hold/);
     await expect(held.locator('.abh-library-tile-nextup')).toHaveText('In Next up');
+    await openNextUpModal(page);
+    const tape = nextUpModalTapes(page).filter({ has: page.getByAltText(title, { exact: false }) });
+    await expect(tape).toBeVisible({ timeout: 15_000 });
+    await tape.locator('.abh-nextup-return').click();
+    const confirm = page.locator('#abh-rich-confirm');
+    await expect(confirm).toBeVisible();
+    await confirm.locator('.abh-confirm-ok').click();
+    await expect(tape).toHaveCount(0, { timeout: 15_000 });
+    await page.locator('#abh-nextup-modal .abh-nextup-modal-close').click();
+    await expect(page.locator('#abh-nextup-modal')).toBeHidden();
+    await expect(held).not.toHaveClass(/is-nextup-hold/);
+    await expect(held.locator('.abh-library-tile-nextup')).toHaveCount(0);
   });
 
   test('Someday on Watched takes the film off Watched', async ({ page }) => {
