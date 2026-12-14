@@ -882,6 +882,54 @@ function abh_library_put_back_data_attr( $row ) {
 	return ' data-put-back="' . esc_attr( $put ) . '"';
 }
 
+/**
+ * Library row ids currently in Next Up that should stay as placeholders
+ * on Someday Stack or Saw it.
+ *
+ * @param int    $user_id
+ * @param string $shelf someday|watched
+ * @return int[]
+ */
+function abh_library_nextup_hold_ids( $user_id, $shelf = 'someday' ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	$shelf   = $shelf === 'watched' ? 'watched' : 'someday';
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
+		return array();
+	}
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			'SELECT id, tmdb_id, watched FROM ' . abh_library_table() . ' WHERE user_id = %d AND queued = 1',
+			$user_id
+		),
+		ARRAY_A
+	);
+	$ids = array();
+	foreach ( (array) $rows as $row ) {
+		$id      = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$watched = ! empty( $row['watched'] ) && (int) $row['watched'] === 1;
+		if ( $id < 1 ) {
+			continue;
+		}
+		if ( $shelf === 'watched' ) {
+			if ( $watched ) {
+				$ids[] = $id;
+			}
+			continue;
+		}
+		if ( $watched ) {
+			continue;
+		}
+		$origin = function_exists( 'abh_library_queue_origin_get' )
+			? abh_library_queue_origin_get( $user_id, isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '' )
+			: '';
+		if ( $origin === '' || $origin === 'someday' ) {
+			$ids[] = $id;
+		}
+	}
+	return $ids;
+}
+
 function abh_library_queue_items( $user_id, $limit = 0 ) {
 	$user_id = (int) $user_id;
 	$limit   = $limit > 0 ? $limit : ( defined( 'ABH_LIBRARY_QUEUE_LIMIT' ) ? ABH_LIBRARY_QUEUE_LIMIT : 4 );
@@ -2887,10 +2935,23 @@ function abh_library_query( $args = array() ) {
 		// Someday Stack is unwatched and unqueued. A search from that page
 		// also looks in Next Up: those films are still unwatched, they just
 		// already have a queue slot, and hiding them made the search look empty.
+		// Listing (not counts) also keeps Next Up films that left Someday as
+		// grey placeholders.
 		if ( trim( (string) $args['q'] ) !== '' ) {
 			$where[] = '(l.watched IS NULL OR l.watched = 0)';
-		} else {
+		} elseif ( ! empty( $args['count_only'] ) ) {
 			$where[] = 'l.watched = 0 AND l.queued = 0';
+		} else {
+			$hold_ids = function_exists( 'abh_library_nextup_hold_ids' )
+				? abh_library_nextup_hold_ids( $args['user_id'], 'someday' )
+				: array();
+			$hold_ids = array_values( array_filter( array_map( 'intval', (array) $hold_ids ) ) );
+			if ( $hold_ids ) {
+				$in      = implode( ',', $hold_ids );
+				$where[] = "((l.watched = 0 AND l.queued = 0) OR l.id IN ({$in}))";
+			} else {
+				$where[] = 'l.watched = 0 AND l.queued = 0';
+			}
 		}
 	} elseif ( $args['watched'] === 'saved' ) {
 		$where[] = 'l.queued = 1';

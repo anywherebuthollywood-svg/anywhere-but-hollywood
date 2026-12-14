@@ -966,16 +966,35 @@ test.describe('member', () => {
     await watchedActions.getByRole('button', { name: 'Next Up', exact: true }).click();
     expect(moveDialogs).toEqual([]);
     const queuedTile = page.locator('.movie-tile').filter({ hasText: title });
-    await expect(queuedTile.locator('button.abh-mystuff-queue')).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
-    const queuedActions = await hoverTileActions(queuedTile);
-    await expect(queuedActions.getByRole('button', { name: 'Next Up', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(queuedTile).toHaveClass(/is-nextup-hold/, { timeout: 15_000 });
+    await expect(queuedTile.locator('.abh-library-tile-nextup')).toHaveText('In Next up');
     await page.goto('/');
     await expect(homeShelf(page)).toHaveClass(/is-picks/);
     await expect(homeShelf(page).locator('.abh-shelf-rail-someday')).toHaveCount(0);
     await openNextUpModal(page);
     await expect(nextUpModalTapes(page).filter({ has: page.getByAltText(title, { exact: false }) })).toBeVisible({ timeout: 15000 });
     await page.goto('/library/?watched=1');
-    await expect(page.locator('.movie-tile').filter({ hasText: title })).toBeVisible();
+    await expect(page.locator('.movie-tile').filter({ hasText: title })).toHaveClass(/is-nextup-hold/);
+    await expect(page.locator('.movie-tile').filter({ hasText: title }).locator('.abh-library-tile-nextup')).toHaveText(
+      'In Next up'
+    );
+  });
+
+  test('Someday Stack keeps a grey Next Up placeholder', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const title = await openWriteup(page, 0);
+    await saveToSomeday(page);
+    await page.goto('/library/?unwatched=1&avail=any');
+    const tile = page.locator('.abh-library-grid .movie-tile').filter({ hasText: title });
+    await expect(tile).toBeVisible();
+    const actions = await hoverTileActions(tile);
+    await actions.getByRole('button', { name: 'Next Up', exact: true }).click();
+    await expect(tile).toHaveClass(/is-nextup-hold/, { timeout: 15_000 });
+    await expect(tile.locator('.abh-library-tile-nextup')).toHaveText('In Next up');
+    await page.reload();
+    const held = page.locator('.abh-library-grid .movie-tile').filter({ hasText: title });
+    await expect(held).toHaveClass(/is-nextup-hold/);
+    await expect(held.locator('.abh-library-tile-nextup')).toHaveText('In Next up');
   });
 
   test('Someday on Watched takes the film off Watched', async ({ page }) => {
