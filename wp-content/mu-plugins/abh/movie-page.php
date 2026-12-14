@@ -1449,12 +1449,12 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-poster-frame{position:relative;width:240px;max-width:100%;overflow:visible}
 .abh-movie-frame-bump{display:block;position:absolute;left:50%;top:100%;width:var(--abh-movie-bump-w,162px);height:calc(var(--abh-movie-btn,48px) + 10px);margin:0;transform:translate(-50%,-1px);overflow:visible;pointer-events:none;z-index:7}
 .abh-movie-frame-bump-gap{fill:var(--abh-card,#1b2a34)}
-.movie-page-hero-journal-place{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:-6px auto 0;padding:6px 14px 10px;width:max-content;max-width:100%;box-sizing:border-box;position:relative;left:auto;bottom:auto;z-index:8;overflow:visible;border:0;border-radius:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transform:none}
+.movie-page-hero-journal-place{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:-6px auto 0;padding:6px 14px 10px;width:max-content;max-width:100%;box-sizing:border-box;position:relative;left:auto;bottom:auto;z-index:8;overflow:visible;border:0;border-radius:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transform:none}
 .movie-page-hero-journal-place-icons{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2px}
 .movie-page-hero-journal-remove{appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:0;border:0;background:none;color:#9aa8b3;font:inherit;font-size:.72rem;font-weight:600;line-height:1.3;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .movie-page-hero-journal-remove:hover,.movie-page-hero-journal-remove:focus-visible{color:#F4C15A;outline:none}
 .movie-page-hero-journal-remove[hidden]{display:none!important}
-.movie-page-hero-journal-place .movie-page-hero-journal-shelf{margin:2px 0 0;padding:0 4px;font-size:.78rem;line-height:1.25;text-align:center;max-width:100%}
+.movie-page-hero-journal-place .movie-page-hero-journal-shelf{margin:8px 0 0;padding:0 4px;font-size:.78rem;line-height:1.25;text-align:center;max-width:100%}
 .movie-page-hero-journal-shelf[hidden]{display:none!important}
 .movie-page-hero-journal-shelf-link{color:#F4C15A;font-weight:700;text-decoration:none}
 .movie-page-hero-journal-shelf-link:hover,.movie-page-hero-journal-shelf-link:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:2px;outline:none}
@@ -1645,7 +1645,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .abh-library-journal-clear:hover,.movie-page-hero-journal .abh-library-journal-clear:focus{color:#F4C15A}
 .movie-page-hero-journal .abh-library-journal-clear[hidden]{display:none!important}
 .movie-page-hero-journal .abh-journal-notice,.movie-page-hero-journal .abh-journal-error{font-size:.8rem;line-height:1.3;text-transform:none}
-@media (max-width:768px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:1fr!important}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive){border-top-color:transparent}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive)::after{border-radius:0 0 12px 12px}.movie-page-hero-journal-head{--abh-movie-btn:56px}.movie-page-hero-journal-place{padding:6px 14px 8px;gap:0}}
+@media (max-width:768px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:1fr!important}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive){border-top-color:transparent}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive)::after{border-radius:0 0 12px 12px}.movie-page-hero-journal-head{--abh-movie-btn:56px}.movie-page-hero-journal-place{padding:6px 14px 8px;gap:8px}}
 /* Desktop: the aside is taken out of hero height so long notes scroll
    inside the panel instead of stretching the poster column. The journal is
    absolutely filled, so the grid row is sized by the poster and copy. The
@@ -1695,7 +1695,7 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img,body.single-movie
 .poster-hero.is-playing.is-floating .movie-trailer-float svg{width:16px;height:16px}
 .poster-hero.is-playing.is-floating .movie-trailer-float:hover,.poster-hero.is-playing.is-floating .movie-trailer-float:focus-visible{opacity:1}
 ';
-		wp_register_style( 'abh-tmdb-credit', false, array(), '1.7' );
+		wp_register_style( 'abh-tmdb-credit', false, array(), '1.8' );
 		wp_enqueue_style( 'abh-tmdb-credit' );
 		wp_add_inline_style( 'abh-tmdb-credit', $css );
 	},
