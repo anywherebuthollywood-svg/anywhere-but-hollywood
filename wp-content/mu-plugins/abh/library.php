@@ -435,7 +435,7 @@ function abh_library_someday_avail_parse( $raw ) {
 		if ( in_array( $key, $options, true ) ) {
 			$want[ $key ] = array(
 				'key'  => $key,
-				'only' => $only && $key !== 'hunt',
+				'only' => $only && $key !== 'hunt' && $key !== 'local',
 				'mine' => $mine && $key === 'local',
 			);
 		}
@@ -571,7 +571,7 @@ function abh_library_someday_avail_url( $avail, $toggle_only = false, $toggle_mi
 					'mine' => true,
 				);
 			}
-		} elseif ( $toggle_only ) {
+		} elseif ( $toggle_only && $avail !== 'local' && $avail !== 'hunt' ) {
 			if ( isset( $by[ $avail ] ) ) {
 				$by[ $avail ]['only'] = empty( $by[ $avail ]['only'] );
 			} else {
@@ -580,9 +580,6 @@ function abh_library_someday_avail_url( $avail, $toggle_only = false, $toggle_mi
 					'only' => true,
 					'mine' => false,
 				);
-			}
-			if ( $avail === 'hunt' ) {
-				$by[ $avail ]['only'] = false;
 			}
 		} elseif ( isset( $by[ $avail ] ) ) {
 			unset( $by[ $avail ] );
@@ -769,7 +766,7 @@ function abh_library_someday_avail_markup() {
 		$on       = array_key_exists( $key, $by );
 		$only     = $on && ! empty( $by[ $key ]['only'] );
 		$mine     = $on && $key === 'local' && ! empty( $by[ $key ]['mine'] );
-		$can_only = ( $key !== 'hunt' );
+		$can_only = ( $key !== 'hunt' && $key !== 'local' );
 		$cls      = 'library-avail-opt' . ( $on ? ' is-current' : '' ) . ( $only ? ' is-only' : '' ) . ( $mine ? ' is-mine' : '' );
 		$html    .= '<span class="' . esc_attr( $cls ) . '" data-avail="' . esc_attr( $key ) . '" data-label="' . esc_attr( (string) $label ) . '">';
 		$html    .= '<a class="library-avail-main' . ( $on ? ' is-current' : '' ) . '" href="' . esc_url( abh_library_someday_avail_url( $key ) ) . '" aria-pressed="' . ( $on ? 'true' : 'false' ) . '">';
@@ -7500,7 +7497,7 @@ add_action(
 		$css .= '.library-avail-switch .library-avail-only:hover .abh-icon-tip,.library-avail-switch .library-avail-only:focus .abh-icon-tip,.library-avail-switch .library-avail-only:focus-visible .abh-icon-tip,.library-avail-switch .library-avail-mine:hover .abh-icon-tip,.library-avail-switch .library-avail-mine:focus .abh-icon-tip,.library-avail-switch .library-avail-mine:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);}';
 		$css .= '.library-avail-switch .library-avail-opt:hover,.library-avail-switch .library-avail-opt:focus-within,.library-avail-switch .library-avail-main:hover,.library-avail-switch .library-avail-main:focus{color:#F4C15A!important;outline:none;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current{color:#182533!important;background:#F4C15A!important;padding:3px 3px 3px 12px!important;gap:6px;}';
-		$css .= '.library-avail-switch .library-avail-opt.is-current:not(:has(.library-avail-only)){padding:3px 12px!important;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current:not(:has(.library-avail-extras)){padding:3px 12px!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-main{color:#182533!important;background:transparent!important;border-radius:0;padding:0;height:auto;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current:hover,.library-avail-switch .library-avail-opt.is-current:focus-within,.library-avail-switch .library-avail-opt.is-current:hover .library-avail-main,.library-avail-switch .library-avail-opt.is-current:focus-within .library-avail-main,.library-avail-switch .library-avail-opt.is-current .library-avail-main:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-main:focus{color:#182533!important;background:transparent!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current:hover{background:#F4C15A!important;}';
@@ -7525,7 +7522,7 @@ add_action(
 		$css .= '.library-avail-switch .library-avail-menu-list{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;position:absolute!important;z-index:700!important;left:0!important;right:0!important;top:calc(100% + 8px)!important;width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:8px 0!important;background:#162129!important;border:1px solid #C98C28!important;border-radius:14px!important;box-shadow:0 12px 28px rgba(0,0,0,.35)!important;box-sizing:border-box;}';
 		$css .= '.library-avail-switch .library-avail-opt,.library-avail-switch .library-avail-opt:hover,.library-avail-switch .library-avail-opt:focus,.library-avail-switch .library-avail-opt:focus-within{display:flex!important;flex:0 0 auto!important;align-items:center;align-self:stretch!important;width:100%!important;min-width:0!important;height:48px!important;padding:0 16px!important;justify-content:space-between;gap:8px;border-radius:0!important;background:transparent!important;color:#e8eff4!important;box-sizing:border-box!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current,.library-avail-switch .library-avail-opt.is-current:hover,.library-avail-switch .library-avail-opt.is-current:focus,.library-avail-switch .library-avail-opt.is-current:focus-within{padding:0 16px!important;border-radius:0!important;background:transparent!important;color:#F4C15A!important;}';
-		$css .= '.library-avail-switch .library-avail-opt.is-current:not(:has(.library-avail-only)){padding:0 16px!important;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current:not(:has(.library-avail-extras)){padding:0 16px!important;}';
 		$css .= '.library-avail-switch .library-avail-main,.library-avail-switch .library-avail-main:hover,.library-avail-switch .library-avail-main:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:focus{color:inherit!important;background:transparent!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-main,.library-avail-switch .library-avail-opt.is-current .library-avail-main:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-main:focus,.library-avail-switch .library-avail-opt.is-current:hover .library-avail-main,.library-avail-switch .library-avail-opt.is-current:focus-within .library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-main:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-main:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-main:focus{color:#F4C15A!important;background:transparent!important;}';
 		$css .= '.library-avail-switch .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .abh-avail-icon svg{color:currentColor!important;}';
@@ -7644,7 +7641,7 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		wp_register_style( 'abh-library', false, array(), '7.9' );
+		wp_register_style( 'abh-library', false, array(), '7.10' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -9322,7 +9319,7 @@ document.addEventListener("DOMContentLoaded", function () {
               else if (/-mine$/.test(bit)) { mine = true; bit = bit.replace(/-mine$/, ""); keep = true; }
             }
             var key = bit;
-            if (order.indexOf(key) !== -1) want[key] = { key: key, only: only && key !== "hunt", mine: mine && key === "local" };
+            if (order.indexOf(key) !== -1) want[key] = { key: key, only: only && key !== "hunt" && key !== "local", mine: mine && key === "local" };
           });
           return order.filter(function (key) { return want[key]; }).map(function (key) { return want[key]; });
         }
@@ -9375,7 +9372,7 @@ document.addEventListener("DOMContentLoaded", function () {
             var without = nextAvail.filter(function (it) { return it.key !== key; });
             var keepMine = key === "local" && mine;
             var withOn = without.concat(key ? [{ key: key, only: false, mine: keepMine }] : []);
-            var withOnly = without.concat(key ? [{ key: key, only: key !== "hunt", mine: keepMine }] : []);
+            var withOnly = without.concat(key ? [{ key: key, only: key !== "hunt" && key !== "local", mine: keepMine }] : []);
             var withMine = without.concat(key === "local" ? [{ key: "local", only: only, mine: !mine }] : []);
             var orderedOn = parseAvail(encodeAvail(withOn));
             var orderedOnly = parseAvail(encodeAvail(withOnly));

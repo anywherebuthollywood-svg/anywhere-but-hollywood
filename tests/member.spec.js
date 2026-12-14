@@ -1975,9 +1975,10 @@ test.describe('member', () => {
     await expect(avail.getByRole('link', { name: 'Streams abroad', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Physical media', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Buried treasure', exact: true })).toBeVisible();
-    const idleOnly = avail.getByRole('checkbox', { name: 'Streams here only' });
-    await expect(idleOnly).toBeVisible();
-    await expect(idleOnly).toHaveCSS(
+    const mineChip = avail.getByRole('checkbox', { name: 'On my services' });
+    await expect(avail.getByRole('checkbox', { name: 'Streams here only' })).toHaveCount(0);
+    await expect(mineChip).toBeVisible();
+    await expect(mineChip).toHaveCSS(
       'color',
       compactAvail ? 'rgba(154, 175, 187, 0.55)' : 'rgba(24, 37, 51, 0.5)'
     );
@@ -1998,7 +1999,7 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/unwatched=1/);
     await expect(page).toHaveURL(/avail=any/);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).not.toHaveClass(/is-current/);
-    await expect(idleOnly).toHaveCSS('color', 'rgba(154, 175, 187, 0.22)');
+    await expect(mineChip).toHaveCSS('color', 'rgba(154, 175, 187, 0.22)');
 
     await avail.getByRole('link', { name: 'Streams here', exact: true }).click();
     await expect(page).toHaveURL(/avail=local/);
@@ -2007,10 +2008,9 @@ test.describe('member', () => {
       'color',
       compactAvail ? 'rgb(244, 193, 90)' : 'rgb(24, 37, 51)'
     );
-    await expect(avail.getByRole('checkbox', { name: 'Streams here only' }).locator('.abh-icon-tip')).toHaveText('Does not stream abroad');
+    await expect(avail.getByRole('checkbox', { name: 'Streams here only' })).toHaveCount(0);
     await expect(page.locator('#abh-library-someday-label')).toHaveText('Someday Stack');
     await expect(avail.getByRole('checkbox', { name: 'My services', exact: true })).toHaveCount(0);
-    const mineChip = avail.getByRole('checkbox', { name: 'On my services' });
     await expect(mineChip).toBeVisible();
     await expect(mineChip).toHaveAttribute('aria-checked', 'false');
     await expect(mineChip.locator('.abh-icon-tip')).toHaveText('Listed on the services you picked');
