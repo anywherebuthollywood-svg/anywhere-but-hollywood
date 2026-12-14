@@ -203,6 +203,7 @@ async function expectHeaderShelfLinks(page, { picks = true } = {}) {
     els.map((el) => ((el.querySelector('.abh-loop-nav-long') || el).textContent || '').trim())
   );
   await expect(nav.locator('.abh-loop-nav-services .abh-loop-nav-tally')).toBeVisible();
+  await expect(nav.locator('.abh-loop-nav-calendar .abh-loop-nav-tally')).toBeVisible();
   expect(shelfOrder.indexOf('Saw it')).toBeLessThan(shelfOrder.indexOf('Streaming services'));
   expect(shelfOrder.indexOf('Streaming services')).toBeLessThan(shelfOrder.indexOf('Pinboard'));
   if (picks) {

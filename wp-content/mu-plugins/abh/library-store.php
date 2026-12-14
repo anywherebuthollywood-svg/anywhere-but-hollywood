@@ -882,6 +882,54 @@ function abh_library_put_back_data_attr( $row ) {
 	return ' data-put-back="' . esc_attr( $put ) . '"';
 }
 
+/**
+ * Library row ids currently in Next Up that should stay as placeholders
+ * on Someday Stack or Saw it.
+ *
+ * @param int    $user_id
+ * @param string $shelf someday|watched
+ * @return int[]
+ */
+function abh_library_nextup_hold_ids( $user_id, $shelf = 'someday' ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	$shelf   = $shelf === 'watched' ? 'watched' : 'someday';
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
+		return array();
+	}
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			'SELECT id, tmdb_id, watched FROM ' . abh_library_table() . ' WHERE user_id = %d AND queued = 1',
+			$user_id
+		),
+		ARRAY_A
+	);
+	$ids = array();
+	foreach ( (array) $rows as $row ) {
+		$id      = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$watched = ! empty( $row['watched'] ) && (int) $row['watched'] === 1;
+		if ( $id < 1 ) {
+			continue;
+		}
+		if ( $shelf === 'watched' ) {
+			if ( $watched ) {
+				$ids[] = $id;
+			}
+			continue;
+		}
+		if ( $watched ) {
+			continue;
+		}
+		$origin = function_exists( 'abh_library_queue_origin_get' )
+			? abh_library_queue_origin_get( $user_id, isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '' )
+			: '';
+		if ( $origin === '' || $origin === 'someday' ) {
+			$ids[] = $id;
+		}
+	}
+	return $ids;
+}
+
 function abh_library_queue_items( $user_id, $limit = 0 ) {
 	$user_id = (int) $user_id;
 	$limit   = $limit > 0 ? $limit : ( defined( 'ABH_LIBRARY_QUEUE_LIMIT' ) ? ABH_LIBRARY_QUEUE_LIMIT : 4 );
@@ -2704,8 +2752,9 @@ function abh_library_sql_hunt_clauses( &$where, &$vals ) {
  * @param array    $vals
  * @param bool     $only  Exclusive: here not abroad, abroad not here, or disc
  *                        with no listing anywhere. Discs stay on stream pills.
+ * @param bool     $mine  Streams here limited to the member's saved services.
  */
-function abh_library_sql_avail_one( $avail, &$where, &$vals, $only = false ) {
+function abh_library_sql_avail_one( $avail, &$where, &$vals, $only = false, $mine = false ) {
 	global $wpdb;
 	if ( $avail === 'hunt' ) {
 		abh_library_sql_hunt_clauses( $where, $vals );
@@ -2721,7 +2770,14 @@ function abh_library_sql_avail_one( $avail, &$where, &$vals, $only = false ) {
 		return;
 	}
 	if ( $avail === 'local' ) {
-		if ( ! abh_library_sql_append_offers( 'local', $where, $vals ) ) {
+		if ( $mine ) {
+			$ids = function_exists( 'abh_member_stream_svc_ids' ) ? abh_member_stream_svc_ids() : array();
+			if ( ! $ids ) {
+				$where[] = '0 = 1';
+			} else {
+				abh_library_sql_svc_exists( $ids, $where, $vals );
+			}
+		} elseif ( ! abh_library_sql_append_offers( 'local', $where, $vals ) ) {
 			$where[] = '0 = 1';
 			return;
 		}
@@ -2771,7 +2827,8 @@ function abh_library_sql_avail_clauses( $avail, &$where, &$vals ) {
 		$one  = $items[0];
 		$key  = is_array( $one ) ? $one['key'] : $one;
 		$only = is_array( $one ) && ! empty( $one['only'] );
-		abh_library_sql_avail_one( $key, $where, $vals, $only );
+		$mine = is_array( $one ) && ! empty( $one['mine'] ) && $key === 'local';
+		abh_library_sql_avail_one( $key, $where, $vals, $only, $mine );
 		return;
 	}
 	$groups = array();
@@ -2779,9 +2836,10 @@ function abh_library_sql_avail_clauses( $avail, &$where, &$vals ) {
 	foreach ( $items as $one ) {
 		$key   = is_array( $one ) ? $one['key'] : $one;
 		$only  = is_array( $one ) && ! empty( $one['only'] );
+		$mine  = is_array( $one ) && ! empty( $one['mine'] ) && $key === 'local';
 		$piece = array();
 		$pvals = array();
-		abh_library_sql_avail_one( $key, $piece, $pvals, $only );
+		abh_library_sql_avail_one( $key, $piece, $pvals, $only, $mine );
 		if ( ! $piece ) {
 			continue;
 		}
@@ -2877,10 +2935,23 @@ function abh_library_query( $args = array() ) {
 		// Someday Stack is unwatched and unqueued. A search from that page
 		// also looks in Next Up: those films are still unwatched, they just
 		// already have a queue slot, and hiding them made the search look empty.
+		// Listing (not counts) also keeps Next Up films that left Someday as
+		// grey placeholders.
 		if ( trim( (string) $args['q'] ) !== '' ) {
 			$where[] = '(l.watched IS NULL OR l.watched = 0)';
-		} else {
+		} elseif ( ! empty( $args['count_only'] ) ) {
 			$where[] = 'l.watched = 0 AND l.queued = 0';
+		} else {
+			$hold_ids = function_exists( 'abh_library_nextup_hold_ids' )
+				? abh_library_nextup_hold_ids( $args['user_id'], 'someday' )
+				: array();
+			$hold_ids = array_values( array_filter( array_map( 'intval', (array) $hold_ids ) ) );
+			if ( $hold_ids ) {
+				$in      = implode( ',', $hold_ids );
+				$where[] = "((l.watched = 0 AND l.queued = 0) OR l.id IN ({$in}))";
+			} else {
+				$where[] = 'l.watched = 0 AND l.queued = 0';
+			}
 		}
 	} elseif ( $args['watched'] === 'saved' ) {
 		$where[] = 'l.queued = 1';
@@ -3867,6 +3938,103 @@ function abh_library_calendar_max_month( $user_id = 0, $past_schedules = false )
 		return $now;
 	}
 	return $max > $cap ? $cap : $max;
+}
+
+/**
+ * Distinct calendar days with a confirmed watch on or before today.
+ *
+ * Future schedules and undated Saw it rows do not count.
+ *
+ * @param int $user_id
+ * @return int
+ */
+function abh_library_past_watched_date_count( $user_id = 0 ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+		return 0;
+	}
+	$today = wp_date( 'Y-m-d' );
+	return (int) $wpdb->get_var(
+		$wpdb->prepare(
+			'SELECT COUNT(DISTINCT v.watched_at)
+			FROM ' . abh_library_table() . ' l
+			INNER JOIN ' . abh_library_viewings_table() . ' v ON v.library_id = l.id
+			WHERE l.user_id = %d
+				AND l.watched = 1
+				AND v.watched_at REGEXP %s
+				AND v.watched_at <= %s',
+			$user_id,
+			'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+			$today
+		)
+	);
+}
+
+/**
+ * Calendar page totals: distinct past watch days, scheduled dated rows,
+ * and Saw it rows with no watch date.
+ *
+ * @param int  $user_id
+ * @param bool $past_schedules Include unconfirmed schedules whose day has passed.
+ * @return array{dated:int,scheduled:int,undated:int}
+ */
+function abh_library_calendar_stat_counts( $user_id = 0, $past_schedules = false ) {
+	global $wpdb;
+	$empty   = array(
+		'dated'     => 0,
+		'scheduled' => 0,
+		'undated'   => 0,
+	);
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+		return $empty;
+	}
+	if ( function_exists( 'abh_library_expire_unconfirmed_schedules' ) ) {
+		abh_library_expire_unconfirmed_schedules( $user_id );
+	}
+	$ltable = abh_library_table();
+	$vtable = abh_library_viewings_table();
+	$today  = wp_date( 'Y-m-d' );
+	$full   = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
+	$dated  = function_exists( 'abh_library_past_watched_date_count' )
+		? abh_library_past_watched_date_count( $user_id )
+		: 0;
+	$sched_sql  = "SELECT COUNT(*) FROM {$ltable} l INNER JOIN {$vtable} v ON v.library_id = l.id
+		WHERE l.user_id = %d AND v.watched_at REGEXP %s AND (
+			(l.watched = 1 AND v.watched_at > %s)
+			OR (
+				(l.watched IS NULL OR l.watched != 1)
+				AND DATE(v.created_at) < v.watched_at";
+	$sched_vals = array( $user_id, $full, $today );
+	if ( $past_schedules ) {
+		$sched_sql .= '))';
+	} else {
+		$sched_sql   .= ' AND v.watched_at >= %s))';
+		$sched_vals[] = $today;
+	}
+	$scheduled = (int) $wpdb->get_var( $wpdb->prepare( $sched_sql, $sched_vals ) );
+	$undated   = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT COUNT(*) FROM {$ltable} l
+			LEFT JOIN {$vtable} v ON v.library_id = l.id
+			WHERE l.user_id = %d
+				AND l.watched = 1
+				AND (v.id IS NULL OR v.watched_at IS NULL OR v.watched_at = '' OR v.watched_at = '0000-00-00')",
+			$user_id
+		)
+	);
+	return array(
+		'dated'     => $dated,
+		'scheduled' => $scheduled,
+		'undated'   => $undated,
+	);
 }
 
 /**

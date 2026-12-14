@@ -851,6 +851,7 @@ html[data-abh-theme="dark"] .abh-log-cal-today {
   color: var(--abh-text);
 }
 
+html[data-abh-theme="dark"] .abh-log-cal-summary,
 html[data-abh-theme="dark"] .abh-log-cal-filter {
   color: var(--abh-muted);
 }

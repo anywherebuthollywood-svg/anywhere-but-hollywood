@@ -966,16 +966,47 @@ test.describe('member', () => {
     await watchedActions.getByRole('button', { name: 'Next Up', exact: true }).click();
     expect(moveDialogs).toEqual([]);
     const queuedTile = page.locator('.movie-tile').filter({ hasText: title });
-    await expect(queuedTile.locator('button.abh-mystuff-queue')).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
-    const queuedActions = await hoverTileActions(queuedTile);
-    await expect(queuedActions.getByRole('button', { name: 'Next Up', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(queuedTile).toHaveClass(/is-nextup-hold/, { timeout: 15_000 });
+    await expect(queuedTile.locator('.abh-library-tile-nextup')).toHaveText('In Next up');
     await page.goto('/');
     await expect(homeShelf(page)).toHaveClass(/is-picks/);
     await expect(homeShelf(page).locator('.abh-shelf-rail-someday')).toHaveCount(0);
     await openNextUpModal(page);
     await expect(nextUpModalTapes(page).filter({ has: page.getByAltText(title, { exact: false }) })).toBeVisible({ timeout: 15000 });
     await page.goto('/library/?watched=1');
-    await expect(page.locator('.movie-tile').filter({ hasText: title })).toBeVisible();
+    await expect(page.locator('.movie-tile').filter({ hasText: title })).toHaveClass(/is-nextup-hold/);
+    await expect(page.locator('.movie-tile').filter({ hasText: title }).locator('.abh-library-tile-nextup')).toHaveText(
+      'In Next up'
+    );
+  });
+
+  test('Someday Stack keeps a grey Next Up placeholder', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const title = await openWriteup(page, 0);
+    await saveToSomeday(page);
+    await page.goto('/library/?unwatched=1&avail=any');
+    const tile = page.locator('.abh-library-grid .movie-tile').filter({ hasText: title });
+    await expect(tile).toBeVisible();
+    const actions = await hoverTileActions(tile);
+    await actions.getByRole('button', { name: 'Next Up', exact: true }).click();
+    await expect(tile).toHaveClass(/is-nextup-hold/, { timeout: 15_000 });
+    await expect(tile.locator('.abh-library-tile-nextup')).toHaveText('In Next up');
+    await page.reload();
+    const held = page.locator('.abh-library-grid .movie-tile').filter({ hasText: title });
+    await expect(held).toHaveClass(/is-nextup-hold/);
+    await expect(held.locator('.abh-library-tile-nextup')).toHaveText('In Next up');
+    await openNextUpModal(page);
+    const tape = nextUpModalTapes(page).filter({ has: page.getByAltText(title, { exact: false }) });
+    await expect(tape).toBeVisible({ timeout: 15_000 });
+    await tape.locator('.abh-nextup-return').click();
+    const confirm = page.locator('#abh-rich-confirm');
+    await expect(confirm).toBeVisible();
+    await confirm.locator('.abh-confirm-ok').click();
+    await expect(tape).toHaveCount(0, { timeout: 15_000 });
+    await page.locator('#abh-nextup-modal .abh-nextup-modal-close').click();
+    await expect(page.locator('#abh-nextup-modal')).toBeHidden();
+    await expect(held).not.toHaveClass(/is-nextup-hold/);
+    await expect(held.locator('.abh-library-tile-nextup')).toHaveCount(0);
   });
 
   test('Someday on Watched takes the film off Watched', async ({ page }) => {
@@ -1983,11 +2014,18 @@ test.describe('member', () => {
     await expect(avail.getByRole('link', { name: 'Streams abroad', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Physical media', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Buried treasure', exact: true })).toBeVisible();
-    const idleOnly = avail.getByRole('checkbox', { name: 'Streams here only' });
-    await expect(idleOnly).toBeVisible();
-    await expect(idleOnly).toHaveCSS(
+    const mineChip = avail.getByRole('checkbox', { name: 'On my services' });
+    const hasSvcs = (await avail.getAttribute('data-has-services')) === '1';
+    await expect(avail.getByRole('checkbox', { name: 'Streams here only' })).toHaveCount(0);
+    await expect(mineChip).toBeVisible();
+    await expect(mineChip).toHaveAttribute('aria-checked', hasSvcs ? 'true' : 'false');
+    await expect(mineChip).toHaveCSS(
       'color',
-      compactAvail ? 'rgba(154, 175, 187, 0.55)' : 'rgba(24, 37, 51, 0.5)'
+      hasSvcs
+        ? 'rgb(244, 193, 90)'
+        : compactAvail
+          ? 'rgba(154, 175, 187, 0.55)'
+          : 'rgba(24, 37, 51, 0.5)'
     );
     await expect(avail.locator('.library-avail-opt[data-avail="local"] .abh-avail-icon--local svg')).toBeVisible();
     await expect(avail.locator('.library-avail-opt[data-avail="intl"] .abh-avail-icon--intl svg')).toBeVisible();
@@ -2006,7 +2044,7 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/unwatched=1/);
     await expect(page).toHaveURL(/avail=any/);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).not.toHaveClass(/is-current/);
-    await expect(idleOnly).toHaveCSS('color', 'rgba(154, 175, 187, 0.22)');
+    await expect(mineChip).toHaveCSS('color', 'rgba(154, 175, 187, 0.22)');
 
     await avail.getByRole('link', { name: 'Streams here', exact: true }).click();
     await expect(page).toHaveURL(/avail=local/);
@@ -2015,9 +2053,22 @@ test.describe('member', () => {
       'color',
       compactAvail ? 'rgb(244, 193, 90)' : 'rgb(24, 37, 51)'
     );
-    await expect(avail.getByRole('checkbox', { name: 'Streams here only' }).locator('.abh-icon-tip')).toHaveText('Does not stream abroad');
+    await expect(avail.getByRole('checkbox', { name: 'Streams here only' })).toHaveCount(0);
     await expect(page.locator('#abh-library-someday-label')).toHaveText('Someday Stack');
-    await expect(avail.getByRole('checkbox', { name: 'My services' })).toHaveCount(0);
+    await expect(avail.getByRole('checkbox', { name: 'My services', exact: true })).toHaveCount(0);
+    await expect(mineChip).toBeVisible();
+    await expect(mineChip).toHaveAttribute('aria-checked', 'false');
+    await expect(mineChip.locator('.abh-icon-tip')).toHaveText('Listed on the services you picked');
+    await expect(avail.locator('.library-avail-opt[data-avail="intl"] .library-avail-mine')).toHaveCount(0);
+    await expect(avail.locator('.library-avail-opt[data-avail="disc"] .library-avail-mine')).toHaveCount(0);
+
+    await mineChip.click();
+    await expect(page).toHaveURL(/avail=local-mine/);
+    await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toHaveClass(/is-current/);
+    await expect(mineChip).toHaveAttribute('aria-checked', 'true');
+    await mineChip.click();
+    await expect(page).toHaveURL(/avail=local(?!-mine)/);
+    await expect(mineChip).toHaveAttribute('aria-checked', 'false');
 
     await avail.getByRole('link', { name: 'Physical media', exact: true }).click();
     await expect(page).toHaveURL(/avail=local(%2C|,)disc/);
