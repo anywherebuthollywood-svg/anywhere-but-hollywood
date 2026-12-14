@@ -9855,7 +9855,7 @@ function abhConjureBind(wrap, opts) {
       // Drop any held results so a prior session's desk cannot sit on top of
       // the locked unlock copy (new / empty Someday accounts).
       emptyPills();
-      wrap.classList.remove("is-revealed", "is-casting");
+      wrap.classList.remove("is-revealed", "is-casting", "is-rising", "is-shutter-once", "is-settled");
       if (results) results.innerHTML = "";
       resultItems = [];
       sessionItems = [];
@@ -10483,6 +10483,14 @@ function abhConjureBind(wrap, opts) {
     return dx || dy ? move : "";
   }
   var hubRiseTimer = 0;
+  var hubShutterTimer = 0;
+  function clearHubShutter() {
+    if (hubShutterTimer) {
+      clearTimeout(hubShutterTimer);
+      hubShutterTimer = 0;
+    }
+    wrap.classList.remove("is-shutter-once", "is-settled");
+  }
   function clearHubFlight() {
     if (hubFlightTimer) {
       clearTimeout(hubFlightTimer);
@@ -10492,19 +10500,73 @@ function abhConjureBind(wrap, opts) {
       clearTimeout(hubRiseTimer);
       hubRiseTimer = 0;
     }
+    clearHubShutter();
     wrap.classList.remove("is-rising");
     hubFlightEls().forEach(function (el) {
       el.style.transition = "";
       el.style.transform = "";
     });
   }
+  function afterHubShutter(el, done) {
+    if (!el) {
+      done();
+      return;
+    }
+    var finished = false;
+    var onEnd = function (e) {
+      if (e && e.target && e.target !== el) return;
+      var name = (e && e.animationName) || "";
+      if (name && name !== "abh-shutter-play") return;
+      if (finished) return;
+      finished = true;
+      el.removeEventListener("animationend", onEnd);
+      el.removeEventListener("webkitAnimationEnd", onEnd);
+      if (hubShutterTimer) {
+        clearTimeout(hubShutterTimer);
+        hubShutterTimer = 0;
+      }
+      done();
+    };
+    el.addEventListener("animationend", onEnd);
+    el.addEventListener("webkitAnimationEnd", onEnd);
+    hubShutterTimer = setTimeout(onEnd, 800);
+  }
+  function settleHub() {
+    if (hubRiseTimer) {
+      clearTimeout(hubRiseTimer);
+      hubRiseTimer = 0;
+    }
+    wrap.classList.remove("is-rising");
+    hubFlightEls().forEach(function (el) {
+      el.style.transition = "";
+      el.style.transform = "";
+    });
+    if (wrap.classList.contains("is-shutter-once") || wrap.classList.contains("is-settled")) return;
+    if (reduceMotion) {
+      wrap.classList.add("is-settled");
+      return;
+    }
+    wrap.classList.remove("is-settled");
+    void wrap.offsetWidth;
+    wrap.classList.add("is-shutter-once");
+    afterHubShutter(wrap.querySelector(".abh-iris-strip"), function () {
+      wrap.classList.remove("is-shutter-once");
+      wrap.classList.add("is-settled");
+    });
+  }
 
   function flyHubIntoPlace(first) {
-    if (reduceMotion || !btn || !first) return;
+    if (reduceMotion || !btn || !first) {
+      settleHub();
+      return;
+    }
     var last = btn.getBoundingClientRect();
     var dx = Math.round(first.left - last.left);
     var dy = Math.round(first.top - last.top);
-    if (!dx && !dy) return;
+    if (!dx && !dy) {
+      settleHub();
+      return;
+    }
     var fliers = hubFlightEls();
     fliers.forEach(function (el) {
       el.style.transition = "none";
@@ -10520,14 +10582,14 @@ function abhConjureBind(wrap, opts) {
         wrap.classList.add("is-rising");
         hubRiseTimer = setTimeout(function () {
           hubRiseTimer = 0;
-          wrap.classList.remove("is-rising");
+          settleHub();
         }, 1150);
       });
     }, 320);
     function onEnd(e) {
       if (e.propertyName && e.propertyName !== "transform") return;
       btn.removeEventListener("transitionend", onEnd);
-      clearHubFlight();
+      settleHub();
     }
     btn.addEventListener("transitionend", onEnd);
   }
@@ -10546,7 +10608,7 @@ function abhConjureBind(wrap, opts) {
   function burstSparkles() {
     clearSparkleTimers();
     sparkleDone = reduceMotion;
-    wrap.classList.remove("is-revealed", "is-casting");
+    wrap.classList.remove("is-revealed", "is-casting", "is-rising", "is-shutter-once", "is-settled");
     void wrap.offsetWidth;
     wrap.classList.add("is-casting");
     if (!sparkleLayer) {
@@ -11344,7 +11406,7 @@ function abhConjureBind(wrap, opts) {
     pinFrom = "";
     dropArrivalParams();
     clearSparkleTimers();
-    wrap.classList.remove("is-casting", "is-revealed");
+    wrap.classList.remove("is-casting", "is-revealed", "is-rising", "is-shutter-once", "is-settled");
     if (sparkleLayer) sparkleLayer.innerHTML = "";
     results.innerHTML = "";
     resultItems = [];
@@ -11465,7 +11527,7 @@ function abhConjureBind(wrap, opts) {
         typeof snap.year_to === "number" ? snap.year_to : yearSpan().max
       );
       wrap.classList.remove("is-casting", "is-awaiting");
-      wrap.classList.add("is-revealed");
+      wrap.classList.add("is-revealed", "is-settled");
       sessionItems = Array.isArray(snap.sessionItems) ? snap.sessionItems.slice() : [];
       paintResults(snap.items, { note: false });
       restoreWand();
@@ -11669,14 +11731,17 @@ function abh_conjure_aperture_css() {
 		. '@keyframes abh-iris-idle-quarter{from{transform:rotate(var(--abh-idle-from,0deg))}to{transform:rotate(calc(var(--abh-idle-from,0deg) - 90deg))}}'
 		. '#abh-conjure-dock.is-idle-turn .abh-conjure-aperture{animation:abh-iris-idle-quarter .7s cubic-bezier(.22,1,.36,1) 1 forwards;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
-		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 12s infinite;}'
+		. '.abh-conjure.is-revealed .abh-iris-strip{animation:none;background-position:0 0;}'
+		. '.abh-conjure.is-revealed.is-rising .abh-iris-strip{animation:none;background-position:0 0;}'
+		. '.abh-conjure.is-revealed.is-shutter-once .abh-iris-strip{animation:abh-shutter-play .55s steps(' . $steps . ') forwards;}'
+		. '.abh-conjure.is-revealed.is-settled .abh-iris-strip{animation:abh-shutter-idle 12s infinite;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
 		. '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}'
 		. '@keyframes abh-iris-rise{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'
 		. '.abh-conjure.is-revealed.is-rising .abh-conjure-aperture{animation:abh-iris-rise 1.05s cubic-bezier(.22,1,.36,1) 1;}'
 		. '@keyframes abh-reel-turn{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
-		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-aperture,#abh-conjure-dock.is-pop .abh-conjure-aperture,#abh-conjure-dock.is-idle-turn .abh-conjure-aperture,.abh-conjure.is-casting .abh-conjure-aperture,.abh-conjure.is-revealed.is-rising .abh-conjure-aperture,#abh-conjure-dock .abh-iris-strip,.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,#abh-conjure-dock.is-idle-blink .abh-iris-strip,.abh-conjure.is-revealed .abh-iris-strip{animation:none;}}';
+		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-aperture,#abh-conjure-dock.is-pop .abh-conjure-aperture,#abh-conjure-dock.is-idle-turn .abh-conjure-aperture,.abh-conjure.is-casting .abh-conjure-aperture,.abh-conjure.is-revealed.is-rising .abh-conjure-aperture,#abh-conjure-dock .abh-iris-strip,.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,#abh-conjure-dock.is-idle-blink .abh-iris-strip,.abh-conjure.is-revealed .abh-iris-strip,.abh-conjure.is-revealed.is-shutter-once .abh-iris-strip,.abh-conjure.is-revealed.is-settled .abh-iris-strip{animation:none;}}';
 }
 }
 
