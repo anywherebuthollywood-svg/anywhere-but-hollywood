@@ -236,10 +236,23 @@ test.describe('library calendar', { tag: '@local' }, () => {
     if (future.error) {
       throw new Error(future.error);
     }
+    const none = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_UNDATED: '1',
+    });
+    if (none.error) {
+      throw new Error(none.error);
+    }
     await page.reload();
     await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-calendar .abh-loop-nav-tally')).toHaveText(
       ' (2)'
     );
+    const summary = page.locator('.abh-log-cal-summary');
+    await expect(summary.locator('.abh-log-cal-stat').nth(0)).toHaveText('2 with watch dates');
+    await expect(summary.locator('.abh-log-cal-stat').nth(1)).toHaveText('1 scheduled');
+    await expect(page.locator('.abh-log-cal-bucket[data-kind="undated"] h3')).toHaveText('No watch date (1)');
   });
 
   test('a scheduled future month stays reachable from Today', async ({ page }) => {
@@ -414,7 +427,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item')).toContainText(title);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"]')).toContainText(`Sometime in ${year}`);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item')).toContainText(title);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"]')).toContainText('No watch date');
+    await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] h3')).toContainText('No watch date');
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item')).toContainText(title);
   });
 

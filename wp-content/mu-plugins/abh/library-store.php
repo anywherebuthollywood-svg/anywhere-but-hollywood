@@ -3901,6 +3901,69 @@ function abh_library_past_watched_date_count( $user_id = 0 ) {
 }
 
 /**
+ * Calendar page totals: distinct past watch days, scheduled dated rows,
+ * and Saw it rows with no watch date.
+ *
+ * @param int  $user_id
+ * @param bool $past_schedules Include unconfirmed schedules whose day has passed.
+ * @return array{dated:int,scheduled:int,undated:int}
+ */
+function abh_library_calendar_stat_counts( $user_id = 0, $past_schedules = false ) {
+	global $wpdb;
+	$empty   = array(
+		'dated'     => 0,
+		'scheduled' => 0,
+		'undated'   => 0,
+	);
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+		return $empty;
+	}
+	if ( function_exists( 'abh_library_expire_unconfirmed_schedules' ) ) {
+		abh_library_expire_unconfirmed_schedules( $user_id );
+	}
+	$ltable = abh_library_table();
+	$vtable = abh_library_viewings_table();
+	$today  = wp_date( 'Y-m-d' );
+	$full   = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
+	$dated  = function_exists( 'abh_library_past_watched_date_count' )
+		? abh_library_past_watched_date_count( $user_id )
+		: 0;
+	$sched_sql  = "SELECT COUNT(*) FROM {$ltable} l INNER JOIN {$vtable} v ON v.library_id = l.id
+		WHERE l.user_id = %d AND v.watched_at REGEXP %s AND (
+			(l.watched = 1 AND v.watched_at > %s)
+			OR (
+				(l.watched IS NULL OR l.watched != 1)
+				AND DATE(v.created_at) < v.watched_at";
+	$sched_vals = array( $user_id, $full, $today );
+	if ( $past_schedules ) {
+		$sched_sql .= '))';
+	} else {
+		$sched_sql   .= ' AND v.watched_at >= %s))';
+		$sched_vals[] = $today;
+	}
+	$scheduled = (int) $wpdb->get_var( $wpdb->prepare( $sched_sql, $sched_vals ) );
+	$undated   = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT COUNT(*) FROM {$ltable} l
+			LEFT JOIN {$vtable} v ON v.library_id = l.id
+			WHERE l.user_id = %d
+				AND l.watched = 1
+				AND (v.id IS NULL OR v.watched_at IS NULL OR v.watched_at = '' OR v.watched_at = '0000-00-00')",
+			$user_id
+		)
+	);
+	return array(
+		'dated'     => $dated,
+		'scheduled' => $scheduled,
+		'undated'   => $undated,
+	);
+}
+
+/**
  * Library entry counts for the Users list.
  *
  * @param int[] $user_ids

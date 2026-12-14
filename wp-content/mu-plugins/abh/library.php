@@ -6233,9 +6233,33 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	$html          = '<div class="abh-log-calendar" data-month="' . esc_attr( $month ) . '" data-now="' . esc_attr( $now_month ) . '" data-today="' . esc_attr( $today ) . '" data-max-month="' . esc_attr( $max_month ) . '">';
 	$past_on_url   = function_exists( 'abh_library_calendar_month_url' ) ? abh_library_calendar_month_url( $month, array( 'past' => true ) ) : add_query_arg( 'past', '1' );
 	$past_off_url  = function_exists( 'abh_library_calendar_month_url' ) ? abh_library_calendar_month_url( $month, array( 'past' => false ) ) : remove_query_arg( 'past' );
-	$html         .= '<div class="abh-log-cal-filters">';
-	$html         .= '<a class="abh-log-cal-filter' . ( $show_past ? ' is-on' : '' ) . '" href="' . esc_url( $show_past ? $past_off_url : $past_on_url ) . '" role="switch" aria-checked="' . ( $show_past ? 'true' : 'false' ) . '">' . esc_html__( 'Show past schedules', 'abh' ) . '</a>';
-	$html         .= '</div>';
+	$stats         = function_exists( 'abh_library_calendar_stat_counts' )
+		? abh_library_calendar_stat_counts( get_current_user_id(), $show_past )
+		: array(
+			'dated'     => 0,
+			'scheduled' => 0,
+			'undated'   => 0,
+		);
+	$dated_n       = isset( $stats['dated'] ) ? (int) $stats['dated'] : 0;
+	$sched_n       = isset( $stats['scheduled'] ) ? (int) $stats['scheduled'] : 0;
+	$undated_n     = max( isset( $stats['undated'] ) ? (int) $stats['undated'] : 0, count( $undated ) );
+	$dated_label   = sprintf(
+		/* translators: %s: number of distinct days with a confirmed watch */
+		_n( '%s with watch date', '%s with watch dates', $dated_n, 'abh' ),
+		number_format_i18n( $dated_n )
+	);
+	$sched_label = sprintf(
+		/* translators: %s: number of scheduled watches */
+		_n( '%s scheduled', '%s scheduled', $sched_n, 'abh' ),
+		number_format_i18n( $sched_n )
+	);
+	$html .= '<div class="abh-log-cal-filters">';
+	$html .= '<p class="abh-log-cal-summary">';
+	$html .= '<span class="abh-log-cal-stat">' . esc_html( $dated_label ) . '</span>';
+	$html .= '<span class="abh-log-cal-stat">' . esc_html( $sched_label ) . '</span>';
+	$html .= '</p>';
+	$html .= '<a class="abh-log-cal-filter' . ( $show_past ? ' is-on' : '' ) . '" href="' . esc_url( $show_past ? $past_off_url : $past_on_url ) . '" role="switch" aria-checked="' . ( $show_past ? 'true' : 'false' ) . '">' . esc_html__( 'Show past schedules', 'abh' ) . '</a>';
+	$html .= '</div>';
 	$html .= '<div class="abh-log-cal-weekdays" aria-hidden="true">';
 	$weekdays = array(
 		array( 'Sun', 'S' ),
@@ -6296,7 +6320,7 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		$html .= '</div>';
 	}
 	if ( $undated ) {
-		$html .= '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date</h3>';
+		$html .= '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date (' . esc_html( (string) (int) $undated_n ) . ')</h3>';
 		foreach ( $undated as $row ) {
 			$html .= abh_library_viewing_chip_html( $row );
 		}
@@ -7246,7 +7270,9 @@ add_action(
 		$css .= '.abh-profile-library-bit .abh-profile-view-link{display:inline-flex;align-items:center;margin:0;padding:0;line-height:1.2;font-size:inherit;font-weight:600;}';
 		$css .= '.abh-library-pins{margin:0;}';
 		$css .= '.abh-log-calendar{width:100%;max-width:100%;margin:0 0 1.5rem;min-width:0;overflow:hidden;}';
-		$css .= '.abh-log-cal-filters{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 10px;}';
+		$css .= '.abh-log-cal-filters{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:0 0 10px;}';
+		$css .= '.abh-log-cal-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .95rem;margin:0;padding:0;font-size:.82rem;font-weight:700;color:#5c6f7c;line-height:1.2;}';
+		$css .= '.abh-log-cal-stat{white-space:nowrap;}';
 		$css .= '.abh-log-cal-filter{display:inline-flex;align-items:center;margin:0;padding:0;border:0;background:transparent;color:#5c6f7c;font-size:.82rem;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer;}';
 		$css .= '.abh-log-cal-filter:hover,.abh-log-cal-filter:focus{color:#D48B1F;outline:none;}';
 		$css .= '.abh-log-cal-filter.is-on{color:#B67818;}';
@@ -7317,7 +7343,8 @@ add_action(
 		$css .= '.abh-log-cal-heading{font-size:.95rem;gap:.35rem;min-width:0;}';
 		$css .= '.abh-log-cal-prev,.abh-log-cal-next{width:32px;height:32px;flex:0 0 auto;}';
 		$css .= '.abh-log-cal-today{height:32px;padding:0 .65rem;font-size:.75rem;}';
-		$css .= '.abh-log-cal-filters{margin:0 0 8px;justify-content:flex-start;}';
+		$css .= '.abh-log-cal-filters{margin:0 0 8px;justify-content:space-between;}';
+		$css .= '.abh-log-cal-summary{font-size:.75rem;gap:.25rem .75rem;}';
 		$css .= '.abh-log-cal-filter{font-size:.75rem;}';
 		$css .= '#abh-log-cal-year{height:32px;line-height:30px;font-size:.85rem;padding:0 1.6rem 0 .55rem;}';
 		$css .= '.abh-log-cal-year-go{height:32px;line-height:30px;font-size:.75rem;padding:0 .65rem;margin:0 0 8px;}';
@@ -7577,7 +7604,7 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		wp_register_style( 'abh-library', false, array(), '7.8' );
+		wp_register_style( 'abh-library', false, array(), '7.9' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -9548,7 +9575,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var ex = "";
         if (monthOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime this month</h3>' + monthOnly.join("") + "</div>";
         if (yearOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="year"><h3>Sometime in ' + yearStr + "</h3>" + yearOnly.join("") + "</div>";
-        if (undated.length) ex += '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date</h3>' + undated.join("") + "</div>";
+        if (undated.length) ex += '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date (' + undated.length + ")</h3>" + undated.join("") + "</div>";
         extras.innerHTML = ex;
       }
       replaceUrl(month);
