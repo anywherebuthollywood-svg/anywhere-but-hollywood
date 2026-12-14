@@ -291,6 +291,27 @@ function abh_search_norm_title( $s ) {
 }
 
 /**
+ * SQL that sorts a title ignoring a leading English article (The / A / An).
+ *
+ * Display still shows the full name. "The Godfather" files under G.
+ *
+ * @param string $expr SQL expression that yields the title.
+ * @return string
+ */
+function abh_title_sort_sql( $expr ) {
+	$expr = (string) $expr;
+	if ( $expr === '' ) {
+		return "''";
+	}
+	$t = 'TRIM(' . $expr . ')';
+	return 'LOWER(CASE'
+		. " WHEN LOWER({$t}) LIKE 'the %' THEN TRIM(SUBSTRING({$t}, 5))"
+		. " WHEN LOWER({$t}) LIKE 'an %' THEN TRIM(SUBSTRING({$t}, 4))"
+		. " WHEN LOWER({$t}) LIKE 'a %' THEN TRIM(SUBSTRING({$t}, 3))"
+		. " ELSE {$t} END)";
+}
+
+/**
  * Title needle and trailing year, so "Jennifer 1978" ranks the 1978 film first.
  *
  * @param string $query

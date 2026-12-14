@@ -395,6 +395,31 @@ if ( $action === 'library-seed' ) {
 	return;
 }
 
+if ( $action === 'title-sort' ) {
+	global $wpdb;
+	if ( ! function_exists( 'abh_title_sort_sql' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'abh_title_sort_sql missing.' ) ) . "\n";
+		return;
+	}
+	$key  = abh_title_sort_sql( 't' );
+	$sql  = "SELECT t FROM (SELECT 'The Zebra' AS t UNION ALL SELECT 'Apple' UNION ALL SELECT 'The Banana' UNION ALL SELECT 'A Nightmare' UNION ALL SELECT 'An Affair') x ORDER BY {$key} ASC";
+	$asc  = $wpdb->get_col( $sql );
+	$sqlz = "SELECT t FROM (SELECT 'The Zebra' AS t UNION ALL SELECT 'Apple' UNION ALL SELECT 'The Banana') x ORDER BY {$key} DESC";
+	$desc = $wpdb->get_col( $sqlz );
+	$norm = function_exists( 'abh_search_norm_title' ) ? array(
+		abh_search_norm_title( 'The Godfather' ),
+		abh_search_norm_title( 'Godfather' ),
+	) : array();
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'asc'  => $asc,
+			'desc' => $desc,
+			'norm' => $norm,
+		)
+	) . "\n";
+	return;
+}
+
 if ( $action === 'picks-queue-overlap' ) {
 	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
 	$user_id = abh_test_member_by_login( $login );

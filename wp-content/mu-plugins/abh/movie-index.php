@@ -109,9 +109,11 @@ function abh_movie_index_query() {
 		$args['orderby']  = 'meta_value';
 		$args['order']    = $dir;
 	} else {
-		$args['meta_key'] = 'cf_movie_name';
-		$args['orderby']  = 'meta_value';
-		$args['order']    = $dir;
+		$args['meta_key']         = 'cf_movie_name';
+		$args['orderby']          = 'meta_value';
+		$args['order']            = $dir;
+		$args['suppress_filters'] = false;
+		$args['abh_title_sort']   = true;
 	}
 	$q = new WP_Query( $args );
 	return array(
@@ -258,5 +260,22 @@ endif; ?>
 	<?php
 	return ob_get_clean();
 }
+
+add_filter(
+	'posts_orderby',
+	function ( $orderby, $query ) {
+		if ( ! $query instanceof WP_Query || ! $query->get( 'abh_title_sort' ) ) {
+			return $orderby;
+		}
+		if ( ! function_exists( 'abh_title_sort_sql' ) ) {
+			return $orderby;
+		}
+		global $wpdb;
+		$dir = strtoupper( (string) $query->get( 'order' ) ) === 'DESC' ? 'DESC' : 'ASC';
+		return abh_title_sort_sql( "{$wpdb->postmeta}.meta_value" ) . " {$dir}, {$wpdb->posts}.ID {$dir}";
+	},
+	10,
+	2
+);
 
 add_shortcode( 'abh_movie_index', 'abh_movie_index_shortcode' );

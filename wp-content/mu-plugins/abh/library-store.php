@@ -3037,7 +3037,9 @@ function abh_library_query( $args = array() ) {
 		$order = 'l.created_at ASC, l.id ASC';
 	} elseif ( $sort === 'alpha-a-z' || $sort === 'alpha-z-a' ) {
 		$dir   = $sort === 'alpha-z-a' ? 'DESC' : 'ASC';
-		$order = "(SELECT st.meta_value FROM {$wpdb->postmeta} st WHERE st.post_id = l.movie_post_id AND st.meta_key = 'cf_movie_name' LIMIT 1) {$dir}, l.id {$dir}";
+		$title = "(SELECT st.meta_value FROM {$wpdb->postmeta} st WHERE st.post_id = l.movie_post_id AND st.meta_key = 'cf_movie_name' LIMIT 1)";
+		$sort_key = function_exists( 'abh_title_sort_sql' ) ? abh_title_sort_sql( $title ) : $title;
+		$order    = "{$sort_key} {$dir}, l.id {$dir}";
 	} elseif ( $sort === 'release-date-down' || $sort === 'release-date-up' ) {
 		$dir   = $sort === 'release-date-up' ? 'ASC' : 'DESC';
 		$order = "COALESCE((SELECT sd.meta_value FROM {$wpdb->postmeta} sd WHERE sd.post_id = l.movie_post_id AND sd.meta_key = 'cf_release_date' LIMIT 1),(SELECT sy.meta_value FROM {$wpdb->postmeta} sy WHERE sy.post_id = l.movie_post_id AND sy.meta_key = 'cf_release_year' LIMIT 1)) {$dir}, l.id {$dir}";
@@ -3716,9 +3718,10 @@ function abh_library_viewings_query( $args = array() ) {
 		$order = $undated . ', l.created_at ASC, v.watched_at ASC, COALESCE(v.id, 0) ASC';
 	} elseif ( $sort === 'alpha-a-z' || $sort === 'alpha-z-a' ) {
 		$join .= " LEFT JOIN {$wpdb->postmeta} st ON st.post_id = l.movie_post_id AND st.meta_key = 'cf_movie_name'";
-		$order = $sort === 'alpha-z-a'
-			? $undated . ', st.meta_value DESC, v.watched_at DESC, COALESCE(v.id, 0) DESC'
-			: $undated . ', st.meta_value ASC, v.watched_at DESC, COALESCE(v.id, 0) DESC';
+		$sort_key = function_exists( 'abh_title_sort_sql' ) ? abh_title_sort_sql( 'st.meta_value' ) : 'st.meta_value';
+		$order    = $sort === 'alpha-z-a'
+			? $undated . ', ' . $sort_key . ' DESC, v.watched_at DESC, COALESCE(v.id, 0) DESC'
+			: $undated . ', ' . $sort_key . ' ASC, v.watched_at DESC, COALESCE(v.id, 0) DESC';
 	} elseif ( $sort === 'note-a-z' || $sort === 'note-z-a' ) {
 		$order = $sort === 'note-z-a'
 			? $undated . ', v.note DESC, l.created_at DESC, COALESCE(v.id, 0) DESC'

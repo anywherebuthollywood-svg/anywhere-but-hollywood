@@ -1072,6 +1072,14 @@ test.describe('member', () => {
     await expect(release).toHaveText('Released ↑');
   });
 
+  test('alphabetical sort ignores a leading The', async () => {
+    const got = wp('title-sort');
+    expect(got.error).toBeFalsy();
+    expect(got.asc).toEqual(['An Affair', 'Apple', 'The Banana', 'A Nightmare', 'The Zebra']);
+    expect(got.desc).toEqual(['The Zebra', 'The Banana', 'Apple']);
+    expect(got.norm).toEqual(['godfather', 'godfather']);
+  });
+
   test('Random reshuffles the grid when clicked again', async ({ page }) => {
     wp('library-seed', { ABH_ROWS: 8, ABH_WATCHED: 1, ABH_SOMEDAY: 8 });
     await signIn(page, MEMBER);
