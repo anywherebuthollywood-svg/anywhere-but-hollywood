@@ -404,9 +404,11 @@ function abh_library_someday_avail_parse( $raw ) {
 	$want    = array();
 	foreach ( $parts as $bit ) {
 		$only = false;
+		$mine = false;
 		if ( is_array( $bit ) ) {
 			$key  = isset( $bit['key'] ) ? sanitize_key( (string) $bit['key'] ) : '';
 			$only = ! empty( $bit['only'] );
+			$mine = ! empty( $bit['mine'] );
 		} else {
 			$token = strtolower( trim( (string) $bit ) );
 			if ( substr( $token, 0, 4 ) === 'any:' || substr( $token, 0, 4 ) === 'all:' ) {
@@ -415,19 +417,26 @@ function abh_library_someday_avail_parse( $raw ) {
 			if ( $token !== '' && $token[0] === '-' ) {
 				continue;
 			}
-			if ( substr( $token, -5 ) === '-only' ) {
-				$only  = true;
-				$token = substr( $token, 0, -5 );
-			}
-			if ( substr( $token, -5 ) === '-mine' ) {
-				$token = substr( $token, 0, -5 );
+			$keep = true;
+			while ( $keep && $token !== '' ) {
+				$keep = false;
+				if ( substr( $token, -5 ) === '-only' ) {
+					$only  = true;
+					$token = substr( $token, 0, -5 );
+					$keep  = true;
+				} elseif ( substr( $token, -5 ) === '-mine' ) {
+					$mine  = true;
+					$token = substr( $token, 0, -5 );
+					$keep  = true;
+				}
 			}
 			$key = sanitize_key( $token );
 		}
 		if ( in_array( $key, $options, true ) ) {
 			$want[ $key ] = array(
 				'key'  => $key,
-				'only' => $only && $key !== 'hunt',
+				'only' => $only && $key !== 'hunt' && $key !== 'local',
+				'mine' => $mine && $key === 'local',
 			);
 		}
 	}
@@ -456,7 +465,14 @@ function abh_library_someday_avail_param( $items ) {
 		if ( $key === '' ) {
 			continue;
 		}
-		$out[] = ! empty( $item['only'] ) ? $key . '-only' : $key;
+		$bit = $key;
+		if ( ! empty( $item['only'] ) ) {
+			$bit .= '-only';
+		}
+		if ( $key === 'local' && ! empty( $item['mine'] ) ) {
+			$bit .= '-mine';
+		}
+		$out[] = $bit;
 	}
 	return implode( ',', $out );
 }
@@ -493,10 +509,12 @@ function abh_library_someday_avail() {
 		return array();
 	}
 	if ( ! isset( $_GET['avail'] ) ) {
+		$has_svcs = function_exists( 'abh_member_stream_svc_ids' ) && (bool) abh_member_stream_svc_ids();
 		return array(
 			array(
 				'key'  => 'local',
 				'only' => false,
+				'mine' => $has_svcs,
 			),
 		);
 	}
@@ -506,7 +524,7 @@ function abh_library_someday_avail() {
 }
 
 if ( ! function_exists( 'abh_library_someday_avail_url' ) ) {
-function abh_library_someday_avail_url( $avail, $toggle_only = false ) {
+function abh_library_someday_avail_url( $avail, $toggle_only = false, $toggle_mine = false ) {
 	$avail   = sanitize_key( (string) $avail );
 	$options = function_exists( 'abh_library_someday_avail_options' ) ? abh_library_someday_avail_options() : array();
 	$args    = array();
@@ -531,6 +549,7 @@ function abh_library_someday_avail_url( $avail, $toggle_only = false ) {
 			$by[ $item ] = array(
 				'key'  => $item,
 				'only' => false,
+				'mine' => false,
 			);
 			continue;
 		}
@@ -538,21 +557,30 @@ function abh_library_someday_avail_url( $avail, $toggle_only = false ) {
 			$by[ $item['key'] ] = array(
 				'key'  => $item['key'],
 				'only' => ! empty( $item['only'] ),
+				'mine' => ! empty( $item['mine'] ) && $item['key'] === 'local',
 			);
 		}
 	}
 	if ( $avail !== '' && isset( $options[ $avail ] ) ) {
-		if ( $toggle_only ) {
+		if ( $toggle_mine && $avail === 'local' ) {
+			if ( isset( $by['local'] ) ) {
+				$by['local']['mine'] = empty( $by['local']['mine'] );
+			} else {
+				$by['local'] = array(
+					'key'  => 'local',
+					'only' => false,
+					'mine' => true,
+				);
+			}
+		} elseif ( $toggle_only && $avail !== 'local' && $avail !== 'hunt' ) {
 			if ( isset( $by[ $avail ] ) ) {
 				$by[ $avail ]['only'] = empty( $by[ $avail ]['only'] );
 			} else {
 				$by[ $avail ] = array(
 					'key'  => $avail,
 					'only' => true,
+					'mine' => false,
 				);
-			}
-			if ( $avail === 'hunt' ) {
-				$by[ $avail ]['only'] = false;
 			}
 		} elseif ( isset( $by[ $avail ] ) ) {
 			unset( $by[ $avail ] );
@@ -560,6 +588,7 @@ function abh_library_someday_avail_url( $avail, $toggle_only = false ) {
 			$by[ $avail ] = array(
 				'key'  => $avail,
 				'only' => false,
+				'mine' => false,
 			);
 		}
 	}
@@ -687,11 +716,17 @@ function abh_library_someday_avail_markup() {
 	$by = array();
 	foreach ( $current as $item ) {
 		if ( is_string( $item ) ) {
-			$by[ $item ] = false;
+			$by[ $item ] = array(
+				'only' => false,
+				'mine' => false,
+			);
 			continue;
 		}
 		if ( ! empty( $item['key'] ) ) {
-			$by[ $item['key'] ] = ! empty( $item['only'] );
+			$by[ $item['key'] ] = array(
+				'only' => ! empty( $item['only'] ),
+				'mine' => ! empty( $item['mine'] ) && $item['key'] === 'local',
+			);
 		}
 	}
 	$picked = array();
@@ -699,11 +734,18 @@ function abh_library_someday_avail_markup() {
 		if ( ! array_key_exists( $key, $by ) ) {
 			continue;
 		}
-		$picked[] = ! empty( $by[ $key ] ) ? sprintf(
-			/* translators: %s: viewing option name, e.g. Streams here */
-			__( '%s only', 'abh' ),
-			$label
-		) : (string) $label;
+		$shown = (string) $label;
+		if ( ! empty( $by[ $key ]['only'] ) ) {
+			$shown = sprintf(
+				/* translators: %s: viewing option name, e.g. Streams here */
+				__( '%s only', 'abh' ),
+				$label
+			);
+		}
+		if ( $key === 'local' && ! empty( $by[ $key ]['mine'] ) ) {
+			$shown .= ' · ' . __( 'On my services', 'abh' );
+		}
+		$picked[] = $shown;
 	}
 	if ( ! $picked ) {
 		$summary = __( 'Viewing', 'abh' );
@@ -717,15 +759,17 @@ function abh_library_someday_avail_markup() {
 			count( $picked ) - 1
 		);
 	}
-	$html    = '<div class="library-avail-switch" role="group" aria-label="' . esc_attr__( 'Viewing options', 'abh' ) . '">';
+	$has_svcs = function_exists( 'abh_member_stream_svc_ids' ) && (bool) abh_member_stream_svc_ids();
+	$html    = '<div class="library-avail-switch" role="group" aria-label="' . esc_attr__( 'Viewing options', 'abh' ) . '" data-has-services="' . ( $has_svcs ? '1' : '0' ) . '">';
 	$html   .= '<details class="library-avail-menu">';
 	$html   .= '<summary>' . esc_html( $summary ) . '</summary>';
 	$html   .= '<div class="library-avail-menu-list">';
 	foreach ( $options as $key => $label ) {
 		$on       = array_key_exists( $key, $by );
-		$only     = $on && ! empty( $by[ $key ] );
-		$can_only = ( $key !== 'hunt' );
-		$cls      = 'library-avail-opt' . ( $on ? ' is-current' : '' ) . ( $only ? ' is-only' : '' );
+		$only     = $on && ! empty( $by[ $key ]['only'] );
+		$mine     = $on && $key === 'local' && ! empty( $by[ $key ]['mine'] );
+		$can_only = ( $key !== 'hunt' && $key !== 'local' );
+		$cls      = 'library-avail-opt' . ( $on ? ' is-current' : '' ) . ( $only ? ' is-only' : '' ) . ( $mine ? ' is-mine' : '' );
 		$html    .= '<span class="' . esc_attr( $cls ) . '" data-avail="' . esc_attr( $key ) . '" data-label="' . esc_attr( (string) $label ) . '">';
 		$html    .= '<a class="library-avail-main' . ( $on ? ' is-current' : '' ) . '" href="' . esc_url( abh_library_someday_avail_url( $key ) ) . '" aria-pressed="' . ( $on ? 'true' : 'false' ) . '">';
 		$html    .= '<span class="abh-avail-icon abh-avail-icon--' . esc_attr( $key ) . '" aria-hidden="true">';
@@ -736,6 +780,9 @@ function abh_library_someday_avail_markup() {
 		$html    .= '</span>';
 		$html    .= esc_html( $label );
 		$html    .= '</a>';
+		if ( $can_only || $key === 'local' ) {
+			$html .= '<span class="library-avail-extras">';
+		}
 		if ( $can_only ) {
 			$only_label = sprintf(
 				/* translators: %s: viewing option name, e.g. Streams abroad */
@@ -753,6 +800,16 @@ function abh_library_someday_avail_markup() {
 				$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $tip ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $tip ) . '</span>';
 			}
 			$html .= '</a>';
+		}
+		if ( $key === 'local' ) {
+			$mine_label = __( 'On my services', 'abh' );
+			$mine_tip   = __( 'Listed on the services you picked', 'abh' );
+			$html      .= '<a class="library-avail-mine" href="' . esc_url( abh_library_someday_avail_url( 'local', false, true ) ) . '" role="checkbox" aria-checked="' . ( $mine ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $mine_label ) . '">' . esc_html( $mine_label );
+			$html      .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $mine_tip ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $mine_tip ) . '</span>';
+			$html      .= '</a>';
+		}
+		if ( $can_only || $key === 'local' ) {
+			$html .= '</span>';
 		}
 		$html .= '</span>';
 	}
@@ -4519,16 +4576,26 @@ function abh_library_empty_markup() {
 		}
 		$first_key  = '';
 		$first_only = false;
+		$first_mine = false;
 		if ( isset( $avail[0] ) ) {
 			if ( is_string( $avail[0] ) ) {
 				$first_key = $avail[0];
 			} else {
 				$first_key  = isset( $avail[0]['key'] ) ? (string) $avail[0]['key'] : '';
 				$first_only = ! empty( $avail[0]['only'] );
+				$first_mine = ! empty( $avail[0]['mine'] );
 			}
 		}
 		if ( count( $avail ) > 1 ) {
 			return '<p class="library-search-empty library-empty-guide">Nothing in your Someday Stack matches those viewing options right now.</p>';
+		}
+		if ( $first_key === 'local' && $first_mine ) {
+			$has_svcs = function_exists( 'abh_member_stream_svc_ids' ) && (bool) abh_member_stream_svc_ids();
+			if ( ! $has_svcs ) {
+				$services_url = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : add_query_arg( 'services', '1', home_url( '/library/' ) );
+				return '<p class="library-search-empty library-empty-guide"><a href="' . esc_url( $services_url ) . '">' . esc_html__( 'Add your streaming services', 'abh' ) . '</a> ' . esc_html__( 'to use this filter.', 'abh' ) . '</p>';
+			}
+			return '<p class="library-search-empty library-empty-guide">Nothing in your Someday Stack is listed on your services right now.</p>';
 		}
 		if ( $first_key === 'local' && $first_only ) {
 			return '<p class="library-search-empty library-empty-guide">Nothing in your Someday Stack is listed as streaming, renting, or buying only here right now.</p>';
@@ -7453,22 +7520,24 @@ add_action(
 		$css .= '.library-avail-switch .library-avail-main .abh-icon-tip{position:absolute;left:50%;top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);text-transform:none;letter-spacing:0;font-weight:700;}';
 		$css .= '.library-avail-switch .library-avail-main .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}';
 		$css .= '.library-avail-switch .library-avail-main:hover .abh-icon-tip,.library-avail-switch .library-avail-main:focus .abh-icon-tip,.library-avail-switch .library-avail-main:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);}';
-		$css .= '.library-avail-switch .library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:visited{position:relative;display:inline-flex!important;flex:0 0 auto;align-items:center;justify-content:center;margin:0;padding:0 8px;min-width:max-content;height:26px;border-radius:999px;border:1.5px solid rgba(154,175,187,.1)!important;background:transparent!important;color:rgba(154,175,187,.22)!important;font-size:.7rem!important;font-weight:800!important;letter-spacing:.04em;text-transform:uppercase;text-decoration:none!important;line-height:1!important;}';
-		$css .= '.library-avail-switch .library-avail-only[hidden]{display:inline-flex!important;}';
-		$css .= '.library-avail-switch .library-avail-only .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);text-transform:none;letter-spacing:0;font-weight:700;}';
-		$css .= '.library-avail-switch .library-avail-only .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}';
-		$css .= '.library-avail-switch .library-avail-only:hover .abh-icon-tip,.library-avail-switch .library-avail-only:focus .abh-icon-tip,.library-avail-switch .library-avail-only:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);}';
-		$css .= '.library-avail-switch .library-avail-opt:hover,.library-avail-switch .library-avail-opt:focus-within,.library-avail-switch .library-avail-main:hover,.library-avail-switch .library-avail-main:focus{color:#F4C15A!important;outline:none;}';
+		$css .= '.library-avail-switch .library-avail-extras{display:inline-flex;flex:0 0 auto;align-items:center;gap:4px;}';
+		$css .= '.library-avail-switch .library-avail-only,.library-avail-switch .library-avail-mine,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-mine,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-mine:visited{position:relative;display:inline-flex!important;flex:0 0 auto;align-items:center;justify-content:center;margin:0;padding:0 8px;min-width:max-content;height:26px;border-radius:999px;border:1.5px solid rgba(154,175,187,.1)!important;background:transparent!important;color:rgba(154,175,187,.22)!important;font-size:.7rem!important;font-weight:800!important;letter-spacing:.04em;text-transform:uppercase;text-decoration:none!important;line-height:1!important;}';
+		$css .= '.library-avail-switch .library-avail-mine{letter-spacing:.02em;text-transform:none;font-weight:700!important;}';
+		$css .= '.library-avail-switch .library-avail-only[hidden],.library-avail-switch .library-avail-mine[hidden]{display:inline-flex!important;}';
+		$css .= '.library-avail-switch .library-avail-only .abh-icon-tip,.library-avail-switch .library-avail-mine .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);text-transform:none;letter-spacing:0;font-weight:700;}';
+		$css .= '.library-avail-switch .library-avail-only .abh-icon-tip::before,.library-avail-switch .library-avail-mine .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}';
+		$css .= '.library-avail-switch .library-avail-only:hover .abh-icon-tip,.library-avail-switch .library-avail-only:focus .abh-icon-tip,.library-avail-switch .library-avail-only:focus-visible .abh-icon-tip,.library-avail-switch .library-avail-mine:hover .abh-icon-tip,.library-avail-switch .library-avail-mine:focus .abh-icon-tip,.library-avail-switch .library-avail-mine:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);}';
+		$css .= '.library-avail-switch .library-avail-opt:hover,.library-avail-switch .library-avail-main:hover,.library-avail-switch .library-avail-main:focus-visible{color:#F4C15A!important;outline:none;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current{color:#182533!important;background:#F4C15A!important;padding:3px 3px 3px 12px!important;gap:6px;}';
-		$css .= '.library-avail-switch .library-avail-opt.is-current:not(:has(.library-avail-only)){padding:3px 12px!important;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current:not(:has(.library-avail-extras)){padding:3px 12px!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-main{color:#182533!important;background:transparent!important;border-radius:0;padding:0;height:auto;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current:hover,.library-avail-switch .library-avail-opt.is-current:focus-within,.library-avail-switch .library-avail-opt.is-current:hover .library-avail-main,.library-avail-switch .library-avail-opt.is-current:focus-within .library-avail-main,.library-avail-switch .library-avail-opt.is-current .library-avail-main:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-main:focus{color:#182533!important;background:transparent!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current:hover{background:#F4C15A!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current:focus-within{background:#F4C15A!important;}';
-		$css .= '.library-avail-switch .library-avail-only:hover,.library-avail-switch .library-avail-only:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:focus{color:rgba(154,175,187,.55)!important;border-color:rgba(154,175,187,.22)!important;background:transparent!important;outline:none;}';
-		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:visited{color:rgba(24,37,51,.5)!important;border-color:rgba(24,37,51,.28)!important;background:transparent!important;}';
-		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-only:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:focus{color:rgba(24,37,51,.75)!important;border-color:rgba(24,37,51,.45)!important;background:transparent!important;outline:none;}';
-		$css .= '.library-avail-switch .library-avail-only[aria-checked="true"],.library-avail-switch .library-avail-only[aria-checked="true"]:hover,.library-avail-switch .library-avail-only[aria-checked="true"]:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only[aria-checked="true"],html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only[aria-checked="true"]:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only[aria-checked="true"]:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only[aria-checked="true"]:focus{color:#F4C15A!important;background:#182533!important;border-color:#182533!important;}';
+		$css .= '.library-avail-switch .library-avail-only:hover,.library-avail-switch .library-avail-only:focus,.library-avail-switch .library-avail-mine:hover,.library-avail-switch .library-avail-mine:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-mine:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-mine:focus{color:rgba(154,175,187,.55)!important;border-color:rgba(154,175,187,.22)!important;background:transparent!important;outline:none;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only,.library-avail-switch .library-avail-opt.is-current .library-avail-mine,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine:visited{color:rgba(24,37,51,.5)!important;border-color:rgba(24,37,51,.28)!important;background:transparent!important;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-only:focus,.library-avail-switch .library-avail-opt.is-current .library-avail-mine:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-mine:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine:focus{color:rgba(24,37,51,.75)!important;border-color:rgba(24,37,51,.45)!important;background:transparent!important;outline:none;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only[aria-checked="true"],.library-avail-switch .library-avail-opt.is-current .library-avail-only[aria-checked="true"]:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-only[aria-checked="true"]:focus,.library-avail-switch .library-avail-opt.is-current .library-avail-mine[aria-checked="true"],.library-avail-switch .library-avail-opt.is-current .library-avail-mine[aria-checked="true"]:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-mine[aria-checked="true"]:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only[aria-checked="true"],html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only[aria-checked="true"]:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only[aria-checked="true"]:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only[aria-checked="true"]:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine[aria-checked="true"],html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine[aria-checked="true"]:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine[aria-checked="true"]:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine[aria-checked="true"]:focus{color:#F4C15A!important;background:#182533!important;border-color:#182533!important;}';
 		$css .= '.abh-library-grid .abh-shelf-mine{position:static;left:auto;right:auto;bottom:auto;z-index:1;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:4px;width:auto;max-width:100%;margin:.35rem 0 0;padding:0;background:none;box-shadow:none;transform:none;pointer-events:auto;}';
 		$css .= '.abh-library-grid .abh-shelf-mine-chip{display:inline-flex;align-items:center;gap:3px;height:16px;max-width:100%;padding:0 5px 0 3px;border-radius:4px;background:rgba(16,26,32,.92);box-shadow:0 1px 3px rgba(0,0,0,.4);color:#eef4f8;}';
 		$css .= '.abh-library-grid .abh-shelf-mine-logo{display:block;width:12px!important;height:12px!important;max-width:12px!important;max-height:12px!important;border-radius:2px;object-fit:contain;flex:0 0 12px;}';
@@ -7485,15 +7554,15 @@ add_action(
 		$css .= '.library-avail-switch .library-avail-menu-list{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;position:absolute!important;z-index:700!important;left:0!important;right:0!important;top:calc(100% + 8px)!important;width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:8px 0!important;background:#162129!important;border:1px solid #C98C28!important;border-radius:14px!important;box-shadow:0 12px 28px rgba(0,0,0,.35)!important;box-sizing:border-box;}';
 		$css .= '.library-avail-switch .library-avail-opt,.library-avail-switch .library-avail-opt:hover,.library-avail-switch .library-avail-opt:focus,.library-avail-switch .library-avail-opt:focus-within{display:flex!important;flex:0 0 auto!important;align-items:center;align-self:stretch!important;width:100%!important;min-width:0!important;height:48px!important;padding:0 16px!important;justify-content:space-between;gap:8px;border-radius:0!important;background:transparent!important;color:#e8eff4!important;box-sizing:border-box!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current,.library-avail-switch .library-avail-opt.is-current:hover,.library-avail-switch .library-avail-opt.is-current:focus,.library-avail-switch .library-avail-opt.is-current:focus-within{padding:0 16px!important;border-radius:0!important;background:transparent!important;color:#F4C15A!important;}';
-		$css .= '.library-avail-switch .library-avail-opt.is-current:not(:has(.library-avail-only)){padding:0 16px!important;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current:not(:has(.library-avail-extras)){padding:0 16px!important;}';
 		$css .= '.library-avail-switch .library-avail-main,.library-avail-switch .library-avail-main:hover,.library-avail-switch .library-avail-main:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:focus{color:inherit!important;background:transparent!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-main,.library-avail-switch .library-avail-opt.is-current .library-avail-main:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-main:focus,.library-avail-switch .library-avail-opt.is-current:hover .library-avail-main,.library-avail-switch .library-avail-opt.is-current:focus-within .library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-main:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-main:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-main:focus{color:#F4C15A!important;background:transparent!important;}';
 		$css .= '.library-avail-switch .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .abh-avail-icon svg{color:currentColor!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current .abh-avail-icon svg{color:#F4C15A!important;}';
 		$css .= '.library-avail-switch .library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main{flex:1 1 auto;min-width:0;height:auto;gap:8px;font-size:.9rem;}';
-		$css .= '.library-avail-switch .library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only{flex:0 0 auto;padding:0 10px;height:26px;font-size:.68rem!important;}';
-		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:visited{color:rgba(154,175,187,.55)!important;border-color:rgba(154,175,187,.22)!important;background:transparent!important;}';
-		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only[aria-checked="true"],html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only[aria-checked="true"]{color:#F4C15A!important;background:#182533!important;border-color:#182533!important;}';
+		$css .= '.library-avail-switch .library-avail-only,.library-avail-switch .library-avail-mine,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-mine{flex:0 0 auto;padding:0 10px;height:26px;font-size:.68rem!important;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only,.library-avail-switch .library-avail-opt.is-current .library-avail-mine,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine:visited{color:rgba(154,175,187,.55)!important;border-color:rgba(154,175,187,.22)!important;background:transparent!important;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only[aria-checked="true"],.library-avail-switch .library-avail-opt.is-current .library-avail-mine[aria-checked="true"],html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only[aria-checked="true"],html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-mine[aria-checked="true"]{color:#F4C15A!important;background:#182533!important;border-color:#182533!important;}';
 		$css .= '.controls-bar:has(.library-shelf-switch):has(.library-sort){flex-wrap:nowrap!important;flex-direction:row!important;align-items:center!important;gap:8px!important;}';
 		$css .= '.controls-bar .library-shelf-switch{flex:0 0 auto!important;width:auto!important;max-width:none!important;margin:0!important;padding:0;border:0;background:transparent;}';
 		$css .= '.controls-bar .library-shelf-switch .library-shelf-opt,.controls-bar .library-shelf-switch .library-shelf-opt:hover,.controls-bar .library-shelf-switch .library-shelf-opt:focus,html[data-abh-theme="dark"] .controls-bar .library-shelf-switch .library-shelf-opt,html[data-abh-theme="dark"] .controls-bar .library-shelf-switch .library-shelf-opt:hover,html[data-abh-theme="dark"] .controls-bar .library-shelf-switch .library-shelf-opt:focus{height:40px;padding:0 16px!important;border:1px solid #3d5563!important;border-radius:999px;background:#162129!important;color:#e8eff4!important;font-size:.8rem!important;box-sizing:border-box;outline:none;}';
@@ -7604,7 +7673,7 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		wp_register_style( 'abh-library', false, array(), '7.9' );
+		wp_register_style( 'abh-library', false, array(), '7.12' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -9258,28 +9327,41 @@ document.addEventListener("DOMContentLoaded", function () {
       if (box) box.checked = on;
     }
     var availOnly = e.target.closest ? e.target.closest(".library-avail-switch a.library-avail-only") : null;
+    var availMine = e.target.closest ? e.target.closest(".library-avail-switch a.library-avail-mine") : null;
     var availMain = e.target.closest ? e.target.closest(".library-avail-switch a.library-avail-main") : null;
-    if ((availOnly || availMain) && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button)) {
+    if ((availOnly || availMine || availMain) && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button)) {
       var ajax = (document.querySelector(".library-sort") || {}).getAttribute ? document.querySelector(".library-sort").getAttribute("data-ajax") : "";
       var nonce = (document.querySelector(".library-sort") || {}).getAttribute ? document.querySelector(".library-sort").getAttribute("data-nonce") : "";
       if (ajax && nonce) {
         e.preventDefault();
-        var href = (availOnly || availMain).getAttribute("href") || "";
+        var href = (availOnly || availMine || availMain).getAttribute("href") || "";
         var order = ["local", "intl", "disc", "hunt"];
         function parseAvail(raw) {
           raw = String(raw || "").trim();
           if (raw === "any" || raw === "all") return [];
           var want = {};
           raw.split(",").forEach(function (bit) {
-            bit = (bit || "").trim();
-            var only = /-only$/.test(bit);
-            var key = bit.replace(/-only$/, "").replace(/-mine$/, "").replace(/^any:/, "").replace(/^all:/, "");
-            if (order.indexOf(key) !== -1) want[key] = { key: key, only: only && key !== "hunt" };
+            bit = (bit || "").trim().replace(/^any:/, "").replace(/^all:/, "");
+            var only = false;
+            var mine = false;
+            var keep = true;
+            while (keep && bit) {
+              keep = false;
+              if (/-only$/.test(bit)) { only = true; bit = bit.replace(/-only$/, ""); keep = true; }
+              else if (/-mine$/.test(bit)) { mine = true; bit = bit.replace(/-mine$/, ""); keep = true; }
+            }
+            var key = bit;
+            if (order.indexOf(key) !== -1) want[key] = { key: key, only: only && key !== "hunt" && key !== "local", mine: mine && key === "local" };
           });
           return order.filter(function (key) { return want[key]; }).map(function (key) { return want[key]; });
         }
         function encodeAvail(items) {
-          return items.map(function (it) { return it.only ? it.key + "-only" : it.key; }).join(",");
+          return items.map(function (it) {
+            var bit = it.key;
+            if (it.only) bit += "-only";
+            if (it.mine && it.key === "local") bit += "-mine";
+            return bit;
+          }).join(",");
         }
         function writeAvail(u, items) {
           var val = encodeAvail(items);
@@ -9299,10 +9381,13 @@ document.addEventListener("DOMContentLoaded", function () {
           var item = findItem(nextAvail, key);
           var on = !!item;
           var only = !!(item && item.only);
+          var mine = !!(item && item.mine && key === "local");
           el.classList.toggle("is-current", on);
           el.classList.toggle("is-only", only);
+          el.classList.toggle("is-mine", mine);
           var main = el.querySelector("a.library-avail-main");
           var onlyLink = el.querySelector("a.library-avail-only");
+          var mineLink = el.querySelector("a.library-avail-mine");
           if (main) {
             main.classList.toggle("is-current", on);
             main.setAttribute("aria-pressed", on ? "true" : "false");
@@ -9311,12 +9396,19 @@ document.addEventListener("DOMContentLoaded", function () {
             onlyLink.setAttribute("aria-checked", only ? "true" : "false");
             onlyLink.removeAttribute("hidden");
           }
+          if (mineLink) {
+            mineLink.setAttribute("aria-checked", mine ? "true" : "false");
+            mineLink.removeAttribute("hidden");
+          }
           try {
             var without = nextAvail.filter(function (it) { return it.key !== key; });
-            var withOn = without.concat(key ? [{ key: key, only: false }] : []);
-            var withOnly = without.concat(key ? [{ key: key, only: key !== "hunt" }] : []);
+            var keepMine = key === "local" && mine;
+            var withOn = without.concat(key ? [{ key: key, only: false, mine: keepMine }] : []);
+            var withOnly = without.concat(key ? [{ key: key, only: key !== "hunt" && key !== "local", mine: keepMine }] : []);
+            var withMine = without.concat(key === "local" ? [{ key: "local", only: only, mine: !mine }] : []);
             var orderedOn = parseAvail(encodeAvail(withOn));
             var orderedOnly = parseAvail(encodeAvail(withOnly));
+            var orderedMine = parseAvail(encodeAvail(withMine));
             if (main) {
               var mu = new URL(main.getAttribute("href") || "", window.location.origin);
               writeAvail(mu, on ? without : orderedOn);
@@ -9326,6 +9418,11 @@ document.addEventListener("DOMContentLoaded", function () {
               var ou = new URL(onlyLink.getAttribute("href") || "", window.location.origin);
               writeAvail(ou, only ? orderedOn : orderedOnly);
               onlyLink.setAttribute("href", ou.toString());
+            }
+            if (mineLink) {
+              var nu = new URL(mineLink.getAttribute("href") || "", window.location.origin);
+              writeAvail(nu, orderedMine);
+              mineLink.setAttribute("href", nu.toString());
             }
           } catch (err) {}
         });
@@ -9337,6 +9434,7 @@ document.addEventListener("DOMContentLoaded", function () {
             var label = (el.getAttribute("data-label") || "").trim();
             if (!label) return;
             if (el.classList.contains("is-only")) label += " only";
+            if (el.classList.contains("is-mine")) label += " · On my services";
             labels.push(label);
           });
           if (!labels.length) availSummary.textContent = "Viewing";
@@ -9354,6 +9452,7 @@ document.addEventListener("DOMContentLoaded", function () {
             } catch (err) {}
           });
         });
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         fetchLibraryListing(href);
         return;
       }
