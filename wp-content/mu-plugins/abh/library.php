@@ -1302,7 +1302,7 @@ function abh_library_loop_head_css() {
 		. $item . ',' . $nav . ' a:not(.abh-loop-nav-search):link,' . $nav . ' a:not(.abh-loop-nav-search):visited{display:inline-flex!important;align-items:baseline;justify-content:flex-start;height:auto;padding:0 0 4px;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent!important;color:#7a8f9e!important;font-size:13px;font-weight:400;letter-spacing:0;line-height:1.2;text-transform:none;text-decoration:none;white-space:nowrap;box-shadow:none;cursor:pointer;transition:color .15s,border-color .15s;}'
 		. $nav . ' a.abh-loop-nav-search,' . $nav . ' a.abh-loop-nav-search:link,' . $nav . ' a.abh-loop-nav-search:visited{display:none!important;}'
 		. '@media (max-width:640px){' . $nav . ' a.abh-loop-nav-search,' . $nav . ' a.abh-loop-nav-search:link,' . $nav . ' a.abh-loop-nav-search:visited{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 28px;z-index:6;width:28px;height:28px;padding:0;border-bottom:0!important;color:#F4C15A!important;background:transparent!important;box-shadow:none!important;}'
-		. $nav . ' a.abh-loop-nav-search .abh-library-action-svg{display:block;width:22px;height:22px;}'
+		. $nav . ' a.abh-loop-nav-search .abh-library-action-svg{display:block;width:28px;height:28px;overflow:visible;}'
 		. $nav . ' a.abh-loop-nav-search:hover,' . $nav . ' a.abh-loop-nav-search:focus-visible{color:#FFE08A!important;}'
 		. '}'
 		. $nav . ' a:not(.abh-loop-nav-search):hover,' . $nav . ' a:not(.abh-loop-nav-search):focus,' . $nav . ' a:not(.abh-loop-nav-search):focus-visible{color:#b0c4d4!important;background:transparent!important;outline:none;}'

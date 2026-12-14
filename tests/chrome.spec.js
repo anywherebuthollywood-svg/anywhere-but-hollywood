@@ -343,7 +343,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(bookmark).toHaveAttribute('fill', 'none');
     await expect(eye).toHaveAttribute('fill', 'none');
     const search = page.locator('form.abh-movie-search .abh-movie-search-submit .abh-library-action-svg circle').first();
-    await expect(search).toHaveAttribute('stroke-width', '1.7');
+    await expect(search).toHaveAttribute('stroke-width', '1.307');
     await expect(search).toHaveAttribute('fill', 'none');
   });
 

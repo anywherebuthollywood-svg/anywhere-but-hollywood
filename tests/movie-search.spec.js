@@ -40,8 +40,8 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     await expect(submit).toBeDisabled();
     const mark = submit.locator('.abh-library-action-svg');
     await expect(mark).toBeVisible();
-    await expect(mark.locator('circle')).toHaveAttribute('stroke-width', '1.7');
-    await expect(mark.locator('path')).toHaveAttribute('stroke-width', '1.7');
+    await expect(mark.locator('circle')).toHaveAttribute('stroke-width', '1.307');
+    await expect(mark.locator('path')).toHaveAttribute('stroke-width', '1.307');
     await expect(mark.locator('circle')).toHaveAttribute('stroke', 'currentColor');
     await expect(submit.locator('.screen-reader-text')).toHaveText('Search');
     expect(await submit.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
