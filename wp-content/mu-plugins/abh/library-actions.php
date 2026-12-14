@@ -11666,7 +11666,7 @@ function abh_conjure_aperture_css() {
 		. '.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,#abh-conjure-dock.is-idle-blink .abh-iris-strip{animation:abh-shutter-play .95s steps(' . $steps . ') forwards;}'
 		. '#abh-conjure-dock.is-pop .abh-iris-strip{animation-duration:.55s;}'
 		. '#abh-conjure-dock .abh-conjure-aperture{transform:rotate(var(--abh-idle-from,0deg));}'
-		. '@keyframes abh-iris-idle-quarter{from{transform:rotate(var(--abh-idle-from,0deg))}to{transform:rotate(calc(var(--abh-idle-from,0deg) + 90deg))}}'
+		. '@keyframes abh-iris-idle-quarter{from{transform:rotate(var(--abh-idle-from,0deg))}to{transform:rotate(calc(var(--abh-idle-from,0deg) - 90deg))}}'
 		. '#abh-conjure-dock.is-idle-turn .abh-conjure-aperture{animation:abh-iris-idle-quarter .7s cubic-bezier(.22,1,.36,1) 1 forwards;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
 		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 6s infinite;}'
@@ -12441,7 +12441,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
       void aperture.offsetWidth;
       dockRoot.classList.add("is-idle-turn");
       afterIdleAnim(aperture, ["abh-iris-idle-quarter"], function () {
-        idleFrom = (idleFrom + 90) % 360;
+        idleFrom = (idleFrom - 90 + 360) % 360;
         aperture.style.setProperty("--abh-idle-from", idleFrom + "deg");
         dockRoot.classList.remove("is-idle-turn");
         scheduleIdleBeat(IDLE_GAP);
