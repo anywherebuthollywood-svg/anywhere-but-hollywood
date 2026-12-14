@@ -6584,12 +6584,14 @@ function abh_taste_style() {
 	$css    .= '.abh-taste-trailer{appearance:none;position:absolute;left:50%;top:50%;z-index:5;display:none;align-items:center;justify-content:center;width:48px;height:48px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.88);color:#e8eff4;transform:translate(-50%,-50%) scale(1);cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);transition:background .2s,color .2s,transform .15s;}';
 	$css    .= '.abh-taste-trailer svg{display:block;width:22px;height:22px;margin-left:2px;}';
 	$css    .= '.abh-taste-tile.is-picks-peek .abh-taste-trailer,.abh-taste-tile:focus-within .abh-taste-trailer{display:flex;}';
+	$css    .= '@media (hover:none),(pointer:coarse){.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now .abh-taste-trailer,.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now:focus-within .abh-taste-trailer,.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now.is-picks-peek .abh-taste-trailer{display:none!important;}}';
 	$css    .= '@media (hover:hover) and (pointer:fine){.abh-taste-tile:hover .abh-taste-trailer{display:flex;}}';
 	$css    .= '.abh-taste-trailer:hover,.abh-taste-trailer:focus-visible{background:#F4C15A;color:#1a2a35;transform:translate(-50%,-50%) scale(1.08);outline:none;}';
 	$css    .= '.abh-taste-trailer:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}';
 	$css    .= '.abh-taste-listing-cue{appearance:none;-webkit-appearance:none;position:absolute;top:6px;right:6px;z-index:8;display:none;align-items:center;justify-content:center;box-sizing:border-box;min-width:26px;height:26px;margin:0;padding:0 6px 3px;border:0;border-radius:8px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 4px 12px rgba(0,0,0,.35);color:#e8eff4;font:inherit;font-size:1.35rem;font-weight:700;line-height:1;letter-spacing:.08em;text-decoration:none;text-shadow:none;cursor:pointer;transition:color .2s;}';
 	$css    .= '.abh-taste-listing-cue span{color:inherit;}';
 	$css    .= '.abh-taste-tile.is-picks-peek .abh-taste-listing-cue,.abh-taste-tile:focus-within .abh-taste-listing-cue{display:flex;}';
+	$css    .= '@media (hover:none),(pointer:coarse){.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now .abh-taste-listing-cue,.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now:focus-within .abh-taste-listing-cue,.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now.is-picks-peek .abh-taste-listing-cue{display:none!important;}}';
 	$css    .= '@media (hover:hover) and (pointer:fine){.abh-taste-tile:hover .abh-taste-listing-cue{display:flex;}}';
 	$css    .= '.abh-taste-listing-cue:hover,.abh-taste-listing-cue:focus,.abh-taste-listing-cue:focus-visible,.abh-taste-listing-cue:active,.abh-taste-tile.is-syn-open .abh-taste-listing-cue{color:#F4C15A;outline:none;}';
 	$css    .= '.abh-taste-photos svg{display:block;width:14px;height:14px;}';
@@ -8739,6 +8741,10 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
     if (!coarse() || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var tile = closest(e.target, ".abh-taste-tile");
     var box = closest(e.target, ".abh-shelf-box");
+    var guestPicks = closest(e.target, ".abh-shelf.is-picks[data-picks-guest=\"1\"]");
+    if (guestPicks && closest(e.target, ".abh-shelf-pick.is-picks-now")) {
+      return;
+    }
     if (tile) {
       if (isPeekControl(e)) {
         return;
@@ -8761,6 +8767,7 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
     if (box && !closest(box, ".abh-shelf.is-header")) {
       if (isPeekControl(e)) return;
       var pick = closest(box, ".abh-shelf-pick");
+      if (pick && pick.classList.contains("is-picks-now")) return;
       if (pick && (pick.classList.contains("is-picks-prev") || pick.classList.contains("is-picks-next") || pick.classList.contains("is-picks-far-prev") || pick.classList.contains("is-picks-far-next"))) {
         return;
       }

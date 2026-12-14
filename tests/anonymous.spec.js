@@ -31,6 +31,23 @@ test('homepage lists movie writeups', { tag: '@anonymous' }, async ({ page }) =>
   await expect(movies.first().locator('.abh-icon-btn')).toHaveCount(4);
 });
 
+test('guest picks open the movie on the first tap', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/');
+  const cover = page.locator('.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now a.abh-shelf-cover-link');
+  await expect(cover).toBeVisible();
+  await cover.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  const coarse = await page.evaluate(
+    () => window.matchMedia('(hover: none)').matches || window.matchMedia('(pointer: coarse)').matches
+  );
+  if (coarse) {
+    await cover.tap();
+  } else {
+    await cover.click();
+  }
+  await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  await expect(page.locator('.abh-shelf-pick.is-picks-now.is-picks-peek')).toHaveCount(0);
+});
+
 test('homepage shows sample streaming pills for guests', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
   const row = page.locator('.abh-home-services');

@@ -2802,11 +2802,9 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-taste-listing-cue,
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-picks-reject{pointer-events:none!important;}
 @media (hover:hover) and (pointer:fine){
-@media (hover:hover) and (pointer:fine){
-.abh-shelf.is-picks .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):hover .abh-syn-preview{opacity:1;visibility:visible;}
-}
-}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):hover .abh-syn-preview,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):focus-within .abh-syn-preview{opacity:1;visibility:visible;}
+}
 .abh-shelf.is-picks .abh-shelf-pick:has(.abh-taste-trailer) .abh-syn-preview{opacity:0;visibility:hidden;}
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now.is-syn-open .abh-syn-preview,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:has(.abh-taste-listing-cue:hover) .abh-syn-preview,
@@ -2947,6 +2945,14 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 @media (hover:none),(pointer:coarse){
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-listing-cue,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-trailer{display:flex;}
+.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now .abh-taste-listing-cue,
+.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now .abh-taste-trailer,
+.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now:focus-within .abh-taste-listing-cue,
+.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now:focus-within .abh-taste-trailer{display:none!important;}
+.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now .abh-syn-preview,
+.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now:focus-within .abh-syn-preview{opacity:0!important;visibility:hidden!important;}
+.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now .abh-icon-btn.abh-taste-photos,
+.abh-shelf.is-picks[data-picks-guest="1"] .abh-shelf-pick.is-picks-now:focus-within .abh-icon-btn.abh-taste-photos{display:none!important;}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn.abh-login-gate .abh-icon-tip{opacity:0!important;visibility:hidden!important;}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn.abh-login-gate.is-tip-armed .abh-icon-tip{opacity:1!important;visibility:visible!important;}
 }
