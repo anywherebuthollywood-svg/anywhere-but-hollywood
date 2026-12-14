@@ -6788,7 +6788,7 @@ add_action(
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;float:none!important;cursor:pointer;padding:4px 9px;font-size:.62rem;pointer-events:auto;visibility:visible!important;background:transparent;color:#8aa0ae;border-color:#2d4452;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill.is-active{border-color:#F4C15A;background:rgba(244,193,90,.12);color:#F4C15A;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill:hover{border-color:#F4C15A;color:#F4C15A;}';
-		$css .= '.abh-conjure-btn{appearance:none;border:0!important;background:transparent!important;color:#10181F!important;font-family:inherit;font-size:.72rem!important;font-weight:700!important;letter-spacing:.02em;width:92px;height:92px;padding:0;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.1;text-align:center;transition:opacity .15s,transform .15s,box-shadow .2s;box-shadow:none;overflow:hidden;}';
+		$css .= '.abh-conjure-btn{appearance:none;border:0!important;background:transparent!important;color:#13202A!important;font-family:inherit;font-size:.72rem!important;font-weight:700!important;letter-spacing:.02em;width:92px;height:92px;padding:0;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.1;text-align:center;transition:opacity .15s,transform .15s,box-shadow .2s;box-shadow:none;overflow:hidden;}';
 		$css .= function_exists( 'abh_conjure_aperture_css' ) ? abh_conjure_aperture_css() : ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' );
 		$css .= '.abh-conjure-btn{position:relative;}';
 		$css .= '.abh-conjure-btn .abh-conjure-wand{width:100%;height:100%;flex-basis:auto;z-index:2;}';
@@ -6813,7 +6813,7 @@ add_action(
 		$css .= '.abh-conjure.is-locked .abh-conjure-orbit{position:relative;z-index:2;margin:0 auto;overflow:visible;min-height:92px;}';
 		$css .= '.abh-conjure.is-locked .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;z-index:3;}';
 		$css .= '.abh-conjure-locked-note[hidden]{display:none!important;}';
-		$css .= '.abh-conjure-btn .abh-conjure-wand,.abh-conjure-btn .abh-conjure-dice{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;color:#10181F;}';
+		$css .= '.abh-conjure-btn .abh-conjure-wand,.abh-conjure-btn .abh-conjure-dice{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;color:#13202A;}';
 		$css .= '.abh-conjure-btn .abh-conjure-wand img:not(.abh-iris-strip){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;}';
 		$css .= '.abh-conjure-btn .abh-conjure-wand-cast{opacity:0;}';
 		$css .= '.abh-conjure-random,.abh-conjure-clear{appearance:none;position:absolute;float:none!important;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0;padding:0;border:1.5px solid #2d4452;border-radius:50%;background:transparent;color:#8aa0ae;font-family:inherit;cursor:pointer;transition:border-color .15s,color .15s,transform .15s;}';
