@@ -11738,7 +11738,7 @@ function abh_conjure_aperture_css() {
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
 		. '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}'
-		. '@keyframes abh-iris-rise{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'
+		. '@keyframes abh-iris-rise{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '.abh-conjure.is-revealed.is-rising .abh-conjure-aperture{animation:abh-iris-rise 1.05s cubic-bezier(.22,1,.36,1) 1;}'
 		. '@keyframes abh-reel-turn{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-aperture,#abh-conjure-dock.is-pop .abh-conjure-aperture,#abh-conjure-dock.is-idle-turn .abh-conjure-aperture,.abh-conjure.is-casting .abh-conjure-aperture,.abh-conjure.is-revealed.is-rising .abh-conjure-aperture,#abh-conjure-dock .abh-iris-strip,.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,#abh-conjure-dock.is-idle-blink .abh-iris-strip,.abh-conjure.is-revealed .abh-iris-strip,.abh-conjure.is-revealed.is-shutter-once .abh-iris-strip,.abh-conjure.is-revealed.is-settled .abh-iris-strip{animation:none;}}';
