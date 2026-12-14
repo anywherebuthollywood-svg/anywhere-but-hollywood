@@ -227,23 +227,35 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
-  test('the front page Picks header carries the account menu', async ({ page }) => {
+  test('the Next Up queue carries the account menu on its right', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
-    const loopAccount = page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu');
-    await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(0);
+    const account = page.locator('.abh-top-bar-end .header-account-menu');
+    await expect(page.locator('.abh-library-loop-head .header-account-menu')).toHaveCount(0);
     if (mobileNav(page)) {
       // Phones hide the avatar; Profile / Sign out live in the hamburger drawer.
-      await expect(loopAccount).toBeHidden();
+      await expect(account).toBeHidden();
       await openDrawer(page);
       await expect(page.locator('#iot-menu-left a[data-abh-profile="1"]')).toBeVisible();
       await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toBeVisible();
     } else {
-      await expect(loopAccount).toBeVisible();
-      await expect(loopAccount.locator('summary')).toBeVisible();
-      await loopAccount.locator('summary').click();
-      await expect(loopAccount.getByRole('link', { name: 'Profile', exact: true })).toBeVisible();
-      await expect(loopAccount.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
+      await expect(account).toBeVisible();
+      await expect(account.locator('summary')).toBeVisible();
+      const place = await page.evaluate(() => {
+        const next = document.querySelector('.abh-top-bar-nextup');
+        const acc = document.querySelector('.abh-top-bar-end .header-account-menu');
+        if (!next || !acc) return null;
+        const n = next.getBoundingClientRect();
+        const a = acc.getBoundingClientRect();
+        return { nextRight: n.right, accountLeft: a.left, sameRow: Math.abs(n.top - a.top) < 40 };
+      });
+      expect(place).toBeTruthy();
+      expect(place.sameRow).toBe(true);
+      expect(place.accountLeft - place.nextRight).toBeGreaterThanOrEqual(12);
+      expect(place.accountLeft - place.nextRight).toBeLessThanOrEqual(20);
+      await account.locator('summary').click();
+      await expect(account.getByRole('link', { name: 'Profile', exact: true })).toBeVisible();
+      await expect(account.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
     }
   });
 
@@ -474,16 +486,16 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
     // Conjure sits on the right of the gold search pill. Desktop keeps the
-    // account avatar on the shelf row; phones put Profile / Sign out in the
-    // hamburger drawer so the scrolling shelf nav stays clear.
+    // account avatar to the right of Next Up; phones put Profile / Sign out in
+    // the hamburger drawer so the scrolling shelf nav stays clear.
     const account = headerAccountMenu(page);
-    await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(0);
+    await expect(page.locator('.abh-library-loop-head .header-account-menu')).toHaveCount(0);
     if (mobileNav(page)) {
-      await expect(page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu')).toBeHidden();
+      await expect(page.locator('.abh-top-bar .header-account-menu')).toBeHidden();
       await expect(page.locator('.abh-header-loop-row > .iot-menu-left-open')).toBeVisible();
       await expect(page.locator('.header-library-invite .iot-menu-left-open')).toHaveCount(0);
     } else {
-      await expect(page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu')).toBeVisible();
+      await expect(page.locator('.abh-top-bar-end .header-account-menu')).toBeVisible();
       await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
       await expect(account.locator('summary')).toBeVisible();
       await expect(account.locator('.header-account-name')).toBeHidden();
@@ -534,7 +546,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-top-bar-nextup #abh-nextup-dock')).toHaveCount(1);
     await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark')).toBeVisible();
     await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-count')).toHaveCount(0);
-    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark .abh-conjure-reel')).toBeVisible();
+    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark .abh-conjure-aperture')).toBeVisible();
     await expect(page.locator('.abh-top-bar-sawit')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-sawit')).toBeVisible();
     await expect(invite.locator('.header-library-invite-sawit')).toHaveAttribute('href', /watched=1/);
@@ -548,11 +560,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(nextUpDock.locator('.abh-nextup-dock-open')).toHaveAttribute('aria-label', 'Next Up');
     await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-open')).toHaveAttribute('aria-label', /Conjure|Someday Stack/);
     await expect(page.locator('.top-header-wrapper .header-account-menu')).toHaveCount(0);
-    await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(0);
+    await expect(page.locator('.abh-library-loop-head .header-account-menu')).toHaveCount(0);
     if (mobileNav(page)) {
-      await expect(page.locator('.abh-library-loop-head .header-account-menu')).toBeHidden();
+      await expect(page.locator('.abh-top-bar .header-account-menu')).toBeHidden();
     } else {
-      await expect(page.locator('.abh-library-loop-head .header-account-menu')).toBeVisible();
+      await expect(page.locator('.abh-top-bar-end .header-account-menu')).toBeVisible();
     }
     await expect(page.locator('.header-library-invite-dock .abh-header-loop-row')).toHaveCount(0);
     await expect(page.locator('.header-library-invite-dock > .header-account-area')).toHaveCount(0);
@@ -567,7 +579,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
         return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
       };
       return {
-        account: box('.abh-library-loop-head .header-account-area .header-account-menu'),
+        account: box('.abh-top-bar-end .header-account-area .header-account-menu'),
         invite: box('.header-library-invite'),
         search: box('.header-library-invite-search'),
         stack: box('.header-library-invite-stack a.abh-conjure-stack-progress'),
@@ -600,6 +612,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(layout.nextup.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
     if (!mobileNav(page)) {
       expect(layout.nextup.left).toBeGreaterThanOrEqual(layout.wordmark.right - 4);
+      expect(layout.account.left - layout.nextup.right).toBeGreaterThanOrEqual(12);
+      expect(layout.account.right).toBeLessThanOrEqual(layout.loopInner.right + 8);
+      expect(layout.account.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
+      expect(layout.account.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
     }
     await expect(page.locator('.abh-top-bar-end > .abh-top-bar-divider')).toHaveCount(0);
     expect(layout.loop.top).toBeLessThanOrEqual(4);
@@ -954,7 +970,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
-    await expect(dock.locator('.abh-conjure-reel')).toBeVisible();
+    await expect(dock.locator('.abh-conjure-aperture')).toBeVisible();
     await page.evaluate(() => window.abhPreviewConjureGlance && window.abhPreviewConjureGlance());
     await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
     await expect(dock).not.toHaveClass(/is-pop/);
@@ -965,7 +981,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(dock.locator('.abh-conjure-dock-mark')).toBeVisible();
-    await expect(dock.locator('.abh-conjure-reel')).toBeVisible();
+    await expect(dock.locator('.abh-conjure-aperture')).toBeVisible();
     await dock.locator('.abh-conjure-dock-open').click();
     await expect(dock).toHaveClass(/is-pop/);
     await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
@@ -976,7 +992,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(dock).toBeVisible();
-    await expect(dock.locator('.abh-conjure-dock-mark .abh-conjure-reel')).toBeVisible();
+    await expect(dock.locator('.abh-conjure-dock-mark .abh-conjure-aperture')).toBeVisible();
     const n = Number(await dock.getAttribute('data-stack')) || 0;
     await page.evaluate((next) => window.abhSyncConjureStack(next), n + 1);
     await expect(dock).toHaveAttribute('data-stack', String(n + 1));

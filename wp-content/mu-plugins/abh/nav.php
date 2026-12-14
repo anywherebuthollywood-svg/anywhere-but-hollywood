@@ -39,19 +39,20 @@ add_action(
 			. '.header-library-invite{--abh-invite-chip:52px;}'
 			. '.header-library-invite-stack,.header-library-invite-sawit-wrap{flex:0 0 auto;}'
 			. '.header-library-invite-search{flex:1 1 auto;min-width:0;}'
-			. '.abh-top-bar-conjure{grid-area:conjure;justify-self:center;flex:0 0 auto;--abh-invite-chip:48px;}'
+			. '.abh-top-bar-conjure{grid-area:conjure;justify-self:center;flex:0 0 auto;--abh-invite-chip:68px;}'
 			. '.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;z-index:2;}'
 			. '.header-library-invite .abh-conjure-stack-progress{display:flex;align-items:center;width:auto;max-width:none;margin:0;padding:0;flex:0 0 auto;}'
 			. '.header-library-invite .abh-stack-ring{display:none;}'
 			. '.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:40px;min-height:40px;box-sizing:border-box;}'
-			. '@media screen and (max-width:768px){.header-library-invite.is-logged-in{--abh-invite-chip:44px;}.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:44px;min-height:44px;}.abh-top-bar-conjure{--abh-invite-chip:35px;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap{width:35px;height:35px;flex:0 0 35px;aspect-ratio:1/1;border-radius:50%;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}}'
+			. '@media screen and (max-width:768px){.header-library-invite.is-logged-in{--abh-invite-chip:44px;}.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:44px;min-height:44px;}.abh-top-bar-conjure{--abh-invite-chip:48px;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap{width:48px;height:48px;flex:0 0 48px;aspect-ratio:1/1;border-radius:50%;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}}'
 			. '#abh-conjure-dock{position:relative;display:flex;align-items:center;margin:0;padding:0;background:transparent;overflow:visible;}'
 			. '#abh-conjure-dock .abh-conjure-dock-open{appearance:none;-webkit-appearance:none;position:relative;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;}'
 			. '#abh-conjure-dock .abh-conjure-dock-wrap{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;}'
-			. '#abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:7px;display:flex;align-items:center;justify-content:center;overflow:visible;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;}'
-			. '#abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:100%;height:100%;overflow:visible;z-index:2;}'
-			. ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' )
-			. '#abh-conjure-dock .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;}'
+			. '#abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;}'
+			. '#abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:100%;height:100%;z-index:2;}'
+			. '#abh-conjure-dock .abh-conjure-wand.abh-conjure-aperture{overflow:hidden;max-height:100%;}'
+			. ( function_exists( 'abh_conjure_aperture_css' ) ? abh_conjure_aperture_css() : ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' ) )
+			. '#abh-conjure-dock .abh-conjure-wand img:not(.abh-iris-strip){position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;}'
 			. '#abh-conjure-dock .abh-conjure-wand-cast{opacity:0;}'
 			. '#abh-conjure-dock .abh-conjure-dock-tooltip{position:absolute;left:-9999px;opacity:0;visibility:hidden;pointer-events:none;white-space:nowrap;}'
 			. '</style>' . "\n";
@@ -608,25 +609,6 @@ function abh_header_account_area_markup() {
 	return ob_get_clean();
 }
 
-function abh_header_account_sits_in_loop() {
-	if ( ! is_user_logged_in() ) {
-		return false;
-	}
-	if ( is_singular( 'movie' ) ) {
-		return true;
-	}
-	if ( function_exists( 'abh_library_shows_loop_title' ) && abh_library_shows_loop_title() ) {
-		return true;
-	}
-	if ( is_front_page() || ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() ) ) {
-		return true;
-	}
-	if ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() ) {
-		return true;
-	}
-	return false;
-}
-
 /**
  * Slim sticky nav: ABH wordmark, shelves, Conjure, account.
  */
@@ -684,11 +666,9 @@ function abh_render_header_top_bar() {
 		echo $nextup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
 	}
-	if ( ! function_exists( 'abh_header_account_sits_in_loop' ) || ! abh_header_account_sits_in_loop() ) {
-		echo '<div class="header-account-area">';
-		abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' );
-		echo '</div>';
-	}
+	echo '<div class="header-account-area">';
+	abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' );
+	echo '</div>';
 	echo '</div>';
 	echo '</div>';
 	echo '<div class="abh-header-search-overlay" hidden>';
@@ -911,7 +891,7 @@ body.admin-bar #iot-menu-left {
   position:relative;
   z-index:12;
   overflow:visible;
-  --abh-invite-chip:48px;
+  --abh-invite-chip:68px;
 }
 .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{
   width:100%;
@@ -1289,7 +1269,7 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 .abh-top-bar-end{
   display:flex;
   align-items:center;
-  gap:8px 10px;
+  gap:8px 16px;
   flex:0 0 auto;
   grid-area:end;
   justify-self:end;
@@ -1520,7 +1500,7 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
     top:50%;
     transform:translate(-50%,-50%);
     z-index:4;
-    --abh-invite-chip:40px;
+    --abh-invite-chip:48px;
   }
   .abh-header-search-toggle{display:none!important;}
   .navigation-outer-wrapper{display:none!important;}
@@ -1629,29 +1609,29 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   }
 }
 @media screen and (max-width:768px){
-  .abh-top-bar-conjure{--abh-invite-chip:35px;}
+  .abh-top-bar-conjure{--abh-invite-chip:48px;}
   .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-open{
-    width:35px;
-    height:35px;
-    min-width:35px;
-    min-height:35px;
+    width:48px;
+    height:48px;
+    min-width:48px;
+    min-height:48px;
     padding:0;
     flex-direction:row;
     aspect-ratio:1 / 1;
   }
   .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap{
-    width:35px;
-    height:35px;
-    min-width:35px;
-    min-height:35px;
-    max-width:35px;
-    max-height:35px;
-    flex:0 0 35px;
+    width:48px;
+    height:48px;
+    min-width:48px;
+    min-height:48px;
+    max-width:48px;
+    max-height:48px;
+    flex:0 0 48px;
     aspect-ratio:1 / 1;
     border-radius:50%;
   }
   .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{
-    inset:5px;
+    inset:6px;
     width:auto;
     height:auto;
     min-width:0;
@@ -1748,10 +1728,24 @@ body.admin-bar header#masthead{
 .abh-header-loop-nav{
   grid-area:nav;
 }
-.abh-header-loop-row .header-account-area{
+.abh-header-loop-row .header-account-area,
+.abh-top-bar-end .header-account-area{
   flex:0 0 auto;
   margin-left:0;
   align-self:center;
+  position:relative;
+  z-index:40;
+}
+.abh-top-bar-end .header-account-trigger svg{
+  display:block;
+  width:22px;
+  height:22px;
+  color:#7a8f9e;
+}
+.abh-top-bar-end .header-account-menu:hover .header-account-trigger svg,
+.abh-top-bar-end .header-account-menu details[open] .header-account-trigger svg,
+.abh-top-bar-end .header-account-menu summary:focus-visible .header-account-trigger svg{
+  color:#F4C15A;
 }
 @media screen and (max-width:63.9375em){
   /* Magazinely shows the hamburger here; the drawer owns Profile / Sign out. */

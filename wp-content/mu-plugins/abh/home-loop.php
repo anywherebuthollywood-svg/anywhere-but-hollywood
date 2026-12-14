@@ -888,9 +888,8 @@ function abh_front_section_label_html( $id, $title, $href = '', $open_picks = fa
 			? 'inactive'
 			: 'link';
 	}
-	// 'front' is the homepage Picks row: Picks is already the page (inactive
-	// nav), but the account icon still belongs on this loop-head. 'inactive'
-	// alone is the Picks modal, which must not duplicate the icon.
+	// 'front' is the homepage Picks row: Picks is already the page, so the
+	// nav item is inactive. 'inactive' alone is the Picks modal.
 	$nav_picks = ( $picks_mode === 'front' ) ? 'inactive' : $picks_mode;
 	if ( $loop_current !== '' && function_exists( 'abh_loop_nav_markup' ) ) {
 		$guest_loop = ! is_user_logged_in()
@@ -916,11 +915,6 @@ function abh_front_section_label_html( $id, $title, $href = '', $open_picks = fa
 			}
 			$html .= '</h2>';
 			$html .= $nav;
-			$want_account = ( $loop_current === 'picks' && $picks_mode !== 'inactive' )
-				|| ( $loop_current === 'featured' && function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() );
-			if ( $want_account && function_exists( 'abh_header_account_area_markup' ) ) {
-				$html .= abh_header_account_area_markup();
-			}
 			$html .= '</div>';
 			return $html;
 		}

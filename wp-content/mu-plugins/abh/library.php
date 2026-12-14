@@ -635,9 +635,6 @@ function abh_library_loop_title_markup() {
 	if ( $pinboard && function_exists( 'abh_library_pinboard_edit_markup' ) ) {
 		$html .= abh_library_pinboard_edit_markup();
 	}
-	if ( function_exists( 'abh_header_account_area_markup' ) ) {
-		$html .= abh_header_account_area_markup();
-	}
 	$html .= '</div>';
 	return $html;
 }
@@ -667,8 +664,7 @@ function abh_movie_loop_title_markup() {
 	if ( $nav === '' ) {
 		return '';
 	}
-	$account = function_exists( 'abh_header_account_area_markup' ) ? abh_header_account_area_markup() : '';
-	return '<div class="abh-library-loop-head abh-movie-loop-head">' . $nav . $account . '</div>';
+	return '<div class="abh-library-loop-head abh-movie-loop-head">' . $nav . '</div>';
 }
 }
 
@@ -1241,14 +1237,6 @@ function abh_library_loop_head_css() {
 		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding:0 0 14px;border-top:none;position:relative;}'
 		. '@media (max-width:640px){.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-bottom:20px;}}'
 		. $head . ' .abh-pinboard-head-actions{margin-left:auto;flex:0 0 auto;align-self:center;}'
-		. $head . ' .header-account-area{margin-left:auto;flex:0 0 auto;align-self:center;position:relative;z-index:40;}'
-		. $head . ' .abh-pinboard-head-actions + .header-account-area{margin-left:12px;}'
-		// Keep the homepage Picks tapes/nav where the modal expects them: the
-		// overlay steals this shelf, so an in-flow account would squeeze the
-		// row and then disappear under the close button.
-		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . ' .header-account-area{position:absolute!important;right:18px;top:0;bottom:0;margin:0!important;display:flex;align-items:center;}'
-		. $head . ' .header-account-trigger svg{display:block;width:22px;height:22px;color:#7a8f9e;}'
-		. $head . ' .header-account-menu:hover .header-account-trigger svg,' . $head . ' .header-account-menu details[open] .header-account-trigger svg,' . $head . ' .header-account-menu summary:focus-visible .header-account-trigger svg{color:#F4C15A;}'
 		. $head . ' .abh-mystuff-edit{margin-left:auto;flex:0 0 auto;align-self:center;padding:0 6px;color:#7a8f9e!important;font-size:13px;font-weight:400;line-height:1;text-decoration:none;white-space:nowrap;}'
 		. $head . ' .abh-pinboard-head-actions .abh-mystuff-edit{margin-left:0;}'
 		. $head . ' .abh-mystuff-edit:hover,' . $head . ' .abh-mystuff-edit:focus{color:#F4C15A!important;}'
@@ -1264,14 +1252,9 @@ function abh_library_loop_head_css() {
 		. '.abh-loop-nav-tally{display:inline;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
 		. '@media (max-width:720px){'
 		. $head . '{width:100%;max-width:100%;margin-left:0;margin-right:0;padding-left:12px;padding-right:12px;box-sizing:border-box;}'
-		// Avatar is gone on phones (hamburger owns account); free the scroll row.
-		. $head . ' .header-account-area{display:none!important;}'
 		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-right:0;}'
 		. $nav . '{flex:1 1 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-start;align-items:center!important;gap:12px;max-width:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
 		. $nav . '::-webkit-scrollbar{display:none;}'
-		. '}'
-		. '@media (max-width:63.9375em){'
-		. $head . ' .header-account-area{display:none!important;}'
 		. '}'
 		. '.abh-loop-nav-scroll{display:contents;}'
 		. '@media (max-width:640px){'
@@ -2055,9 +2038,9 @@ function abh_library_action_icon( $kind ) {
 	if ( $kind === 'bookmark' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(1.3) translate(-12 -12)"><path class="abh-icon-fill" d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="none" stroke="currentColor" stroke-width="1.307" stroke-linejoin="round"/></g></svg>';
 	}
-	// Magnifier: same hollow stroke as bookmark / eye count marks.
+	// Magnifier: same hollow stroke as bookmark / eye, scaled to match those marks.
 	if ( $kind === 'search' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="m15.2 15.2 4.1 4.1"/></svg>';
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(1.3) translate(-12 -12)"><circle cx="10.5" cy="10.5" r="6.2" fill="none" stroke="currentColor" stroke-width="1.307"/><path fill="none" stroke="currentColor" stroke-width="1.307" stroke-linecap="round" d="m15.2 15.2 4.1 4.1"/></g></svg>';
 	}
 	if ( $kind === 'heart' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 2.12) scale(1.38) translate(-12 -5.7)"><path class="abh-icon-fill" d="M12 20.4S4.6 15.4 4.6 10.2c0-2.5 2-4.5 4.5-4.5 1.5 0 2.8.7 3 1.9.4-1.2 1.6-1.9 3-1.9 2.5 0 4.5 2 4.5 4.5 0 5.2-7.4 10.2-7.4 10.2z" fill="none" stroke="currentColor" stroke-width="1.232" stroke-linejoin="round"/></g></svg>';
@@ -6805,8 +6788,8 @@ add_action(
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;float:none!important;cursor:pointer;padding:4px 9px;font-size:.62rem;pointer-events:auto;visibility:visible!important;background:transparent;color:#8aa0ae;border-color:#2d4452;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill.is-active{border-color:#F4C15A;background:rgba(244,193,90,.12);color:#F4C15A;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill:hover{border-color:#F4C15A;color:#F4C15A;}';
-		$css .= '.abh-conjure-btn{appearance:none;border:0!important;background:transparent!important;color:#141c22!important;font-family:inherit;font-size:.72rem!important;font-weight:700!important;letter-spacing:.02em;width:92px;height:92px;padding:0;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.1;text-align:center;transition:opacity .15s,transform .15s,box-shadow .2s;box-shadow:none;overflow:visible;}';
-		$css .= function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '';
+		$css .= '.abh-conjure-btn{appearance:none;border:0!important;background:transparent!important;color:#13202A!important;font-family:inherit;font-size:.72rem!important;font-weight:700!important;letter-spacing:.02em;width:92px;height:92px;padding:0;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.1;text-align:center;transition:opacity .15s,transform .15s,box-shadow .2s;box-shadow:none;overflow:hidden;}';
+		$css .= function_exists( 'abh_conjure_aperture_css' ) ? abh_conjure_aperture_css() : ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' );
 		$css .= '.abh-conjure-btn{position:relative;}';
 		$css .= '.abh-conjure-btn .abh-conjure-wand{width:100%;height:100%;flex-basis:auto;z-index:2;}';
 		$css .= '.abh-conjure-hub .abh-conjure-bolt{width:28px;height:28px;color:#fff;}';
@@ -6830,8 +6813,8 @@ add_action(
 		$css .= '.abh-conjure.is-locked .abh-conjure-orbit{position:relative;z-index:2;margin:0 auto;overflow:visible;min-height:92px;}';
 		$css .= '.abh-conjure.is-locked .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;z-index:3;}';
 		$css .= '.abh-conjure-locked-note[hidden]{display:none!important;}';
-		$css .= '.abh-conjure-btn .abh-conjure-wand,.abh-conjure-btn .abh-conjure-dice{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;color:#141c22;}';
-		$css .= '.abh-conjure-btn .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;}';
+		$css .= '.abh-conjure-btn .abh-conjure-wand,.abh-conjure-btn .abh-conjure-dice{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;color:#13202A;}';
+		$css .= '.abh-conjure-btn .abh-conjure-wand img:not(.abh-iris-strip){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;}';
 		$css .= '.abh-conjure-btn .abh-conjure-wand-cast{opacity:0;}';
 		$css .= '.abh-conjure-random,.abh-conjure-clear{appearance:none;position:absolute;float:none!important;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0;padding:0;border:1.5px solid #2d4452;border-radius:50%;background:transparent;color:#8aa0ae;font-family:inherit;cursor:pointer;transition:border-color .15s,color .15s,transform .15s;}';
 		$css .= '.abh-conjure-random{left:0;top:0;transform:none;}';
@@ -6846,8 +6829,9 @@ add_action(
 		$css .= '.abh-conjure-sparkles{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible;}';
 		$css .= '.abh-conjure-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px 0 0 -2px;border-radius:50%;background:#F4C15A;box-shadow:0 0 8px 2px rgba(244,193,90,.85);opacity:0;animation:abh-spark .75s ease-out forwards;}';
 		$css .= '.abh-conjure-spark.is-star{width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:0;background:transparent;box-shadow:none;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);background:#F4EFE2;}';
-		// Cast: wheel spins CCW then fades; hub stays put so sparkles can rise from center.
+		// Cast: iris CCW, word ring clockwise; pills then fade so sparkles can rise from center.
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:abh-orbit-cast .95s cubic-bezier(.15,.75,.25,1) forwards;transform-origin:center center;pointer-events:none;will-change:transform,opacity,filter;}';
+		$css .= '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:none;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:opacity .28s ease;pointer-events:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-filters{display:none;}';
@@ -6860,7 +6844,8 @@ add_action(
 		$css .= '.abh-conjure.is-revealed .abh-conjure-advanced,.abh-conjure.is-revealed .abh-conjure-scope{display:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-results{margin-top:0;padding-top:12px;position:relative;z-index:8;}';
 		$css .= '@keyframes abh-spark{0%{opacity:1;transform:translate(0,0) scale(.3);}70%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1);}}';
-		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}38%{opacity:1;filter:blur(0)}100%{transform:rotate(-340deg);opacity:0;filter:blur(7px)}}';
+		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}38%{opacity:1;filter:blur(0)}100%{transform:rotate(340deg);opacity:0;filter:blur(7px)}}';
+		$css .= '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}';
 		$css .= '@keyframes abh-pill-vanish{to{opacity:0;filter:blur(5px);}}';
 		$css .= '@media (prefers-reduced-motion:reduce){.abh-conjure-spark{animation:none;opacity:0;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:0;filter:none;transform:none;}.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:none;}}';
 		$css .= '@media (max-width:720px){.abh-conjure-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}.abh-conjure-pill.is-parked{display:none!important;}.abh-conjure:not(.is-locked) .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-hub{position:relative;left:auto;top:auto;transform:none;margin:0 auto 16px;pointer-events:auto;flex:0 0 auto;}.abh-conjure-hub .abh-conjure-btn{pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-orbit{display:flex;flex-direction:column;align-items:center;min-height:0;pointer-events:none;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-cloud-lock{position:static;inset:auto;width:100%;z-index:auto;}.abh-conjure-tools{position:static;transform:none;width:100%;height:auto;padding:0 12px;margin:0 0 8px;display:flex;justify-content:space-between;}.abh-conjure-random,.abh-conjure-clear{position:static;left:auto;top:auto;transform:none;pointer-events:auto;}.abh-conjure-random:hover,.abh-conjure-clear:hover{transform:scale(1.06);}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:1;filter:none;transform:none;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:abh-pill-vanish .55s ease forwards;}}';
