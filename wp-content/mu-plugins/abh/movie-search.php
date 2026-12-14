@@ -243,8 +243,8 @@ add_action(
 .abh-movie-search-box.has-modes input[type="search"]{padding-left:8px;}
 .abh-movie-search input[type="search"]::-webkit-search-decoration,.abh-movie-search input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;}
 .abh-movie-search input[type="search"]::placeholder{color:#8aa0ac;font-weight:500;opacity:1;}
-.abh-movie-search-submit{position:absolute;right:5px;top:50%;transform:translateY(-50%);z-index:4;display:inline-flex!important;align-items:center;justify-content:center;width:28px!important;min-width:28px;height:28px!important;padding:0!important;font-size:0!important;line-height:0!important;color:#e2e8f0!important;overflow:hidden;border-radius:999px!important;margin:0!important;border:0!important;background:#2A4657!important;font-weight:700!important;cursor:pointer;box-shadow:none!important;}
-.abh-movie-search-submit .abh-library-action-svg{display:block;width:20px;height:20px;color:inherit;}
+.abh-movie-search-submit{position:absolute;right:4px;top:50%;transform:translateY(-50%);z-index:4;display:inline-flex!important;align-items:center;justify-content:center;width:36px!important;min-width:36px;height:36px!important;padding:0!important;font-size:0!important;line-height:0!important;color:#e2e8f0!important;overflow:visible;border-radius:999px!important;margin:0!important;border:0!important;background:#2A4657!important;font-weight:700!important;cursor:pointer;box-shadow:none!important;}
+.abh-movie-search-submit .abh-library-action-svg{display:block;width:26px;height:26px;overflow:visible;color:inherit;}
 .abh-movie-search-submit:hover,.abh-movie-search-submit:focus{color:#F4C15A!important;background:#1f3442!important;filter:none;outline:none;}
 /* Keep the hollow 1.7 stroke at full strength when empty — opacity used to
    grey the magnifier against the Someday/Saw count marks beside it. */
@@ -280,7 +280,7 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search-box.has-modes .abh-search-mode::after{margin:0 4px 0 2px;}
 .abh-movie-search input[type="search"]{padding-right:48px;}
 .abh-movie-search-submit{width:36px!important;min-width:36px;height:36px!important;}
-.abh-movie-search-submit .abh-library-action-svg{width:22px;height:22px;}
+.abh-movie-search-submit .abh-library-action-svg{width:26px;height:26px;}
 .abh-movie-search.is-header.is-sheet-open{position:fixed;inset:0;z-index:100000;width:auto;height:auto;margin:0;padding:max(10px,env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px));background:#10181f;box-sizing:border-box;display:flex;flex-direction:column;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-sheet{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-sheet-head{display:flex;}
@@ -294,7 +294,7 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-query{position:relative;height:44px;background:#162129;border:1px solid #3d5563;border-radius:999px;box-shadow:0 0 0 2px rgba(201,140,40,.22);border-color:#C98C28;}
 .abh-movie-search.is-header.is-sheet-open input[type="search"]{height:42px;line-height:42px;padding:0 48px 0 16px;font-size:16px;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit{position:absolute;top:50%;right:8px;transform:translateY(-50%);z-index:5;width:36px!important;min-width:36px;height:36px!important;}
-.abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit .abh-library-action-svg{width:22px;height:22px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit .abh-library-action-svg{width:26px;height:26px;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results{position:static;flex:1 1 auto;max-height:none;margin:10px 0 0;padding:4px 0;border:0;border-radius:12px;background:transparent;box-shadow:none;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results li button{padding:10px 8px;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results img{width:40px;height:60px;flex-basis:40px;}
@@ -303,7 +303,7 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-spin{width:18px;height:18px;}
 }
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.25' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.26' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}

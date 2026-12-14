@@ -2038,9 +2038,9 @@ function abh_library_action_icon( $kind ) {
 	if ( $kind === 'bookmark' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(1.3) translate(-12 -12)"><path class="abh-icon-fill" d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="none" stroke="currentColor" stroke-width="1.307" stroke-linejoin="round"/></g></svg>';
 	}
-	// Magnifier: same hollow stroke as bookmark / eye count marks.
+	// Magnifier: same hollow stroke as bookmark / eye, scaled to match those marks.
 	if ( $kind === 'search' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="m15.2 15.2 4.1 4.1"/></svg>';
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(1.3) translate(-12 -12)"><circle cx="10.5" cy="10.5" r="6.2" fill="none" stroke="currentColor" stroke-width="1.307"/><path fill="none" stroke="currentColor" stroke-width="1.307" stroke-linecap="round" d="m15.2 15.2 4.1 4.1"/></g></svg>';
 	}
 	if ( $kind === 'heart' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 2.12) scale(1.38) translate(-12 -5.7)"><path class="abh-icon-fill" d="M12 20.4S4.6 15.4 4.6 10.2c0-2.5 2-4.5 4.5-4.5 1.5 0 2.8.7 3 1.9.4-1.2 1.6-1.9 3-1.9 2.5 0 4.5 2 4.5 4.5 0 5.2-7.4 10.2-7.4 10.2z" fill="none" stroke="currentColor" stroke-width="1.232" stroke-linejoin="round"/></g></svg>';
