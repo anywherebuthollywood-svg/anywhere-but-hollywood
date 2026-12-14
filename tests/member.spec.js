@@ -2009,7 +2009,21 @@ test.describe('member', () => {
     );
     await expect(avail.getByRole('checkbox', { name: 'Streams here only' }).locator('.abh-icon-tip')).toHaveText('Does not stream abroad');
     await expect(page.locator('#abh-library-someday-label')).toHaveText('Someday Stack');
-    await expect(avail.getByRole('checkbox', { name: 'My services' })).toHaveCount(0);
+    await expect(avail.getByRole('checkbox', { name: 'My services', exact: true })).toHaveCount(0);
+    const mineChip = avail.getByRole('checkbox', { name: 'On my services' });
+    await expect(mineChip).toBeVisible();
+    await expect(mineChip).toHaveAttribute('aria-checked', 'false');
+    await expect(mineChip.locator('.abh-icon-tip')).toHaveText('Listed on the services you picked');
+    await expect(avail.locator('.library-avail-opt[data-avail="intl"] .library-avail-mine')).toHaveCount(0);
+    await expect(avail.locator('.library-avail-opt[data-avail="disc"] .library-avail-mine')).toHaveCount(0);
+
+    await mineChip.click();
+    await expect(page).toHaveURL(/avail=local-mine/);
+    await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toHaveClass(/is-current/);
+    await expect(mineChip).toHaveAttribute('aria-checked', 'true');
+    await mineChip.click();
+    await expect(page).toHaveURL(/avail=local(?!-mine)/);
+    await expect(mineChip).toHaveAttribute('aria-checked', 'false');
 
     await avail.getByRole('link', { name: 'Physical media', exact: true }).click();
     await expect(page).toHaveURL(/avail=local(%2C|,)disc/);

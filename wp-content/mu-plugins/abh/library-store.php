@@ -2704,8 +2704,9 @@ function abh_library_sql_hunt_clauses( &$where, &$vals ) {
  * @param array    $vals
  * @param bool     $only  Exclusive: here not abroad, abroad not here, or disc
  *                        with no listing anywhere. Discs stay on stream pills.
+ * @param bool     $mine  Streams here limited to the member's saved services.
  */
-function abh_library_sql_avail_one( $avail, &$where, &$vals, $only = false ) {
+function abh_library_sql_avail_one( $avail, &$where, &$vals, $only = false, $mine = false ) {
 	global $wpdb;
 	if ( $avail === 'hunt' ) {
 		abh_library_sql_hunt_clauses( $where, $vals );
@@ -2721,7 +2722,14 @@ function abh_library_sql_avail_one( $avail, &$where, &$vals, $only = false ) {
 		return;
 	}
 	if ( $avail === 'local' ) {
-		if ( ! abh_library_sql_append_offers( 'local', $where, $vals ) ) {
+		if ( $mine ) {
+			$ids = function_exists( 'abh_member_stream_svc_ids' ) ? abh_member_stream_svc_ids() : array();
+			if ( ! $ids ) {
+				$where[] = '0 = 1';
+			} else {
+				abh_library_sql_svc_exists( $ids, $where, $vals );
+			}
+		} elseif ( ! abh_library_sql_append_offers( 'local', $where, $vals ) ) {
 			$where[] = '0 = 1';
 			return;
 		}
@@ -2771,7 +2779,8 @@ function abh_library_sql_avail_clauses( $avail, &$where, &$vals ) {
 		$one  = $items[0];
 		$key  = is_array( $one ) ? $one['key'] : $one;
 		$only = is_array( $one ) && ! empty( $one['only'] );
-		abh_library_sql_avail_one( $key, $where, $vals, $only );
+		$mine = is_array( $one ) && ! empty( $one['mine'] ) && $key === 'local';
+		abh_library_sql_avail_one( $key, $where, $vals, $only, $mine );
 		return;
 	}
 	$groups = array();
@@ -2779,9 +2788,10 @@ function abh_library_sql_avail_clauses( $avail, &$where, &$vals ) {
 	foreach ( $items as $one ) {
 		$key   = is_array( $one ) ? $one['key'] : $one;
 		$only  = is_array( $one ) && ! empty( $one['only'] );
+		$mine  = is_array( $one ) && ! empty( $one['mine'] ) && $key === 'local';
 		$piece = array();
 		$pvals = array();
-		abh_library_sql_avail_one( $key, $piece, $pvals, $only );
+		abh_library_sql_avail_one( $key, $piece, $pvals, $only, $mine );
 		if ( ! $piece ) {
 			continue;
 		}

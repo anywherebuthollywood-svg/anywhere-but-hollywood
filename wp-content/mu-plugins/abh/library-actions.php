@@ -4313,7 +4313,7 @@ function abh_library_icon_css() {
 .abh-icon-tip::before{content:"";position:absolute;left:50%;bottom:100%;width:9px;height:9px;margin-bottom:-5px;transform:translateX(-50%) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35)}
 .abh-icon-tip::after{content:"";position:absolute;left:0;right:0;bottom:100%;height:12px}
 .abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip,.abh-icon-btn .abh-icon-tip:hover,.movie-page-hero-journal-lock:hover .abh-icon-tip,.movie-page-hero-journal-lock:focus-visible .abh-icon-tip,.movie-page-hero-journal-lock .abh-icon-tip:hover{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}
-.abh-icon-btn.is-tip-dismissed .abh-icon-tip,.abh-taste-trailer.is-tip-dismissed .abh-icon-tip,.abh-avail-icon.is-tip-dismissed .abh-icon-tip,.movie-page-hero-journal-lock.is-tip-dismissed .abh-icon-tip,.library-avail-only.is-tip-dismissed .abh-icon-tip,.library-avail-main.is-tip-dismissed .abh-icon-tip,.abh-collage-pin.is-tip-dismissed .abh-icon-tip{opacity:0!important;visibility:hidden!important}
+.abh-icon-btn.is-tip-dismissed .abh-icon-tip,.abh-taste-trailer.is-tip-dismissed .abh-icon-tip,.abh-avail-icon.is-tip-dismissed .abh-icon-tip,.movie-page-hero-journal-lock.is-tip-dismissed .abh-icon-tip,.library-avail-only.is-tip-dismissed .abh-icon-tip,.library-avail-mine.is-tip-dismissed .abh-icon-tip,.library-avail-main.is-tip-dismissed .abh-icon-tip,.abh-collage-pin.is-tip-dismissed .abh-icon-tip{opacity:0!important;visibility:hidden!important}
 .abh-taste-trailer{overflow:visible}
 .abh-taste-trailer .abh-icon-tip{top:auto;bottom:calc(100% + 10px);transform:translate(-50%,4px)}
 .abh-taste-trailer .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35)}
@@ -4419,7 +4419,7 @@ if ( ! function_exists( 'abh_library_icon_a11y_js' ) ) {
   }
   function tipHost(el){
     if (!el || !el.closest) return null;
-    return el.closest(".abh-icon-btn, .abh-taste-trailer, .abh-avail-icon, .movie-page-hero-journal-lock, .library-avail-only, .library-avail-main, .abh-collage-pin");
+    return el.closest(".abh-icon-btn, .abh-taste-trailer, .abh-avail-icon, .movie-page-hero-journal-lock, .library-avail-only, .library-avail-mine, .library-avail-main, .abh-collage-pin");
   }
   document.addEventListener("keydown", function(e){
     if (e.key !== "Escape") return;
