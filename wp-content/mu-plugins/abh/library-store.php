@@ -3867,6 +3867,40 @@ function abh_library_calendar_max_month( $user_id = 0, $past_schedules = false )
 }
 
 /**
+ * Distinct calendar days with a confirmed watch on or before today.
+ *
+ * Future schedules and undated Saw it rows do not count.
+ *
+ * @param int $user_id
+ * @return int
+ */
+function abh_library_past_watched_date_count( $user_id = 0 ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+		return 0;
+	}
+	$today = wp_date( 'Y-m-d' );
+	return (int) $wpdb->get_var(
+		$wpdb->prepare(
+			'SELECT COUNT(DISTINCT v.watched_at)
+			FROM ' . abh_library_table() . ' l
+			INNER JOIN ' . abh_library_viewings_table() . ' v ON v.library_id = l.id
+			WHERE l.user_id = %d
+				AND l.watched = 1
+				AND v.watched_at REGEXP %s
+				AND v.watched_at <= %s',
+			$user_id,
+			'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+			$today
+		)
+	);
+}
+
+/**
  * Library entry counts for the Users list.
  *
  * @param int[] $user_ids

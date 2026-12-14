@@ -12652,6 +12652,18 @@ body.abh-conjure-modal-open{overflow:hidden;}
     if (!counts) return;
     rememberSomedayPills(item);
     if (counts.unwatched != null) window.abhSyncConjureStack(counts.unwatched);
+    if (counts.calendar != null) {
+      var nCal = parseInt(counts.calendar, 10);
+      if (isNaN(nCal) || nCal < 0) nCal = 0;
+      document.querySelectorAll(".abh-loop-nav-calendar").forEach(function (a) {
+        var tally = a.querySelector(".abh-loop-nav-tally");
+        if (!tally) return;
+        tally.textContent = " (" + nCal + ")";
+        var longEl = a.querySelector(".abh-loop-nav-long");
+        var label = longEl ? (longEl.textContent || "").trim() : "Calendar";
+        a.setAttribute("aria-label", label + " (" + nCal + ")");
+      });
+    }
     if (counts.watched == null) return;
     var saw = document.querySelector(".header-library-invite-sawit");
     if (!saw) return;

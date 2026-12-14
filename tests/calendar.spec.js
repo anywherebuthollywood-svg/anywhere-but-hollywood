@@ -205,6 +205,43 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(nav.locator('.abh-log-cal-today')).toHaveClass(/is-current/);
   });
 
+  test('the Calendar tab counts distinct past watch days', async ({ page }) => {
+    const twoDays = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '2',
+      ABH_WATCHED: '1',
+    });
+    if (twoDays.error) {
+      throw new Error(twoDays.error);
+    }
+    await signIn(page, MEMBER);
+    const cal = await openCalendar(page);
+    const nowMonth = await cal.getAttribute('data-now');
+    const nextMonth = shiftMonth(nowMonth, 1);
+    const sameDay = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: '2024-05-04',
+    });
+    if (sameDay.error) {
+      throw new Error(sameDay.error);
+    }
+    const future = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: `${nextMonth}-12`,
+    });
+    if (future.error) {
+      throw new Error(future.error);
+    }
+    await page.reload();
+    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-calendar .abh-loop-nav-tally')).toHaveText(
+      ' (2)'
+    );
+  });
+
   test('a scheduled future month stays reachable from Today', async ({ page }) => {
     await signIn(page, MEMBER);
     const probe = await openCalendar(page);

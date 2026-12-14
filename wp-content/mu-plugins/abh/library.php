@@ -1184,7 +1184,8 @@ function abh_loop_nav_markup( $args = array() ) {
 	$svc   = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
 	$svc_n = ( ! $guest && function_exists( 'abh_member_stream_svc_ids' ) ) ? count( abh_member_stream_svc_ids() ) : 0;
 	$html .= $item( 'abh-loop-nav-services', $svc, __( 'Streaming services', 'abh' ), $is( 'services' ), '', true, __( 'Services', 'abh' ), $svc_n );
-	$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true );
+	$cal_n = isset( $counts['calendar'] ) ? (int) $counts['calendar'] : 0;
+	$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true, '', $cal_n );
 	$html .= $item( 'abh-loop-nav-pinboard', $pin, __( 'Pinboard', 'abh' ), $is( 'pinboard' ), '', true );
 	$html .= '</span>';
 	$html .= '</nav>';
@@ -2185,6 +2186,7 @@ function abh_library_list_counts( $user_id = 0 ) {
 		return array(
 			'watched'    => 0,
 			'unwatched'  => 0,
+			'calendar'   => 0,
 		);
 	}
 	$base      = array(
@@ -2198,6 +2200,7 @@ function abh_library_list_counts( $user_id = 0 ) {
 	return array(
 		'watched'    => isset( $watched['total'] ) ? (int) $watched['total'] : 0,
 		'unwatched'  => isset( $unwatched['total'] ) ? (int) $unwatched['total'] : 0,
+		'calendar'   => function_exists( 'abh_library_past_watched_date_count' ) ? abh_library_past_watched_date_count( $user_id ) : 0,
 	);
 }
 }
