@@ -11663,9 +11663,11 @@ function abh_conjure_aperture_css() {
 		. '@keyframes abh-shutter-play{from{background-position:0 0}to{background-position:0 100%}}'
 		. abh_conjure_shutter_cycle_keyframes( 'abh-shutter-glance', 82, 90, $frames )
 		. abh_conjure_shutter_cycle_keyframes( 'abh-shutter-idle', 78, 96, $frames )
-		. '.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip{animation:abh-shutter-play .95s steps(' . $steps . ') forwards;}'
+		. '.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,#abh-conjure-dock.is-idle-blink .abh-iris-strip{animation:abh-shutter-play .95s steps(' . $steps . ') forwards;}'
 		. '#abh-conjure-dock.is-pop .abh-iris-strip{animation-duration:.55s;}'
-		. '#abh-conjure-dock .abh-iris-strip{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;--abh-glance-spark-at:0.90;animation:abh-shutter-glance var(--abh-reel-glance-duration) var(--abh-reel-glance-delay) infinite;}'
+		. '#abh-conjure-dock .abh-conjure-aperture{transform:rotate(var(--abh-idle-from,0deg));}'
+		. '@keyframes abh-iris-idle-quarter{from{transform:rotate(var(--abh-idle-from,0deg))}to{transform:rotate(calc(var(--abh-idle-from,0deg) + 90deg))}}'
+		. '#abh-conjure-dock.is-idle-turn .abh-conjure-aperture{animation:abh-iris-idle-quarter .7s cubic-bezier(.22,1,.36,1) 1 forwards;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
 		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 6s infinite;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
@@ -11674,7 +11676,7 @@ function abh_conjure_aperture_css() {
 		. '@keyframes abh-iris-rise{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'
 		. '.abh-conjure.is-revealed.is-rising .abh-conjure-aperture{animation:abh-iris-rise 1.05s cubic-bezier(.22,1,.36,1) 1;}'
 		. '@keyframes abh-reel-turn{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
-		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-aperture,#abh-conjure-dock.is-pop .abh-conjure-aperture,.abh-conjure.is-casting .abh-conjure-aperture,.abh-conjure.is-revealed.is-rising .abh-conjure-aperture,#abh-conjure-dock .abh-iris-strip,.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,.abh-conjure.is-revealed .abh-iris-strip{animation:none;}}';
+		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-aperture,#abh-conjure-dock.is-pop .abh-conjure-aperture,#abh-conjure-dock.is-idle-turn .abh-conjure-aperture,.abh-conjure.is-casting .abh-conjure-aperture,.abh-conjure.is-revealed.is-rising .abh-conjure-aperture,#abh-conjure-dock .abh-iris-strip,.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,#abh-conjure-dock.is-idle-blink .abh-iris-strip,.abh-conjure.is-revealed .abh-iris-strip{animation:none;}}';
 }
 }
 
@@ -11762,7 +11764,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="91" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="92" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -11787,7 +11789,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="100">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="101">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
@@ -12170,6 +12172,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     modal.hidden = true;
     modal.classList.remove("is-docked");
     document.body.classList.remove("abh-conjure-modal-open");
+    resumeDockIdle();
     var card = cardEl();
     if (card) {
       card.setAttribute("aria-modal", "false");
@@ -12185,6 +12188,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     modal.hidden = false;
     modal.classList.remove("is-docked");
     document.body.classList.add("abh-conjure-modal-open");
+    pauseDockIdle();
     var card = cardEl();
     if (card) {
       card.setAttribute("aria-modal", "true");
@@ -12200,6 +12204,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     modal.hidden = true;
     modal.classList.remove("is-docked");
     document.body.classList.remove("abh-conjure-modal-open");
+    resumeDockIdle();
     var card = cardEl();
     if (card) {
       card.setAttribute("aria-modal", "true");
@@ -12355,34 +12360,109 @@ body.abh-conjure-modal-open{overflow:hidden;}
     somedayPills = [];
     writeStoredPills();
   };
-  var glanceSparkTO = 0;
-  var glanceSparkRaf = 0;
-  var glanceSparkIter = -1;
-  function parseCssTime(v) {
-    v = String(v || "0").split(",")[0].trim();
-    var n = parseFloat(v);
-    if (!n) return 0;
-    return /ms$/i.test(v) ? n : n * 1000;
+  var idleBeatTO = 0;
+  var idleKind = -1;
+  var idleFrom = 0;
+  var IDLE_GAP = 6000;
+  function dockIdleAperture() {
+    return dockRoot ? dockRoot.querySelector(".abh-conjure-aperture") : null;
+  }
+  function dockIdleStrip() {
+    return dockRoot ? dockRoot.querySelector(".abh-iris-strip") : null;
+  }
+  function stopIdleMotion() {
+    if (!dockRoot) return;
+    dockRoot.classList.remove("is-idle-turn", "is-idle-blink");
   }
   function cancelGlanceSpark() {
-    if (glanceSparkTO) {
-      clearTimeout(glanceSparkTO);
-      glanceSparkTO = 0;
+    if (idleBeatTO) {
+      clearTimeout(idleBeatTO);
+      idleBeatTO = 0;
     }
-    if (glanceSparkRaf) {
-      cancelAnimationFrame(glanceSparkRaf);
-      glanceSparkRaf = 0;
-    }
+    stopIdleMotion();
   }
-  function glanceStripAnim(reel) {
-    if (!reel || !reel.getAnimations) return null;
-    var list = reel.getAnimations();
-    var i, name;
-    for (i = 0; i < list.length; i++) {
-      name = list[i].animationName || "";
-      if (name.indexOf("glance") !== -1) return list[i];
+  function pauseDockIdle() {
+    cancelGlanceSpark();
+  }
+  function resumeDockIdle() {
+    scheduleIdleBeat(IDLE_GAP);
+  }
+  function idleBusy() {
+    if (!dockRoot || dockRoot.hidden) return true;
+    if (dockRoot.classList.contains("is-pop")) return true;
+    if (document.body.classList.contains("abh-conjure-modal-open")) return true;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    return false;
+  }
+  function scheduleIdleBeat(ms) {
+    if (idleBeatTO) clearTimeout(idleBeatTO);
+    idleBeatTO = setTimeout(function () {
+      idleBeatTO = 0;
+      runIdleBeat();
+    }, ms);
+  }
+  function pickIdleKind() {
+    var next = Math.floor(Math.random() * 3);
+    if (next === idleKind) next = (next + 1 + Math.floor(Math.random() * 2)) % 3;
+    idleKind = next;
+    return next;
+  }
+  function afterIdleAnim(el, names, done) {
+    if (!el) {
+      done();
+      return;
     }
-    return list[0] || null;
+    var finished = false;
+    var onEnd = function (e) {
+      if (e && e.target !== el) return;
+      var name = (e && e.animationName) || "";
+      if (name && names.indexOf(name) === -1) return;
+      if (finished) return;
+      finished = true;
+      el.removeEventListener("animationend", onEnd);
+      el.removeEventListener("webkitAnimationEnd", onEnd);
+      done();
+    };
+    el.addEventListener("animationend", onEnd);
+    el.addEventListener("webkitAnimationEnd", onEnd);
+    setTimeout(onEnd, 1200);
+  }
+  function runIdleBeat() {
+    if (idleBusy()) {
+      scheduleIdleBeat(IDLE_GAP);
+      return;
+    }
+    stopIdleMotion();
+    var kind = pickIdleKind();
+    var aperture = dockIdleAperture();
+    var strip = dockIdleStrip();
+    if (kind === 0 && aperture) {
+      aperture.style.setProperty("--abh-idle-from", idleFrom + "deg");
+      void aperture.offsetWidth;
+      dockRoot.classList.add("is-idle-turn");
+      afterIdleAnim(aperture, ["abh-iris-idle-quarter"], function () {
+        idleFrom = (idleFrom + 90) % 360;
+        aperture.style.setProperty("--abh-idle-from", idleFrom + "deg");
+        dockRoot.classList.remove("is-idle-turn");
+        scheduleIdleBeat(IDLE_GAP);
+      });
+      return;
+    }
+    if (kind === 1) {
+      burstDockSparkles({ quiet: true });
+      scheduleIdleBeat(IDLE_GAP);
+      return;
+    }
+    if (strip) {
+      void strip.offsetWidth;
+      dockRoot.classList.add("is-idle-blink");
+      afterIdleAnim(strip, ["abh-shutter-play"], function () {
+        dockRoot.classList.remove("is-idle-blink");
+        scheduleIdleBeat(IDLE_GAP);
+      });
+      return;
+    }
+    scheduleIdleBeat(IDLE_GAP);
   }
   function burstDockSparkles(opts) {
     opts = opts || {};
@@ -12393,11 +12473,14 @@ body.abh-conjure-modal-open{overflow:hidden;}
     if (opts.quiet && (document.body.classList.contains("abh-conjure-modal-open") || dockRoot.classList.contains("is-pop"))) return;
     layer.innerHTML = "";
     if (!opts.quiet) {
-      cancelGlanceSpark();
+      pauseDockIdle();
       dockRoot.classList.remove("is-pop");
       void dockRoot.offsetWidth;
       dockRoot.classList.add("is-pop");
-      setTimeout(function () { if (dockRoot) dockRoot.classList.remove("is-pop"); }, 560);
+      setTimeout(function () {
+        if (dockRoot) dockRoot.classList.remove("is-pop");
+        resumeDockIdle();
+      }, 560);
       var flash = dockRoot.querySelector(".abh-conjure-dock-flash");
       if (flash) {
         flash.classList.remove("is-fire");
@@ -12422,67 +12505,12 @@ body.abh-conjure-modal-open{overflow:hidden;}
     }, quiet ? 780 : 1200);
     if (!quiet) sparkleHoldUntil = Date.now() + 720;
   }
-  function armGlanceSpark() {
-    if (!dockRoot) return;
-    var reel = dockRoot.querySelector(".abh-iris-strip");
-    if (!reel) return;
-    var cs = getComputedStyle(reel);
-    var at = parseFloat(cs.getPropertyValue("--abh-glance-spark-at"));
-    if (isNaN(at) || at < 0) at = 0.90;
-    var dur = parseCssTime(cs.getPropertyValue("--abh-reel-glance-duration")) || 16000;
-    var anim = glanceStripAnim(reel);
-    var wait = dur * at;
-    if (anim && anim.effect && anim.effect.getComputedTiming) {
-      var tm = anim.effect.getComputedTiming();
-      var progress = tm.progress;
-      var iter = tm.currentIteration;
-      var cycle = tm.duration || dur;
-      if (progress == null || anim.playState === "idle" || anim.playState === "paused") {
-        glanceSparkTO = setTimeout(function () {
-          glanceSparkTO = 0;
-          armGlanceSpark();
-        }, 120);
-        return;
-      }
-      if (iter !== glanceSparkIter && progress >= at && progress < at + 0.05) {
-        glanceSparkIter = iter;
-        burstDockSparkles({ quiet: true });
-      }
-      if (progress < at) wait = (at - progress) * cycle;
-      else wait = (1 - progress + at) * cycle;
-    }
-    if (wait < 32) {
-      glanceSparkRaf = requestAnimationFrame(function () {
-        glanceSparkRaf = 0;
-        armGlanceSpark();
-      });
-      return;
-    }
-    glanceSparkTO = setTimeout(function () {
-      glanceSparkTO = 0;
-      armGlanceSpark();
-    }, Math.min(wait, 400));
+  function bindIdleBeats() {
+    if (!dockRoot || dockRoot._abhIdleBound) return;
+    dockRoot._abhIdleBound = true;
+    resumeDockIdle();
   }
-  function onReelGlance(e) {
-    if (e && e.type && e.type.indexOf("webkit") === 0) return;
-    var name = (e && e.animationName) || "";
-    if (name && name.indexOf("glance") === -1) return;
-    glanceSparkIter = -1;
-    cancelGlanceSpark();
-    armGlanceSpark();
-  }
-  function bindGlanceSparkles() {
-    if (!dockRoot) return;
-    var reel = dockRoot.querySelector(".abh-iris-strip, .abh-conjure-aperture, .abh-conjure-reel");
-    if (!reel || reel._abhGlanceBound) return;
-    reel._abhGlanceBound = true;
-    ["animationstart", "animationiteration", "webkitAnimationStart", "webkitAnimationIteration"].forEach(function (type) {
-      reel.addEventListener(type, onReelGlance);
-    });
-    reel.addEventListener("animationcancel", cancelGlanceSpark);
-    armGlanceSpark();
-  }
-  bindGlanceSparkles();
+  bindIdleBeats();
   window.abhPreviewConjureGlance = function () {
     burstDockSparkles({ quiet: true });
   };
