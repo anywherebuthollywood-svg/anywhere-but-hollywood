@@ -10503,8 +10503,8 @@ function abhConjureBind(wrap, opts) {
       clearTimeout(hubRiseTimer);
       hubRiseTimer = 0;
     }
-    wrap.classList.remove("is-rising");
     wrap.classList.add("is-settled");
+    wrap.classList.remove("is-rising");
     hubFlightEls().forEach(function (el) {
       el.style.transition = "";
       el.style.transform = "";
@@ -11690,7 +11690,7 @@ function abh_conjure_aperture_css() {
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
 		. '.abh-conjure.is-casting .abh-iris-strip,.abh-conjure.is-revealed .abh-iris-strip{animation:none;background-position:0 100%;}'
 		. '.abh-conjure.is-revealed.is-rising .abh-iris-strip{animation:abh-shutter-open 1.05s steps(' . $steps . ') forwards;}'
-		. '.abh-conjure.is-revealed.is-settled .abh-iris-strip{animation:abh-shutter-idle 12s infinite;background-position:0 0;}'
+		. '.abh-conjure.is-revealed.is-settled .abh-iris-strip{animation:none;background-position:0 0;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
 		. '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}'
