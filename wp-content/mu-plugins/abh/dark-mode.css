@@ -1858,6 +1858,7 @@ html[data-abh-theme="dark"] .abh-library-viewing-clear:focus-visible {
 
 html[data-abh-theme="dark"] .abh-library-viewing-date-input select,
 html[data-abh-theme="dark"] .abh-library-viewing-format-input,
+html[data-abh-theme="dark"] .abh-library-viewing-format-other,
 html[data-abh-theme="dark"] .abh-library-viewing-note-input,
 html[data-abh-theme="dark"] .abh-library-viewing .abh-library-other-input {
   background: var(--abh-bg) !important;

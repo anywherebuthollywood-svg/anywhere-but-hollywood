@@ -1581,12 +1581,18 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .journal-chip,.movie-page-hero-journal .abh-journal-chip{display:inline-flex;align-items:center;gap:2px;background:#2a3a4a;border:1px solid #2a3a4a;border-radius:16px;color:#8899aa}
 .movie-page-hero-journal .abh-journal-chip.is-active{background:#c8a44e22;border-color:#c8a44e33;color:#F4C15A}
 .movie-page-hero-journal .abh-journal-chip-main{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:4px;margin:0;padding:4px 10px;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;line-height:1.2;cursor:pointer}
+.movie-page-hero-journal .abh-journal-format-chip{flex-wrap:wrap;max-width:100%}
+.movie-page-hero-journal .abh-journal-format-chip .abh-journal-chip-main{cursor:default}
+.movie-page-hero-journal .abh-journal-format-select{appearance:none;-webkit-appearance:none;margin:0;padding:0 14px 0 0;border:0;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%238899aa' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E") no-repeat right center;background-size:8px 5px;color:inherit;font:inherit;font-size:12px;font-weight:600;line-height:1.2;cursor:pointer;max-width:11.5rem}
+.movie-page-hero-journal .abh-journal-chip.is-active .abh-journal-format-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23F4C15A' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E")}
+.movie-page-hero-journal .abh-journal-format-other{display:inline-flex;width:7.5rem;max-width:42vw;height:22px;margin:0 2px 0 0;padding:0 8px;border:0;border-radius:11px;background:#162129;color:inherit;font:inherit;font-size:12px;font-weight:600}
+.movie-page-hero-journal .abh-journal-format-other[hidden]{display:none!important}
 .movie-page-hero-journal .abh-journal-chip-main svg{display:block;flex:0 0 auto}
 .movie-page-hero-journal .abh-journal-chip-dismiss{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0 4px 0 0;padding:0;border:0;border-radius:999px;background:transparent;color:inherit;font-size:10px;line-height:1;opacity:.7;cursor:pointer}
 .movie-page-hero-journal .abh-journal-chip-dismiss[hidden]{display:none!important}
 .movie-page-hero-journal .abh-journal-chip-dismiss:hover,.movie-page-hero-journal .abh-journal-chip-dismiss:focus-visible{opacity:1;outline:none}
 .movie-page-hero-journal .journal-viewing.is-inplace:not(.is-date-open) .abh-library-viewing{display:none!important}
-.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-format-input{position:absolute!important;left:0;width:1px!important;height:1px!important;margin:0!important;padding:0!important;opacity:0!important;pointer-events:none}
+.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-format{position:absolute!important;left:0;width:1px!important;height:1px!important;margin:0!important;padding:0!important;opacity:0!important;overflow:hidden!important;pointer-events:none}
 /* Sidebar is always narrow: stack Today/Clear above Year/Month/Day so selects are not clipped. */
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;grid-template-columns:auto minmax(0,1fr)!important;grid-template-areas:"date-label format-input" "date-input date-input"!important;column-gap:8px;row-gap:6px!important;align-items:center}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-date-label{width:auto!important;gap:6px}

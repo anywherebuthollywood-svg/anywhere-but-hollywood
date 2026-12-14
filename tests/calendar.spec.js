@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
 const { clickFeaturedPoster, signIn, tap } = require('./support/nav');
-const { inplaceWatchRow, saveJournalInplace, startJournalWatch, watchMovieReload } = require('./support/journal');
+const { inplaceWatchRow, journalFormatSelect, saveJournalInplace, startJournalWatch, watchMovieReload } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
 
@@ -418,7 +418,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await saveJournal(page, modal);
 
     await modal.locator('.movie-page-hero-journal-add').click();
-    await modal.getByRole('button', { name: 'Format' }).click();
+    await journalFormatSelect(modal).selectOption('Streaming');
     await expect(inplaceWatchRow(modal).locator('select.abh-library-viewing-format-input')).toHaveValue('Streaming');
     await saveJournal(page, modal);
 

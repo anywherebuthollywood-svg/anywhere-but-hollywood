@@ -4,6 +4,7 @@ const {
   inplaceNoteRow,
   inplaceShareBox,
   inplaceWatchRow,
+  journalFormatSelect,
   saveJournalInplace,
   startJournalNote,
   startJournalWatch,
@@ -1202,7 +1203,7 @@ test.describe('member', () => {
     await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
     await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Add date' })).toBeVisible();
-    await expect(journal.getByRole('button', { name: 'Format' })).toBeVisible();
+    await expect(journalFormatSelect(journal)).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Today' })).toHaveCount(0);
     await expect(inplaceWatchRow(journal)).toHaveCount(0);
     await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();
@@ -1317,18 +1318,36 @@ test.describe('member', () => {
     await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toBeVisible();
     await expect(inplaceShareBox(journal)).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Add date' })).toBeVisible();
-    await expect(journal.getByRole('button', { name: 'Format' })).toBeVisible();
+    await expect(journalFormatSelect(journal)).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Today' })).toHaveCount(0);
     await journal.getByRole('button', { name: 'Add date' }).click();
     await expect(journal.getByRole('button', { name: 'Today' })).toBeVisible();
     await journal.getByRole('button', { name: 'Today' }).click();
     await expect(journal.getByRole('button', { name: 'Today' })).toHaveClass(/is-current/);
-    await journal.getByRole('button', { name: 'Format' }).click();
+    await journalFormatSelect(journal).selectOption('Streaming');
     await expect(inplaceWatchRow(journal).locator('select.abh-library-viewing-format-input')).toHaveValue('Streaming');
     await saveJournalInplace(page, journal);
     await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(journalPlace(page).getByRole('link', { name: /Saw it/ })).toHaveAttribute('href', /watched=1/);
+  });
+
+  test('journal format is a dropdown and Other adds a media type', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = page.locator('.movie-page-hero-journal');
+    await journal.locator('.movie-page-hero-journal-add').click();
+    const format = journalFormatSelect(journal);
+    await expect(format).toBeVisible();
+    await expect(format.locator('option[value="Other"]')).toHaveCount(1);
+    await journal.getByRole('button', { name: 'Add date' }).click();
+    await journal.getByRole('button', { name: 'Today' }).click();
+    await format.selectOption('Other');
+    const other = journal.locator('.abh-journal-format-other');
+    await expect(other).toBeVisible();
+    await other.fill('IMAX');
+    await saveJournalInplace(page, journal);
+    await expect(journal.locator('.journal-viewing-meta')).toContainText('IMAX');
   });
 
   test('journal icons expose pressed state and hide tips from assistive tech', async ({ page }) => {
@@ -1403,7 +1422,7 @@ test.describe('member', () => {
     await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
     await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Add date' })).toBeVisible();
-    await expect(journal.getByRole('button', { name: 'Format' })).toBeVisible();
+    await expect(journalFormatSelect(journal)).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Today' })).toHaveCount(0);
     await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();
     await expect(journal.locator('.movie-page-hero-journal-add')).toHaveAttribute('aria-expanded', 'true');
@@ -1655,7 +1674,7 @@ test.describe('member', () => {
     await row.locator('.abh-library-viewing-month').selectOption('12');
     await expect(row.locator('.abh-library-viewing-day')).toBeEnabled();
     await row.locator('.abh-library-viewing-day').selectOption('31');
-    await journal.getByRole('button', { name: 'Format' }).click();
+    await journalFormatSelect(journal).selectOption('Streaming');
     await saveJournalInplace(page, journal);
 
     await expect(saw).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
@@ -2292,7 +2311,7 @@ test.describe('member', () => {
     await expect(journalPlace(page).getByRole('link', { name: /Next Up/ })).toBeVisible();
     await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Add date' })).toBeVisible();
-    await expect(journal.getByRole('button', { name: 'Format' })).toBeVisible();
+    await expect(journalFormatSelect(journal)).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Today' })).toHaveCount(0);
     await expect(inplaceWatchRow(journal)).toHaveCount(0);
     await expect(journal).toHaveClass(/is-nextup-arrive/);

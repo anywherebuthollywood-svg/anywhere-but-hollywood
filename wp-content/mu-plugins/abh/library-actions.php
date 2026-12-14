@@ -219,6 +219,7 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$format  = isset( $viewing['format'] ) ? (string) $viewing['format'] : '';
 	$known  = array_flip( $choices );
 	$select = ( $format !== '' && ! isset( $known[ $format ] ) ) ? 'Other' : $format;
+	$other  = ( $select === 'Other' && $format !== '' && $format !== 'Other' ) ? $format : '';
 	$max_year = function_exists( 'abh_library_watched_at_max_year' ) ? abh_library_watched_at_max_year() : ( (int) wp_date( 'Y' ) + 5 );
 	$now_year = (int) wp_date( 'Y' );
 	// New watches default to this year. No blank "Year" row — Clear resets to
@@ -273,12 +274,15 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	}
 	$html .= '</select>';
 	$html .= '</div>';
+	$html    .= '<div class="abh-library-viewing-format">';
 	$html    .= '<select id="abh-viewing-format-' . $index . '" class="abh-library-viewing-format-input" name="viewings[' . $index . '][format]" aria-label="Format">';
 	$html    .= '<option value="">Select format</option>';
 	foreach ( $choices as $choice ) {
 		$html .= '<option value="' . esc_attr( $choice ) . '"' . selected( $select, $choice, false ) . '>' . esc_html( $choice ) . '</option>';
 	}
 	$html .= '</select>';
+	$html .= '<input type="text" class="abh-library-viewing-format-other" name="viewings[' . $index . '][format_other]" value="' . esc_attr( $other ) . '" maxlength="80" placeholder="' . esc_attr__( 'Media type', 'abh' ) . '" aria-label="' . esc_attr__( 'Media type', 'abh' ) . '"' . ( $select === 'Other' ? '' : ' hidden' ) . ' />';
+	$html .= '</div>';
 	$html .= '<button type="button" class="abh-library-viewing-remove" aria-label="Remove viewing">&times;</button>';
 	$html .= '</div>';
 	return $html;
@@ -4839,8 +4843,9 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-year.is-future-year{color:#B67818;}
 .abh-library-viewing-year option.is-future-year{color:#B67818;}
 .abh-library-viewing-day{flex:1.2 1 5.2em;min-width:5.2em;}
-.abh-library-viewing-format-input{grid-area:format-input;}
-.abh-library-viewing-format-input{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:16px;font-weight:500;color:#2A4657;background:#fff;box-sizing:border-box;}
+.abh-library-viewing-format{grid-area:format-input;display:flex;flex-direction:column;gap:6px;min-width:0;}
+.abh-library-viewing-format-input,.abh-library-viewing-format-other{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:16px;font-weight:500;color:#2A4657;background:#fff;box-sizing:border-box;}
+.abh-library-viewing-format-other[hidden]{display:none!important;}
 .abh-library-viewing-remove{grid-area:remove;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
 .abh-loved-mark{display:inline-block;margin:0;color:#B67818;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;}
 .abh-library-viewing-add{align-self:flex-start;margin:0;padding:4px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
@@ -5457,6 +5462,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var viewingTemplate = document.getElementById("abh-library-viewing-template");
   var noteTemplate = document.getElementById("abh-library-note-template");
   var dateToday = <?php echo wp_json_encode( wp_date( 'Y-m-d' ) ); ?>;
+  var journalFormatChoices = <?php echo wp_json_encode( function_exists( 'abh_library_format_choices' ) ? abh_library_format_choices() : array() ); ?>;
   var dateMax = <?php
 	$max_year = function_exists( 'abh_library_watched_at_max_year' ) ? abh_library_watched_at_max_year() : ( (int) wp_date( 'Y' ) + 5 );
 	echo wp_json_encode( sprintf( '%04d-12-31', (int) $max_year ) );
@@ -5512,7 +5518,11 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function watchBase(viewing) {
-    return String((viewing && viewing.watched_at) || "") + "|" + encodeURIComponent(canonicalFormatLabel((viewing && viewing.format) || ""));
+    var fmt = (viewing && viewing.format) || "";
+    if (fmt === "Other" && viewing && viewing.format_other) {
+      fmt = viewing.format_other;
+    }
+    return String((viewing && viewing.watched_at) || "") + "|" + encodeURIComponent(canonicalFormatLabel(fmt));
   }
 
   function parseJournalNotes(notes) {
@@ -5531,11 +5541,34 @@ document.addEventListener("DOMContentLoaded", function () {
     }).filter(Boolean);
   }
 
+  function viewingFormatOtherEl(row) {
+    return row ? row.querySelector(".abh-library-viewing-format-other") : null;
+  }
+  function syncViewingFormatOther(row) {
+    var select = row ? row.querySelector(".abh-library-viewing-format-input") : null;
+    var other = viewingFormatOtherEl(row);
+    if (!select || !other) return;
+    var show = select.value === "Other";
+    other.hidden = !show;
+    if (!show) other.value = "";
+  }
+  function resolvedViewingFormat(row) {
+    var select = row ? row.querySelector(".abh-library-viewing-format-input") : null;
+    var other = viewingFormatOtherEl(row);
+    var fmt = select ? select.value : "";
+    if (fmt === "Other") {
+      var typed = other ? other.value.trim() : "";
+      return typed || "Other";
+    }
+    return fmt;
+  }
   function collectOneViewing(row) {
     var select = row ? row.querySelector(".abh-library-viewing-format-input") : null;
+    var other = viewingFormatOtherEl(row);
     return {
       watched_at: composeWatchedAt(row),
-      format: select ? select.value : ""
+      format: select ? select.value : "",
+      format_other: other ? other.value : ""
     };
   }
 
@@ -5783,6 +5816,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (el.classList.contains("abh-library-viewing-month")) el.id = "abh-viewing-month-" + i;
         if (el.classList.contains("abh-library-viewing-day")) el.id = "abh-viewing-day-" + i;
         if (el.classList.contains("abh-library-viewing-format-input")) el.id = "abh-viewing-format-" + i;
+        if (el.classList.contains("abh-library-viewing-format-other")) el.id = "abh-viewing-format-other-" + i;
       });
     });
   }
@@ -5835,13 +5869,19 @@ document.addEventListener("DOMContentLoaded", function () {
     if (viewing) {
       setViewingDate(row, viewing.watched_at || "");
       var select = row.querySelector(".abh-library-viewing-format-input");
+      var other = viewingFormatOtherEl(row);
       if (select) {
         var fmt = viewing.format || "";
         var hasOpt = false;
         Array.prototype.forEach.call(select.options, function (opt) {
           if (opt.value && opt.value === fmt) hasOpt = true;
         });
-        select.value = (fmt && !hasOpt) ? "Other" : fmt;
+        var custom = fmt && !hasOpt;
+        select.value = custom ? "Other" : fmt;
+        if (other) {
+          other.value = custom ? fmt : (viewing.format_other || "");
+          other.hidden = select.value !== "Other";
+        }
       }
     } else {
       syncViewingDateControls(row);
@@ -7225,27 +7265,28 @@ document.addEventListener("DOMContentLoaded", function () {
         '<button type="button" class="abh-journal-chip-dismiss" hidden aria-label="Remove date">✕</button>' +
       '</div>' +
       '<div class="abh-journal-chip abh-journal-format-chip">' +
-        '<button type="button" class="abh-journal-chip-main">' + chipFormatIcon() + '<span class="abh-journal-chip-label">Format</span></button>' +
+        '<span class="abh-journal-chip-main">' + chipFormatIcon() + '<select class="abh-journal-format-select" aria-label="Format">' + journalFormatOptionsHtml() + '</select></span>' +
+        '<input type="text" class="abh-journal-format-other" maxlength="80" placeholder="Media type" hidden aria-label="Media type" />' +
         '<button type="button" class="abh-journal-chip-dismiss" hidden aria-label="Remove format">✕</button>' +
       '</div>';
     return bar;
   }
+  function journalFormatOptionsHtml() {
+    var html = '<option value="">Format</option>';
+    (journalFormatChoices || []).forEach(function (choice) {
+      var label = String(choice);
+      html += '<option value="' + escapeHtmlAttr(label) + '">' + escapeHtmlText(label) + "</option>";
+    });
+    return html;
+  }
+  function escapeHtmlAttr(value) {
+    return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+  function escapeHtmlText(value) {
+    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  }
   function inplaceWatchFromCard(card) {
     return card ? card.querySelector(".abh-library-viewing") : null;
-  }
-  function inplaceFormatChoices(watch) {
-    var select = watch ? watch.querySelector(".abh-library-viewing-format-input") : null;
-    var out = [];
-    if (!select) return out;
-    Array.prototype.forEach.call(select.options, function (opt) {
-      if (opt.value && opt.value !== "Other") out.push(opt.value);
-    });
-    var i = out.indexOf("Streaming");
-    if (i > 0) {
-      out.splice(i, 1);
-      out.unshift("Streaming");
-    }
-    return out;
   }
   function syncInplaceChipState(card) {
     if (!card) return;
@@ -7264,10 +7305,18 @@ document.addEventListener("DOMContentLoaded", function () {
       if (dateX) dateX.hidden = !dateOn;
     }
     if (formatChip) {
+      var other = viewingFormatOtherEl(watch);
+      var otherVal = other ? other.value : "";
+      var isOther = fmt === "Other";
+      var chipSelect = formatChip.querySelector(".abh-journal-format-select");
+      var chipOther = formatChip.querySelector(".abh-journal-format-other");
+      if (chipSelect) chipSelect.value = isOther ? "Other" : (fmt || "");
+      if (chipOther) {
+        chipOther.hidden = !isOther;
+        chipOther.value = isOther ? otherVal : "";
+      }
       var fmtOn = !!fmt;
       formatChip.classList.toggle("is-active", fmtOn);
-      var fmtLabel = formatChip.querySelector(".abh-journal-chip-label");
-      if (fmtLabel) fmtLabel.textContent = fmtOn ? fmt : "Format";
       var fmtX = formatChip.querySelector(".abh-journal-chip-dismiss");
       if (fmtX) fmtX.hidden = !fmtOn;
     }
@@ -7375,24 +7424,16 @@ document.addEventListener("DOMContentLoaded", function () {
     var form = journalSheetForm();
     if (form) syncSawItFromWatchDates(form);
   }
-  function setInplaceFormat(value) {
+  function setInplaceFormat(value, otherText) {
     var watch = ensureInplaceWatchRow();
     var select = watch ? watch.querySelector(".abh-library-viewing-format-input") : null;
+    var other = viewingFormatOtherEl(watch);
     if (select) select.value = value || "";
-    if (!value) dropEmptyInplaceWatch();
-    syncInplaceChipState(inplaceState && inplaceState.card);
-  }
-  function cycleInplaceFormat() {
-    var watch = ensureInplaceWatchRow();
-    var select = watch ? watch.querySelector(".abh-library-viewing-format-input") : null;
-    var choices = inplaceFormatChoices(watch);
-    if (!select || !choices.length) return;
-    if (!select.value) {
-      select.value = choices[0];
-    } else {
-      var idx = choices.indexOf(select.value);
-      select.value = choices[(idx + 1) % choices.length];
+    if (other) {
+      other.value = value === "Other" ? (otherText || "") : "";
+      other.hidden = value !== "Other";
     }
+    if (!value) dropEmptyInplaceWatch();
     syncInplaceChipState(inplaceState && inplaceState.card);
   }
   function cancelInplaceNoteOnly() {
@@ -7739,9 +7780,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   function viewingRowWatchKey(row) {
     var at = composeWatchedAt(row);
-    var select = row.querySelector(".abh-library-viewing-format-input");
-    var format = select ? select.value : "";
-    return at + "|" + encodeURIComponent(format);
+    return at + "|" + encodeURIComponent(resolvedViewingFormat(row));
   }
   function dropTrailingEmptyViewing(form) {
     if (!form) return;
@@ -7917,6 +7956,28 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   document.addEventListener("change", function (e) {
     if (!e.target || !e.target.classList) return;
+    if (e.target.classList.contains("abh-journal-format-select")) {
+      var val = e.target.value;
+      if (val === "Other") {
+        var chip = e.target.closest(".abh-journal-format-chip");
+        var chipOther = chip ? chip.querySelector(".abh-journal-format-other") : null;
+        setInplaceFormat("Other", chipOther ? chipOther.value : "");
+        if (chipOther) {
+          chipOther.hidden = false;
+          try { chipOther.focus(); } catch (err) {}
+        }
+      } else {
+        setInplaceFormat(val);
+      }
+      return;
+    }
+    if (e.target.classList.contains("abh-library-viewing-format-input")) {
+      var formatRow = e.target.closest(".abh-library-viewing");
+      syncViewingFormatOther(formatRow);
+      var formatCard = formatRow && formatRow.closest ? formatRow.closest(".journal-viewing.is-inplace") : null;
+      if (formatCard) syncInplaceChipState(formatCard);
+      return;
+    }
     if (!(e.target.classList.contains("abh-library-viewing-year") || e.target.classList.contains("abh-library-viewing-month") || e.target.classList.contains("abh-library-viewing-day"))) return;
     var dateRow = e.target.closest(".abh-library-viewing");
     syncViewingDateControls(dateRow);
@@ -7924,6 +7985,21 @@ document.addEventListener("DOMContentLoaded", function () {
     if (dateForm) syncSawItFromWatchDates(dateForm);
     var dateCard = dateRow && dateRow.closest ? dateRow.closest(".journal-viewing.is-inplace") : null;
     if (dateCard) syncInplaceChipState(dateCard);
+  });
+  document.addEventListener("input", function (e) {
+    if (!e.target || !e.target.classList) return;
+    if (e.target.classList.contains("abh-journal-format-other")) {
+      setInplaceFormat("Other", e.target.value);
+      return;
+    }
+    if (e.target.classList.contains("abh-library-viewing-format-other")) {
+      var otherRow = e.target.closest(".abh-library-viewing");
+      var otherCard = otherRow && otherRow.closest ? otherRow.closest(".journal-viewing.is-inplace") : null;
+      if (otherCard) {
+        var otherChip = otherCard.querySelector(".abh-journal-format-other");
+        if (otherChip) otherChip.value = e.target.value;
+      }
+    }
   });
   document.addEventListener("click", function (e) {
     var todayBtn = e.target.closest(".abh-library-viewing-today");
@@ -7984,6 +8060,9 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         if (e.target && (e.target.classList.contains("abh-library-viewing-year") || e.target.classList.contains("abh-library-viewing-month") || e.target.classList.contains("abh-library-viewing-day"))) {
           syncViewingDateControls(e.target.closest(".abh-library-viewing"));
+        }
+        if (e.target && e.target.classList.contains("abh-library-viewing-format-input")) {
+          syncViewingFormatOther(e.target.closest(".abh-library-viewing"));
         }
         if (e.target && e.target.closest(".abh-library-viewing")) {
           syncAddViewingButton(journalForm);
@@ -8364,9 +8443,7 @@ document.addEventListener("DOMContentLoaded", function () {
       setInplaceFormat("");
       return;
     }
-    if (e.target.closest(".abh-journal-format-chip")) {
-      e.preventDefault();
-      cycleInplaceFormat();
+    if (e.target.closest(".abh-journal-format-select") || e.target.closest(".abh-journal-format-other")) {
       return;
     }
     if (e.target.closest(".abh-library-inplace-save")) {

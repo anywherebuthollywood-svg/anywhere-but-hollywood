@@ -1717,6 +1717,12 @@ function abh_library_sanitize_viewing_format( $value, $other = '' ) {
 		return $other !== '' ? $other : '';
 	}
 	if ( $value === 'Other' ) {
+		if ( $other !== '' && $other !== 'Other' ) {
+			if ( strlen( $other ) > 80 ) {
+				$other = substr( $other, 0, 80 );
+			}
+			return $other;
+		}
 		return 'Other';
 	}
 	if ( isset( $standard[ $value ] ) ) {

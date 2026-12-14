@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
 const { clickFeaturedPoster, expectHeaderShelfLinks, expectLibraryNav, headerAccountMenu, mobileNav, openDrawer, openFirstWriteup, openMyLibrary, phoneHeader, signIn, tap } = require('./support/nav');
-const { inplaceCard, inplaceNoteRow, inplaceWatchRow, saveJournalInplace, startJournalNote, startJournalWatch, watchMovieReload } = require('./support/journal');
+const { inplaceCard, inplaceNoteRow, inplaceWatchRow, journalFormatSelect, saveJournalInplace, startJournalNote, startJournalWatch, watchMovieReload } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
 
@@ -1483,7 +1483,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();
     await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Add date' })).toBeVisible();
-    await expect(journal.getByRole('button', { name: 'Format' })).toBeVisible();
+    await expect(journalFormatSelect(journal)).toBeVisible();
     await expect(inplaceCard(journal).getByRole('checkbox', { name: 'Share as comment' })).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Today' })).toHaveCount(0);
     await add.click();

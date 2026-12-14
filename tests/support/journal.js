@@ -20,6 +20,10 @@ function inplaceShareBox(sheet) {
   return inplaceCard(sheet).getByRole('checkbox', { name: 'Share as comment' });
 }
 
+function journalFormatSelect(sheet) {
+  return sheet.locator('.abh-journal-format-select');
+}
+
 async function startJournalWatch(page) {
   const journal = journalSheet(page);
   // Saw it and the header + both open the note-first card with no date.
@@ -125,6 +129,7 @@ module.exports = {
   inplaceWatchRow,
   inplaceNoteRow,
   inplaceShareBox,
+  journalFormatSelect,
   startJournalWatch,
   startJournalNote,
   saveJournalInplace,
