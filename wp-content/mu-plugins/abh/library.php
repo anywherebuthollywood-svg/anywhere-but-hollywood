@@ -509,11 +509,12 @@ function abh_library_someday_avail() {
 		return array();
 	}
 	if ( ! isset( $_GET['avail'] ) ) {
+		$has_svcs = function_exists( 'abh_member_stream_svc_ids' ) && (bool) abh_member_stream_svc_ids();
 		return array(
 			array(
 				'key'  => 'local',
 				'only' => false,
-				'mine' => false,
+				'mine' => $has_svcs,
 			),
 		);
 	}
@@ -758,7 +759,8 @@ function abh_library_someday_avail_markup() {
 			count( $picked ) - 1
 		);
 	}
-	$html    = '<div class="library-avail-switch" role="group" aria-label="' . esc_attr__( 'Viewing options', 'abh' ) . '">';
+	$has_svcs = function_exists( 'abh_member_stream_svc_ids' ) && (bool) abh_member_stream_svc_ids();
+	$html    = '<div class="library-avail-switch" role="group" aria-label="' . esc_attr__( 'Viewing options', 'abh' ) . '" data-has-services="' . ( $has_svcs ? '1' : '0' ) . '">';
 	$html   .= '<details class="library-avail-menu">';
 	$html   .= '<summary>' . esc_html( $summary ) . '</summary>';
 	$html   .= '<div class="library-avail-menu-list">';

@@ -1976,11 +1976,17 @@ test.describe('member', () => {
     await expect(avail.getByRole('link', { name: 'Physical media', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Buried treasure', exact: true })).toBeVisible();
     const mineChip = avail.getByRole('checkbox', { name: 'On my services' });
+    const hasSvcs = (await avail.getAttribute('data-has-services')) === '1';
     await expect(avail.getByRole('checkbox', { name: 'Streams here only' })).toHaveCount(0);
     await expect(mineChip).toBeVisible();
+    await expect(mineChip).toHaveAttribute('aria-checked', hasSvcs ? 'true' : 'false');
     await expect(mineChip).toHaveCSS(
       'color',
-      compactAvail ? 'rgba(154, 175, 187, 0.55)' : 'rgba(24, 37, 51, 0.5)'
+      hasSvcs
+        ? 'rgb(244, 193, 90)'
+        : compactAvail
+          ? 'rgba(154, 175, 187, 0.55)'
+          : 'rgba(24, 37, 51, 0.5)'
     );
     await expect(avail.locator('.library-avail-opt[data-avail="local"] .abh-avail-icon--local svg')).toBeVisible();
     await expect(avail.locator('.library-avail-opt[data-avail="intl"] .abh-avail-icon--intl svg')).toBeVisible();
