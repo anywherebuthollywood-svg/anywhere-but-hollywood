@@ -737,7 +737,7 @@ function abh_home_featured_strip_markup() {
 	$title = __( 'Featured', 'abh' );
 	$url   = abh_front_featured_list_url();
 	$html  = '<section class="abh-front-featured" aria-labelledby="' . esc_attr( $id ) . '">';
-	$html .= abh_front_section_label_html( $id, $title, $url );
+	$html .= abh_front_section_label_html( $id, $title, $url, false, '', '', (int) $q->found_posts );
 	$row   = '<div class="abh-home-recent-row abh-home-featured-row">';
 	while ( $q->have_posts() ) {
 		$q->the_post();
@@ -888,10 +888,11 @@ html[data-abh-theme="dark"] h2.abh-front-section-label{
   color:#F4C15A!important;
   background:transparent;
 }
+.abh-front-section-tally{font-weight:500;opacity:.72;font-size:.88em;}
 CSS;
 }
 
-function abh_front_section_label_html( $id, $title, $href = '', $open_picks = false, $loop_current = '', $picks_mode = '' ) {
+function abh_front_section_label_html( $id, $title, $href = '', $open_picks = false, $loop_current = '', $picks_mode = '', $tally = null ) {
 	$loop_current = sanitize_key( (string) $loop_current );
 	$picks_mode   = sanitize_key( (string) $picks_mode );
 	if ( $picks_mode === '' ) {
@@ -902,6 +903,10 @@ function abh_front_section_label_html( $id, $title, $href = '', $open_picks = fa
 	// 'front' is the homepage Picks row: Picks is already the page, so the
 	// nav item is inactive. 'inactive' alone is the Picks modal.
 	$nav_picks = ( $picks_mode === 'front' ) ? 'inactive' : $picks_mode;
+	$copy      = esc_html( $title );
+	if ( $tally !== null ) {
+		$copy .= '<span class="abh-front-section-tally"> (' . esc_html( number_format_i18n( (int) $tally ) ) . ')</span>';
+	}
 	if ( $loop_current !== '' && function_exists( 'abh_loop_nav_markup' ) ) {
 		$guest_loop = ! is_user_logged_in()
 			&& (
@@ -923,11 +928,11 @@ function abh_front_section_label_html( $id, $title, $href = '', $open_picks = fa
 			$html  = '<div class="abh-front-section-label abh-library-loop-head">';
 			$html .= '<h2 id="' . esc_attr( $id ) . '" class="abh-front-section-title">';
 			if ( $open_picks ) {
-				$html .= '<button type="button" class="abh-front-section-link" data-abh-open-picks="1">' . esc_html( $title ) . '</button>';
+				$html .= '<button type="button" class="abh-front-section-link" data-abh-open-picks="1">' . $copy . '</button>';
 			} elseif ( is_string( $href ) && $href !== '' ) {
-				$html .= '<a class="abh-front-section-link" href="' . esc_url( $href ) . '">' . esc_html( $title ) . '</a>';
+				$html .= '<a class="abh-front-section-link" href="' . esc_url( $href ) . '">' . $copy . '</a>';
 			} else {
-				$html .= esc_html( $title );
+				$html .= $copy;
 			}
 			$html .= '</h2>';
 			$html .= $nav;
@@ -938,14 +943,14 @@ function abh_front_section_label_html( $id, $title, $href = '', $open_picks = fa
 	$html = '<h2 id="' . esc_attr( $id ) . '" class="abh-front-section-label">';
 	if ( $open_picks ) {
 		$html .= '<button type="button" class="abh-front-section-link" data-abh-open-picks="1">';
-		$html .= esc_html( $title );
+		$html .= $copy;
 		$html .= '</button>';
 	} elseif ( is_string( $href ) && $href !== '' ) {
 		$html .= '<a class="abh-front-section-link" href="' . esc_url( $href ) . '">';
-		$html .= esc_html( $title );
+		$html .= $copy;
 		$html .= '</a>';
 	} else {
-		$html .= esc_html( $title );
+		$html .= $copy;
 	}
 	$html .= '</h2>';
 	return $html;
@@ -979,8 +984,15 @@ function abh_home_recent_strip_markup( $shelf = 'someday', $user_id = 0 ) {
 	$id    = $saw ? 'abh-home-saw-label' : 'abh-home-recent-label';
 	$title = $saw ? __( 'Saw it', 'abh' ) : __( 'Someday Stack', 'abh' );
 	$url   = abh_home_recent_strip_list_url( $shelf );
+	$tally = null;
+	if ( is_user_logged_in() && function_exists( 'abh_library_list_counts' ) ) {
+		$counts = abh_library_list_counts();
+		$tally  = $saw
+			? ( isset( $counts['watched'] ) ? (int) $counts['watched'] : 0 )
+			: ( isset( $counts['unwatched'] ) ? (int) $counts['unwatched'] : 0 );
+	}
 	$html  = '<section class="' . esc_attr( $class ) . ( is_user_logged_in() ? '' : ' is-sample' ) . '" aria-labelledby="' . esc_attr( $id ) . '">';
-	$html .= abh_front_section_label_html( $id, $title, $url );
+	$html .= abh_front_section_label_html( $id, $title, $url, false, '', '', $tally );
 	$inner = '<div class="abh-home-recent-row">' . $cells . '</div>';
 	if ( ! is_user_logged_in() ) {
 		$join  = function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url();
