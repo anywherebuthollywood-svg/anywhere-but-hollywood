@@ -111,12 +111,16 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expectLibraryNav(page, 'login');
   });
 
-  test('Articles sits in the header and the homepage editors row uses dummy copy', async ({ page }) => {
+  test('Articles sits in the editorial tab row and the homepage editors row uses dummy copy', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.abh-wordmark-cluster .articles-nav-link')).toHaveText('Articles');
+    await expect(page.locator('.abh-wordmark-cluster .articles-nav-link')).toHaveCount(0);
+    await expect(page.locator('.nav-editorial .abh-loop-nav-articles').first()).toHaveText(/Articles/);
+    await expect(page.locator('.nav-editorial .abh-loop-nav-picks').first()).toBeVisible();
+    await expect(page.locator('.nav-editorial .abh-loop-nav-featured').first()).toBeVisible();
+    await expect(page.locator('.nav-personal .abh-loop-nav-someday').first()).toBeVisible();
     await expect(page.locator('.abh-front-editors')).toBeVisible();
     await expect(page.locator('.abh-front-editors .article-card')).toHaveCount(3);
-    await page.locator('.abh-wordmark-cluster .articles-nav-link').click();
+    await page.locator('.nav-editorial .abh-loop-nav-articles').first().click();
     await expect(page).toHaveURL(/\/articles\/?$/);
     await expect(page.locator('.abh-articles-archive-title')).toHaveText('Articles');
     await expect(page.locator('.articles-grid .article-card').first()).toBeVisible();

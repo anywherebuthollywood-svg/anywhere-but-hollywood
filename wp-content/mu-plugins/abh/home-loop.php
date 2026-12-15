@@ -893,8 +893,13 @@ function abh_front_section_label_html( $id, $title, $href = '', $open_picks = fa
 	$nav_picks = ( $picks_mode === 'front' ) ? 'inactive' : $picks_mode;
 	if ( $loop_current !== '' && function_exists( 'abh_loop_nav_markup' ) ) {
 		$guest_loop = ! is_user_logged_in()
-			&& function_exists( 'abh_is_featured_listing' )
-			&& abh_is_featured_listing();
+			&& (
+				$loop_current === 'picks'
+				|| $loop_current === 'featured'
+				|| $loop_current === 'articles'
+				|| ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() )
+				|| ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() )
+			);
 		$nav        = abh_loop_nav_markup(
 			array(
 				'class'   => 'abh-header-loop-nav abh-library-loop-nav',

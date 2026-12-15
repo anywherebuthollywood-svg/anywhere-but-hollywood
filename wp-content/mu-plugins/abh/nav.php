@@ -623,13 +623,8 @@ function abh_render_header_top_bar() {
 		echo '<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>';
 	}
 	$logo = plugins_url( 'icons/abh-logo.png', __DIR__ . '/nav.php' );
-	echo '<div class="abh-wordmark-cluster">';
 	echo '<a class="abh-wordmark" href="' . esc_url( home_url( '/' ) ) . '" aria-label="' . esc_attr( get_bloginfo( 'name' ) ) . '" style="--abh-wordmark-logo:url(\'' . esc_url( $logo ) . '\')">';
 	echo '<span class="abh-wordmark-logo" aria-hidden="true"></span></a>';
-	if ( function_exists( 'abh_articles_nav_link_markup' ) ) {
-		echo abh_articles_nav_link_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	}
-	echo '</div>';
 	$conjure = function_exists( 'abh_conjure_dock_markup' ) ? abh_conjure_dock_markup() : '';
 	if ( $conjure !== '' ) {
 		echo '<div class="abh-top-bar-conjure">';
@@ -1716,15 +1711,8 @@ body.admin-bar header#masthead{
     "mark conjure end"
     "nav nav nav";
 }
-.abh-header-loop-row .abh-wordmark-cluster{
-  grid-area:mark;
-  justify-self:start;
-  display:flex;
-  align-items:center;
-  gap:10px;
-  min-width:0;
-}
 .abh-header-loop-row .abh-wordmark{
+  grid-area:mark;
   justify-self:start;
 }
 .abh-header-loop-row .abh-top-bar-end{
@@ -1960,7 +1948,7 @@ body.admin-bar header#masthead{
       "nav nav nav nav";
     padding: 6px 0 8px;
   }
-  .abh-header-loop-row .abh-wordmark-cluster {
+  .abh-header-loop-row .abh-wordmark {
     grid-area: mark;
     min-width: 0;
     overflow: hidden;

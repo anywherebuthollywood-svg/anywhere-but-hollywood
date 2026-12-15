@@ -576,10 +576,12 @@ add_action(
 		if ( is_admin() ) {
 			return;
 		}
+		if ( is_singular( abh_article_post_type() ) || is_post_type_archive( abh_article_post_type() ) ) {
+			if ( function_exists( 'abh_library_loop_head_css' ) ) {
+				echo '<style id="abh-articles-loop-css">' . abh_library_loop_head_css() . '</style>' . "\n";
+			}
+		}
 		echo '<style id="abh-articles-css">'
-			. '.articles-nav-link{color:#F4C15A;font-size:12px;font-weight:500;text-decoration:none;border:1px solid rgba(244,193,90,.28);border-radius:4px;padding:3px 8px;white-space:nowrap;transition:border-color .2s,background .2s;}'
-			. '.articles-nav-link:hover,.articles-nav-link.is-current{border-color:rgba(244,193,90,.55);background:rgba(244,193,90,.08);color:#F4C15A;}'
-			. '.abh-header-loop-row .abh-wordmark-cluster{grid-area:mark;justify-self:start;display:flex;align-items:center;gap:10px;min-width:0;}'
 			. '.abh-front-editors{width:100%;margin:0 0 1.4rem;padding:1.1rem 0 1.25rem;border-top:1px solid #2a3a4a;border-bottom:1px solid #2a3a4a;}'
 			. '.articles-section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:12px;}'
 			. '.articles-section-label{margin:0;color:#F4C15A;font-size:13px;font-weight:500;letter-spacing:.3px;}'
@@ -626,7 +628,7 @@ add_action(
 			. '.movie-page-article-row{display:block;padding:10px 0;text-decoration:none;border-top:1px solid #2a3a4a;}'
 			. '.movie-page-article-meta{display:block;font-size:11px;color:#F4C15A;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;}'
 			. '.movie-page-article-title{display:block;font-size:15px;color:#d8dde3;line-height:1.35;}'
-			. '@media (max-width:768px){.articles-grid{grid-template-columns:repeat(2,1fr);}.article-headline{font-size:24px;}.abh-header-loop-row:has(.iot-menu-left-open) .articles-nav-link{display:none;}}'
+			. '@media (max-width:768px){.articles-grid{grid-template-columns:repeat(2,1fr);}.article-headline{font-size:24px;}}'
 			. '@media (max-width:640px){.articles-row{overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;}.articles-row::-webkit-scrollbar{display:none;}.article-card{flex:none;width:260px;scroll-snap-align:start;}}'
 			. '@media (max-width:480px){.articles-grid{grid-template-columns:1fr;}}'
 			. '</style>' . "\n";
