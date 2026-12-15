@@ -3277,6 +3277,13 @@ function abh_conjure_terms_for_post( $post_id ) {
 	if ( isset( $term_cache[ $post_id ] ) ) {
 		return $term_cache[ $post_id ];
 	}
+	if ( function_exists( 'abh_conjure_pills_cached_terms' ) ) {
+		$cached = abh_conjure_pills_cached_terms( $post_id );
+		if ( is_array( $cached ) ) {
+			$term_cache[ $post_id ] = $cached;
+			return $cached;
+		}
+	}
 	$skip = array_fill_keys( abh_conjure_skip_terms(), true );
 	$terms = array();
 	foreach ( abh_conjure_editorial_terms( $post_id ) as $slug => $term ) {
@@ -3372,6 +3379,9 @@ function abh_conjure_terms_for_post( $post_id ) {
 	if ( $lang !== '' && $lang !== 'en' && ! $speaks_english ) {
 		$terms['nobody-speaks-english'] = 'nobody speaks english';
 	}
+	if ( function_exists( 'abh_conjure_pills_persist' ) ) {
+		abh_conjure_pills_persist( $post_id, $terms );
+	}
 	$term_cache[ $post_id ] = $terms;
 	return $terms;
 }
@@ -3457,6 +3467,9 @@ function abh_conjure_stack_moods( $post_ids ) {
 	$post_ids = array_values( array_filter( array_map( 'intval', (array) $post_ids ) ) );
 	$by_label = array();
 	$GLOBALS['abh_conjure_skip_tmdb_kw'] = true;
+	if ( function_exists( 'abh_conjure_pills_prime' ) ) {
+		abh_conjure_pills_prime( $post_ids );
+	}
 	foreach ( $post_ids as $pid ) {
 		foreach ( abh_conjure_terms_for_post( $pid ) as $slug => $term ) {
 			$label = abh_conjure_flavor_label( $term );
@@ -3770,6 +3783,22 @@ add_action(
 					}
 				)
 			);
+		}
+		if ( $moods && $rows && function_exists( 'abh_conjure_shelf_ids_with_pills' ) ) {
+			$hit_ids = abh_conjure_shelf_ids_with_pills( wp_list_pluck( $rows, 'movie_post_id' ), $moods );
+			if ( is_array( $hit_ids ) ) {
+				$hit = array_fill_keys( $hit_ids, true );
+				$rows = array_values(
+					array_filter(
+						$rows,
+						function ( $row ) use ( $hit ) {
+							return isset( $hit[ (int) $row->movie_post_id ] );
+						}
+					)
+				);
+			}
+		} elseif ( $rows && function_exists( 'abh_conjure_pills_prime' ) ) {
+			abh_conjure_pills_prime( wp_list_pluck( $rows, 'movie_post_id' ) );
 		}
 		$scored = array();
 		// Eligible shelf films that miss the selected vibes. Dice-only pad pool:

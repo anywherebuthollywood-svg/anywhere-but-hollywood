@@ -28,6 +28,7 @@ require_once __DIR__ . "/abh/library-store.php";
 require_once __DIR__ . "/abh/library.php";
 require_once __DIR__ . "/abh/first-run-prompts.php";
 require_once __DIR__ . "/abh/library-actions.php";
+require_once __DIR__ . "/abh/conjure-pills.php";
 require_once __DIR__ . "/abh/taste.php";
 require_once __DIR__ . "/abh/nav.php";
 require_once __DIR__ . "/abh/dark-mode.php";
