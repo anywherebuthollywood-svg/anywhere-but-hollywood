@@ -764,7 +764,7 @@ function abh_shelf_guest_picks_limit() {
 }
 
 function abh_shelf_guest_strip_limit() {
-	return function_exists( 'abh_home_recent_stack_film_slots' ) ? abh_home_recent_stack_film_slots() : 11;
+	return 11;
 }
 
 function abh_shelf_guest_home_day() {

@@ -586,7 +586,7 @@ add_action(
 			}
 		}
 		echo '<style id="abh-articles-css">'
-			. '.abh-front-editors{width:100%;margin:0 0 1.4rem;padding:1.1rem 0 1.25rem;border-top:1px solid #2a3a4a;border-bottom:1px solid #2a3a4a;}'
+			. '.abh-front-editors{width:100%;margin:0 0 1.1rem;padding:0 16px 1.1rem;box-sizing:border-box;border-bottom:1px solid #2a3a4a;}'
 			. '.articles-section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:12px;}'
 			. '.articles-section-label{margin:0;color:#F4C15A;font-size:13px;font-weight:500;letter-spacing:.3px;}'
 			. '.articles-see-all{color:#F4C15A;font-size:11px;text-decoration:none;}'

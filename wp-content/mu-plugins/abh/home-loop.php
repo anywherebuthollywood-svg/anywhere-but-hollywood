@@ -60,8 +60,12 @@ function abh_featured_page_per() {
 	return 16;
 }
 
+function abh_home_trio_slot_limit() {
+	return 8;
+}
+
 function abh_front_featured_strip_limit() {
-	return 6;
+	return abh_home_trio_slot_limit();
 }
 
 function abh_front_featured_strip_film_slots() {
@@ -454,7 +458,7 @@ add_shortcode( 'abh_blog_index', 'abh_blog_index_shortcode' );
  * Newest Someday Stack / Watched posters on the front page, above the writeup grid.
  */
 function abh_home_recent_stack_limit() {
-	return 12;
+	return abh_home_trio_slot_limit();
 }
 
 function abh_home_recent_stack_film_slots() {
@@ -831,6 +835,13 @@ h2.abh-front-section-label{
   padding:8px 0;
   border-top:1px solid rgba(255,255,255,.06);
 }
+.abh-front-page .abh-home-trio > .abh-front-featured > h2.abh-front-section-label,
+.abh-front-page .abh-home-trio > .abh-home-recent-stack > h2.abh-front-section-label,
+.abh-front-page .abh-home-trio > .abh-home-recent-saw > h2.abh-front-section-label{
+  margin-top:0;
+  padding:6px 0 10px;
+  border-top:0;
+}
 @media (max-width:640px){
 .abh-front-page .abh-front-featured > h2.abh-front-section-label,
 .abh-front-page .abh-home-recent-stack > h2.abh-front-section-label,
@@ -994,6 +1005,16 @@ function abh_home_recent_stack_markup( $user_id = 0 ) {
 
 function abh_home_recent_saw_markup( $user_id = 0 ) {
 	return abh_home_recent_strip_markup( 'saw', $user_id );
+}
+
+function abh_home_trio_markup( $user_id = 0 ) {
+	$featured = function_exists( 'abh_home_featured_strip_markup' ) ? abh_home_featured_strip_markup() : '';
+	$someday  = abh_home_recent_stack_markup( $user_id );
+	$saw      = abh_home_recent_saw_markup( $user_id );
+	if ( $featured === '' && $someday === '' && $saw === '' ) {
+		return '';
+	}
+	return '<div class="abh-home-trio">' . $featured . $someday . $saw . '</div>';
 }
 
 function abh_home_pinboard_has_placed( $user_id = 0 ) {
@@ -1344,6 +1365,7 @@ html,body.abh-front-page,body.abh-featured-page{overflow-x:clip;}
 .abh-front-page.blog main.abh-front-main,
 .abh-front-page main.abh-front-main{display:block!important;width:100%!important;max-width:100%!important;float:none!important;clear:both;}
 .abh-front-page .abh-shelf.is-home,
+.abh-front-page .abh-home-trio,
 .abh-front-page .abh-home-recent-stack,
 .abh-front-page .abh-home-recent-saw,
 .abh-front-page .abh-home-services,
@@ -1354,6 +1376,7 @@ html,body.abh-front-page,body.abh-featured-page{overflow-x:clip;}
 .abh-front-page .abh-front-writeups{width:100%!important;max-width:100%!important;flex:none!important;float:none!important;clear:both;}
 .abh-front-page .abh-shelf.is-home{display:block;}
 .abh-front-page main.abh-front-main{overflow-x:clip!important;overflow-y:visible!important;}
+.abh-front-page .abh-home-trio,
 .abh-front-page .abh-home-recent-stack,
 .abh-front-page .abh-home-recent-saw,
 .abh-front-page .abh-home-services,
@@ -1361,6 +1384,10 @@ html,body.abh-front-page,body.abh-featured-page{overflow-x:clip;}
 .abh-front-page .abh-front-featured,
 .abh-front-page .abh-front-editors,
 .abh-front-page .abh-featured-index{display:block!important;}
+.abh-front-page .abh-home-trio{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 20px;padding:0 16px 8px;box-sizing:border-box;}
+.abh-home-trio .abh-front-featured,
+.abh-home-trio .abh-home-recent-stack,
+.abh-home-trio .abh-home-recent-saw{min-width:0;margin:0;padding:0;}
 .abh-home-recent-stack,
 .abh-home-recent-saw,
 .abh-home-services,
@@ -1368,6 +1395,7 @@ html,body.abh-front-page,body.abh-featured-page{overflow-x:clip;}
 .abh-front-featured,
 .abh-front-editors,
 .abh-featured-index{position:relative;z-index:1;margin:0;padding:0 16px;box-sizing:border-box;}
+.abh-front-page .abh-front-editors{padding:0 16px 1.1rem;margin:0 0 .4rem;}
 .abh-front-page .abh-home-pinboard,
 .abh-featured-index{margin-bottom:22px;}
 .abh-home-recent-stack[hidden],
@@ -1428,7 +1456,11 @@ html[data-abh-theme="dark"] .abh-home-services-chip,html[data-abh-theme="dark"] 
   grid-template-columns:repeat(12,minmax(0,1fr));
   column-gap:12px;
 }
-.abh-home-featured-row{grid-template-columns:repeat(6,minmax(0,1fr))!important;}
+.abh-home-trio .abh-home-recent-row,
+.abh-home-trio .abh-home-featured-row{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:8px;
+}
 .abh-featured-writeups{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
 .abh-home-recent-row{gap:12px;}
 .abh-home-recent-cell{display:block;min-width:0;color:inherit;text-decoration:none;}
@@ -1487,47 +1519,9 @@ html[data-abh-theme="dark"] .abh-featured-pages span.page-numbers.dots,
 @media screen and (max-width:900px){
 html.abh-front-page,body.abh-front-page,.abh-front-page #page,.abh-front-page #page.site{overflow-x:clip;}
 .abh-front-page main.abh-front-main{overflow-x:clip!important;}
+.abh-front-page .abh-home-trio{grid-template-columns:1fr!important;gap:16px;}
 .abh-front-page .abh-home-row-hit{pointer-events:none;}
 .abh-front-page .abh-home-pinboard .abh-home-row-hit{pointer-events:auto;}
-.abh-front-page .abh-home-row-board{
-  min-width:0;
-  width:100%;
-  max-width:100%;
-  overflow-x:auto;
-  overflow-y:hidden;
-  -webkit-overflow-scrolling:touch;
-  scroll-snap-type:x mandatory;
-  overscroll-behavior-x:contain;
-  touch-action:pan-x pan-y;
-  pointer-events:auto;
-  scrollbar-width:thin;
-}
-.abh-front-page .abh-home-row-board > .abh-home-recent-row,
-.abh-front-page .abh-home-recent-sample > .abh-home-recent-row{
-  display:flex!important;
-  flex-wrap:nowrap!important;
-  align-items:flex-start;
-  grid-template-columns:none!important;
-  gap:10px;
-  width:max-content;
-  max-width:none;
-  min-width:0;
-  overflow:visible;
-  pointer-events:auto;
-  padding-bottom:0;
-}
-.abh-front-page .abh-home-recent-cell,
-.abh-front-page .abh-home-featured-row .abh-home-recent-cell{
-  flex-grow:0;
-  flex-shrink:0;
-  flex-basis:42vw;
-  width:42vw;
-  max-width:180px;
-  min-width:0;
-  scroll-snap-align:start;
-  pointer-events:auto;
-  touch-action:pan-x pan-y;
-}
 .abh-front-writeups,.abh-featured-writeups{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
 .abh-front-writeup{grid-column:auto;}
 }
