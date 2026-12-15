@@ -1458,7 +1458,7 @@ html[data-abh-theme="dark"] .abh-home-services-chip,html[data-abh-theme="dark"] 
 }
 .abh-home-trio .abh-home-recent-row,
 .abh-home-trio .abh-home-featured-row{
-  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
   gap:8px;
 }
 .abh-featured-writeups{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
