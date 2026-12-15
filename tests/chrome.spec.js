@@ -122,6 +122,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(modal).toBeVisible();
     await expect(page.locator('#abh-login-prompt')).toBeHidden();
     await expect(modal.locator('.abh-conjure')).toHaveClass(/is-locked/);
+    await expect(modal.locator('.abh-conjure-btn .abh-aperture-bloom')).toHaveCount(1);
     await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
     await expect(modal.locator('.abh-conjure-locked-preview')).toBeVisible();
     expect(await modal.locator('.abh-conjure-locked-preview .abh-conjure-pill').count()).toBeGreaterThan(7);
