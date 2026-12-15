@@ -5807,13 +5807,53 @@ function abh_shelf_groups_listed_providers( $groups, $keys = null ) {
 	return $out;
 }
 
-function abh_shelf_intl_has_listed( $intl ) {
+function abh_shelf_intl_listed_providers( $intl, $keys = null ) {
+	$out  = array();
+	$seen = array();
 	foreach ( (array) $intl as $block ) {
-		if ( abh_shelf_groups_listed_providers( isset( $block['groups'] ) ? $block['groups'] : array() ) ) {
-			return true;
+		foreach ( abh_shelf_groups_listed_providers( isset( $block['groups'] ) ? $block['groups'] : array(), $keys ) as $row ) {
+			$id   = isset( $row['id'] ) ? (int) $row['id'] : 0;
+			$name = isset( $row['name'] ) ? trim( (string) $row['name'] ) : '';
+			if ( $name === '' ) {
+				continue;
+			}
+			$sk = $id > 0 ? 'id:' . $id : 'n:' . strtolower( $name );
+			if ( isset( $seen[ $sk ] ) ) {
+				continue;
+			}
+			$seen[ $sk ] = true;
+			$out[]       = $row;
 		}
 	}
-	return false;
+	return $out;
+}
+
+function abh_shelf_intl_has_listed( $intl ) {
+	return (bool) abh_shelf_intl_listed_providers( $intl );
+}
+
+/**
+ * Stream chips first, then discs, with discs kept on the visible strip.
+ *
+ * @param array<int,array<string,mixed>> $stream
+ * @param array<int,array<string,mixed>> $discs
+ * @return array<int,array<string,mixed>>
+ */
+function abh_nextup_pack_chip_entries( $stream, $discs ) {
+	$stream = array_values( (array) $stream );
+	$discs  = array_values( (array) $discs );
+	$cap    = abh_nextup_icon_cap();
+	$disc_n = min( count( $discs ), $stream ? max( 1, $cap - 1 ) : $cap );
+	if ( $stream && $disc_n >= $cap ) {
+		$disc_n = $cap - 1;
+	}
+	$stream_n = max( 0, $cap - $disc_n );
+	return array_merge(
+		array_slice( $stream, 0, $stream_n ),
+		array_slice( $discs, 0, $disc_n ),
+		array_slice( $stream, $stream_n ),
+		array_slice( $discs, $disc_n )
+	);
 }
 
 function abh_nextup_catalog_label( $name ) {
@@ -6069,22 +6109,23 @@ function abh_nextup_mine_html( $movie_id, $tmdb, $mine_row, $has_svcs, $services
 		$view = abh_justwatch_view( $tmdb, '', '', '', false );
 	}
 	$groups      = isset( $view['groups'] ) ? $view['groups'] : array();
+	$intl        = isset( $view['intl'] ) ? $view['intl'] : array();
 	$home_rows   = abh_shelf_groups_listed_providers( $groups );
 	$stream_rows = abh_shelf_groups_listed_providers( $groups, abh_shelf_watch_stream_keys() );
 	$shop_rows   = abh_shelf_shop_rows_for_view( $view );
-	$abroad      = abh_shelf_intl_has_listed( isset( $view['intl'] ) ? $view['intl'] : array() );
+	$intl_stream = abh_shelf_intl_listed_providers( $intl, abh_shelf_watch_stream_keys() );
+	$abroad      = abh_shelf_intl_has_listed( $intl );
 	$on_mine     = $has_svcs && ! empty( $mine_row );
-	$class       = $on_mine ? 'is-on' : ( $home_rows ? 'is-off' : 'is-empty' );
 	$status      = '';
-	$entries     = array();
+	$stream      = array();
 	$chip_args   = array(
 		'linked'  => false,
 		'tip'     => __( 'Listed on %s', 'abh' ),
 		'catalog' => true,
 	);
 	if ( $on_mine ) {
-		$entries = array_merge(
-			$entries,
+		$stream = array_merge(
+			$stream,
 			abh_nextup_normalize_chip_entries(
 				$mine_row,
 				array(
@@ -6103,22 +6144,29 @@ function abh_nextup_mine_html( $movie_id, $tmdb, $mine_row, $has_svcs, $services
 		}
 		$more_shop = abh_nextup_rent_rows( $mine_rent_row, $shop_rows, $mine_ids );
 		if ( $more_shop ) {
-			$entries = array_merge( $entries, abh_nextup_normalize_chip_entries( $more_shop, $chip_args ) );
+			$stream = array_merge( $stream, abh_nextup_normalize_chip_entries( $more_shop, $chip_args ) );
 		}
-	} elseif ( $home_rows ) {
+	} elseif ( $stream_rows || $shop_rows || $home_rows ) {
 		if ( $stream_rows ) {
-			$entries = array_merge( $entries, abh_nextup_normalize_chip_entries( $stream_rows, $chip_args ) );
+			$stream = array_merge( $stream, abh_nextup_normalize_chip_entries( $stream_rows, $chip_args ) );
 		}
 		$rent_rows = abh_nextup_rent_rows( $mine_rent_row, $shop_rows, array() );
 		if ( $rent_rows ) {
-			$entries = array_merge( $entries, abh_nextup_normalize_chip_entries( $rent_rows, $chip_args ) );
+			$stream = array_merge( $stream, abh_nextup_normalize_chip_entries( $rent_rows, $chip_args ) );
 		}
-	} elseif ( $abroad ) {
-		$status = '<p class="abh-nextup-mine-status abh-nextup-mine-note abh-nextup-mine-note--more">' . esc_html__( 'Only streaming abroad', 'abh' ) . '</p>';
-	} else {
-		$status = '<p class="abh-nextup-mine-status abh-nextup-mine-note abh-nextup-mine-note--more">' . esc_html__( 'No subscription, rental, or purchase options listed in any country right now.', 'abh' ) . '</p>';
+	} elseif ( $intl_stream ) {
+		$stream = array_merge( $stream, abh_nextup_normalize_chip_entries( $intl_stream, $chip_args ) );
 	}
-	$entries   = array_merge( $entries, abh_nextup_disc_chip_entries( $movie_id ) );
+	$discs = abh_nextup_disc_chip_entries( $movie_id );
+	if ( ! $stream && ! $discs ) {
+		if ( $abroad ) {
+			$status = '<p class="abh-nextup-mine-status abh-nextup-mine-note abh-nextup-mine-note--more">' . esc_html__( 'Only streaming abroad', 'abh' ) . '</p>';
+		} else {
+			$status = '<p class="abh-nextup-mine-status abh-nextup-mine-note abh-nextup-mine-note--more">' . esc_html__( 'No subscription, rental, or purchase options listed in any country right now.', 'abh' ) . '</p>';
+		}
+	}
+	$entries   = abh_nextup_pack_chip_entries( $stream, $discs );
+	$class     = $on_mine ? 'is-on' : ( $entries ? 'is-off' : 'is-empty' );
 	$chip_html = abh_nextup_render_chip_entries( $entries, abh_nextup_icon_cap() );
 	$html      = '<div class="abh-nextup-mine ' . esc_attr( $class ) . '">';
 	$html     .= '<div class="abh-nextup-mine-stream">';
