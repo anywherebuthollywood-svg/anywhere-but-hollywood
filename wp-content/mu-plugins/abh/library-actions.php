@@ -2971,6 +2971,17 @@ function abh_conjure_persist_keywords( $post_id, $names ) {
 	return $names;
 }
 
+function abh_conjure_skip_remote_keywords() {
+	if ( ! empty( $GLOBALS['abh_conjure_skip_tmdb_kw'] ) ) {
+		return true;
+	}
+	if ( ! function_exists( 'wp_doing_ajax' ) || ! wp_doing_ajax() ) {
+		return false;
+	}
+	$action = isset( $_REQUEST['action'] ) ? (string) $_REQUEST['action'] : '';
+	return strpos( $action, 'abh_library_conjure' ) === 0;
+}
+
 function abh_conjure_keyword_list( $post_id ) {
 	$post_id = (int) $post_id;
 	if ( $post_id < 1 ) {
@@ -3011,7 +3022,7 @@ function abh_conjure_keyword_list( $post_id ) {
 		$resolved = true;
 	}
 	static $tmdb_keyword_fetches = 0;
-	if ( ! $resolved && empty( $GLOBALS['abh_conjure_skip_tmdb_kw'] ) && $tmdb_keyword_fetches < 25 && function_exists( 'abh_tmdb_get_json' ) ) {
+	if ( ! $resolved && ! abh_conjure_skip_remote_keywords() && $tmdb_keyword_fetches < 25 && function_exists( 'abh_tmdb_get_json' ) ) {
 		$tmdb_keyword_fetches++;
 		$data = abh_tmdb_get_json( 'movie/' . (int) $tmdb . '/keywords' );
 		if ( is_array( $data ) && function_exists( 'abh_tmdb_keyword_names' ) ) {
@@ -3621,6 +3632,7 @@ add_action(
 		if ( function_exists( 'abh_conjure_stack_ready' ) && ! abh_conjure_stack_ready() ) {
 			wp_send_json_success( array( 'items' => array(), 'total' => 0, 'locked' => true ) );
 		}
+		$GLOBALS['abh_conjure_skip_tmdb_kw'] = true;
 		global $wpdb;
 		$user_id = get_current_user_id();
 		$table   = function_exists( 'abh_library_table' ) ? abh_library_table() : $wpdb->prefix . 'abh_library';
@@ -4114,6 +4126,7 @@ add_action(
 		if ( ! is_user_logged_in() ) {
 			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
 		}
+		$GLOBALS['abh_conjure_skip_tmdb_kw'] = true;
 		global $wpdb;
 		$user_id = get_current_user_id();
 		$table   = function_exists( 'abh_library_table' ) ? abh_library_table() : $wpdb->prefix . 'abh_library';
