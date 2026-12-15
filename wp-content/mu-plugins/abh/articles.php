@@ -379,18 +379,19 @@ function abh_article_card_markup( $post ) {
 	$cover = abh_article_cover_url( $post->ID );
 	$date  = get_the_date( 'M j, Y', $post );
 	$html  = '<a class="article-card" href="' . esc_url( $url ) . '">';
-	if ( $cover !== '' ) {
-		$html .= '<img class="article-card-image" src="' . esc_url( $cover ) . '" alt="" loading="lazy" />';
-	} else {
-		$html .= '<span class="article-card-image article-card-image-ph" aria-hidden="true"></span>';
-	}
 	$html .= '<span class="article-card-body">';
 	if ( $tag !== '' ) {
 		$html .= '<span class="article-card-tag">' . esc_html( $tag ) . '</span>';
 	}
 	$html .= '<span class="article-card-title">' . esc_html( get_the_title( $post ) ) . '</span>';
 	$html .= '<span class="article-card-date">' . esc_html( $date ) . '</span>';
-	$html .= '</span></a>';
+	$html .= '</span>';
+	if ( $cover !== '' ) {
+		$html .= '<img class="article-card-image" src="' . esc_url( $cover ) . '" alt="" loading="lazy" />';
+	} else {
+		$html .= '<span class="article-card-image article-card-image-ph" aria-hidden="true"></span>';
+	}
+	$html .= '</a>';
 	return $html;
 }
 
@@ -686,9 +687,9 @@ add_action(
 			. '.abh-front-editors.is-n1 .article-card-title{font-size:18px;-webkit-line-clamp:3;}'
 			. '.abh-front-editors.is-n2 .article-card-image{height:200px;}'
 			. '.article-card-image-ph,.article-hero-ph{background:linear-gradient(135deg,#1a2a34,#243040 55%,#1c2834);}'
-			. '.article-card-body{display:flex;flex-direction:column;padding:12px 14px;}'
+			. '.article-card-body{display:flex;flex-direction:column;padding:12px 14px 10px;}'
 			. '.article-card-tag{font-size:10px;color:#F4C15A;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}'
-			. '.article-card-title{font-size:14px;font-weight:500;color:#d8dde3;line-height:1.4;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}'
+			. '.article-card-title{font-size:14px;font-weight:500;color:#d8dde3;line-height:1.4;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}'
 			. '.article-card:hover .article-card-title,.article-card:focus-visible .article-card-title{color:#F4C15A;}'
 			. '.article-card-date{font-size:11px;color:#556677;}'
 			. '.abh-articles-page .abh-library-loop-head{padding-bottom:8px;}'

@@ -3028,6 +3028,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-conjure-shelf .abh-shelf.is-home.is-picks{
 	padding:0 16px;
 	background:none;
+	margin-bottom:calc(var(--abh-picks-btn, 48px) + 10px);
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-home-rail,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-home-rail,
@@ -3229,8 +3230,8 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
 	#abh-picks-modal .abh-shelf.is-home.is-picks,
 	.abh-conjure-shelf .abh-shelf.is-home.is-picks{
-		/* Keep Featured clear of the hanging bump without inflating the rail. */
-		margin-bottom:calc(var(--abh-picks-btn, 56px) - 8px);
+		/* Keep From the editors clear of the hanging bump. */
+		margin-bottom:calc(var(--abh-picks-btn, 56px) + 10px);
 	}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
