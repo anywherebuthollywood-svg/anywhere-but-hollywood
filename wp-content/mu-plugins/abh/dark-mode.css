@@ -1909,6 +1909,28 @@ html[data-abh-theme="dark"] .entry-content a {
   color: var(--abh-gold) !important;
 }
 
+html[data-abh-theme="dark"] .entry-content a.articles-see-all,
+html[data-abh-theme="dark"] .entry-content a.articles-see-all:link,
+html[data-abh-theme="dark"] .entry-content a.articles-see-all:visited,
+html[data-abh-theme="dark"] .entry-content a.abh-front-section-link,
+html[data-abh-theme="dark"] .entry-content a.abh-front-section-link:link,
+html[data-abh-theme="dark"] .entry-content a.abh-front-section-link:visited {
+  color: #9aa8b3 !important;
+}
+
+html[data-abh-theme="dark"] .entry-content a.articles-see-all:hover,
+html[data-abh-theme="dark"] .entry-content a.articles-see-all:focus-visible,
+html[data-abh-theme="dark"] .entry-content a.abh-front-section-link:hover,
+html[data-abh-theme="dark"] .entry-content a.abh-front-section-link:focus-visible,
+html[data-abh-theme="dark"] h2.abh-front-section-label:hover .abh-front-section-link {
+  color: #F4C15A !important;
+}
+
+html[data-abh-theme="dark"] h2.articles-section-label,
+html[data-abh-theme="dark"] .articles-section-label {
+  color: #9aa8b3 !important;
+}
+
 html[data-abh-theme="dark"] .entry-content .abh-library-loop-nav a.is-current,
 html[data-abh-theme="dark"] .entry-content .abh-library-loop-nav a.is-current:link,
 html[data-abh-theme="dark"] .entry-content .abh-library-loop-nav a.is-current:visited,
