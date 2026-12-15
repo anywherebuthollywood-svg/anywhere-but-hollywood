@@ -1247,23 +1247,7 @@ function abh_loop_nav_markup( $args = array() ) {
 	$arts   = function_exists( 'abh_articles_url' ) ? abh_articles_url() : home_url( '/articles/' );
 	$html  .= $item( 'abh-loop-nav-articles', $arts, __( 'Articles', 'abh' ), $is( 'articles' ) );
 	$html .= '</span>';
-	$html .= '</span>';
-	$personal_on    = $is( 'someday' ) || $is( 'saw' ) || $is( 'services' ) || $is( 'calendar' ) || $is( 'pinboard' );
-	$personal_label = __( 'Library', 'abh' );
-	if ( $is( 'someday' ) ) {
-		$personal_label = __( 'Someday', 'abh' );
-	} elseif ( $is( 'saw' ) ) {
-		$personal_label = __( 'Saw it', 'abh' );
-	} elseif ( $is( 'services' ) ) {
-		$personal_label = __( 'Services', 'abh' );
-	} elseif ( $is( 'calendar' ) ) {
-		$personal_label = __( 'Calendar', 'abh' );
-	} elseif ( $is( 'pinboard' ) ) {
-		$personal_label = __( 'Pinboard', 'abh' );
-	}
 	$html .= '<span class="nav-divider" aria-hidden="true"></span>';
-	$html .= '<details class="nav-personal-menu' . ( $personal_on ? ' is-current' : '' ) . '">';
-	$html .= '<summary class="nav-personal-toggle"><span class="nav-personal-toggle-label">' . esc_html( $personal_label ) . '</span></summary>';
 	$html .= '<span class="nav-personal">';
 	$html .= $item( 'abh-loop-nav-someday', $someday, __( 'Someday Stack', 'abh' ), $is( 'someday' ), '', true, __( 'Someday', 'abh' ), $someday_n, 'is-gold' );
 	$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ), '', true, '', $saw_n, 'is-muted' );
@@ -1273,7 +1257,8 @@ function abh_loop_nav_markup( $args = array() ) {
 	$cal_n = isset( $counts['calendar'] ) ? (int) $counts['calendar'] : 0;
 	$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true, '', $cal_n );
 	$html .= $item( 'abh-loop-nav-pinboard', $pin, __( 'Pinboard', 'abh' ), $is( 'pinboard' ), '', true );
-	$html .= '</span></details>';
+	$html .= '</span>';
+	$html .= '</span>';
 	$html .= '</nav>';
 	return $html;
 }
@@ -1367,37 +1352,6 @@ function abh_library_loop_head_css() {
 		. $nav . '{overflow:hidden;align-items:center!important;gap:10px;}'
 		. $nav . ' .abh-loop-nav-scroll{display:flex;flex:1 1 auto;min-width:0;align-items:center;gap:20px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
 		. $nav . ' .abh-loop-nav-scroll::-webkit-scrollbar{display:none;}'
-		. '}'
-		// Wide screens keep the personal shelves in a row. A closed <details>
-		// would hide them, so the summary stays off and the row stays painted.
-		. '@media (min-width:769px){'
-		. $nav . ' .nav-personal-menu{display:block;width:100%;margin:0;padding:0;border:0;background:transparent;}'
-		. $nav . ' .nav-personal-menu>summary{display:none!important;}'
-		. $nav . ' .nav-personal-menu::details-content{content-visibility:visible;display:contents;}'
-		. $nav . ' .nav-personal-menu:not([open])>.nav-personal{display:flex!important;}'
-		. '}'
-		// Phones: editorial stays in the row, and the personal shelves fold into
-		// one menu so the row does not have to scroll to reach them.
-		. '@media (max-width:768px){'
-		. $nav . '{overflow:visible;flex-wrap:nowrap;align-items:center!important;}'
-		. $nav . ' .abh-loop-nav-scroll{flex:0 1 auto;width:auto;max-width:100%;min-width:0;}'
-		. $nav . ' .nav-personal-menu{position:relative;flex:0 0 auto;margin:0;min-width:0;}'
-		. $nav . ' .nav-personal-menu>summary{display:inline-flex;align-items:center;gap:6px;margin:0;padding:0 2px 4px;border:0;border-bottom:2px solid transparent;background:transparent;color:#667788;font-size:13px;font-weight:400;line-height:1.2;white-space:nowrap;list-style:none;cursor:pointer;}'
-		. $nav . ' .nav-personal-menu>summary::-webkit-details-marker{display:none;}'
-		. $nav . ' .nav-personal-menu>summary::after{content:"";width:7px;height:7px;margin-top:-4px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);}'
-		. $nav . ' .nav-personal-menu[open]>summary{color:#d8dde3;}'
-		. $nav . ' .nav-personal-menu[open]>summary::after{margin-top:2px;transform:rotate(225deg);}'
-		. $nav . ' .nav-personal-menu.is-current>summary,' . $nav . ' .nav-personal-menu.is-current>summary:hover,' . $nav . ' .nav-personal-menu.is-current>summary:focus-visible{color:#d8dde3!important;font-weight:500;border-bottom-color:#d8dde3;}'
-		. $nav . ' .nav-personal-menu .nav-personal{display:none;position:absolute;z-index:40;top:calc(100% + 8px);right:0;left:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;width:max-content;min-width:196px;max-width:min(280px,calc(100vw - 24px));margin:0;padding:6px 0;gap:0;background:#162129;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}'
-		. $nav . ' .nav-personal-menu[open]>.nav-personal{display:flex;}'
-		. $nav . ' .nav-personal-menu .nav-personal a,' . $nav . ' .nav-personal-menu .nav-personal a:link,' . $nav . ' .nav-personal-menu .nav-personal a:visited{display:flex!important;align-items:center;justify-content:flex-start;width:100%;height:auto;margin:0;padding:10px 14px!important;border:0!important;border-radius:0!important;background:transparent!important;color:#e8eff4!important;font-size:14px!important;font-weight:500!important;line-height:1.2;white-space:nowrap;}'
-		. $nav . ' .nav-personal-menu .nav-personal a:hover,' . $nav . ' .nav-personal-menu .nav-personal a:focus-visible{color:#F4C15A!important;background:transparent!important;outline:none;}'
-		. $nav . ' .nav-personal-menu .nav-personal a.is-current,' . $nav . ' .nav-personal-menu .nav-personal a.is-current:link,' . $nav . ' .nav-personal-menu .nav-personal a.is-current:visited,' . $nav . ' .nav-personal-menu .nav-personal a.is-current:hover,' . $nav . ' .nav-personal-menu .nav-personal a.is-current:focus-visible,' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"],' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"]:link,' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"]:visited,' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"]:hover,' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"]:focus-visible{color:#182533!important;background:#F4C15A!important;border:0!important;font-size:14px!important;font-weight:600!important;}'
-		. $nav . ' .nav-personal-menu .abh-loop-nav-long{display:inline!important;}'
-		. $nav . ' .nav-personal-menu .abh-loop-nav-short{display:none!important;}'
-		. $nav . ' .nav-personal-menu .tab-count{font-size:inherit;opacity:.72;}'
-		. 'html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a.is-current,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a.is-current:link,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a.is-current:visited,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a.is-current:hover,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"],html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"]:link,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"]:visited,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"]:hover,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a.is-current span,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-personal-menu .nav-personal a[aria-current="page"] span{color:#182533!important;background:#F4C15A!important;border:0!important;font-size:14px!important;font-weight:600!important;}'
-		. '.abh-library-loop-head:has(.nav-personal-menu[open]){position:relative;z-index:6;}'
 		. '}';
 }
 }
@@ -7764,7 +7718,7 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		wp_register_style( 'abh-library', false, array(), '7.15' );
+		wp_register_style( 'abh-library', false, array(), '7.14' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
