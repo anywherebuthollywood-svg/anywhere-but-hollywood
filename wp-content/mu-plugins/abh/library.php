@@ -3448,7 +3448,7 @@ function abh_stack_progression( $count = 0 ) {
 		$tooltip = __( 'Movie Magic', 'abh' );
 	} else {
 		$tooltip = sprintf(
-			/* translators: %s: films still needed to unlock Conjure */
+			/* translators: %s: films still needed to unlock Movie Magic */
 			__( 'Add %s more to unlock Movie Magic', 'abh' ),
 			number_format_i18n( max( 1, $remaining ) )
 		);
