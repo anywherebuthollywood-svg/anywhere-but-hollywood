@@ -1992,6 +1992,31 @@ body.admin-bar header#masthead{
     display: none;
   }
 }
+.abh-top-bar .abh-header-loop-nav{overflow:visible;}
+.abh-top-bar .abh-header-loop-nav .abh-loop-nav-scroll{display:flex;flex:1 1 auto;flex-direction:row;align-items:center;gap:2px;min-width:0;width:auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.abh-top-bar .abh-header-loop-nav .abh-loop-nav-scroll::-webkit-scrollbar{display:none;}
+.abh-top-bar .abh-header-loop-nav .nav-divider{display:none;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff{position:relative;flex:0 0 auto;margin-left:auto;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff>summary{display:inline-flex;align-items:center;gap:6px;height:32px;margin:0;padding:0 12px;border-radius:999px;background:transparent;color:#fff;font-size:.72rem;font-weight:700;line-height:1;white-space:nowrap;list-style:none;cursor:pointer;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff>summary::-webkit-details-marker{display:none;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff>summary::after{content:"";width:7px;height:7px;margin-top:-3px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff[open]>summary,
+.abh-top-bar .abh-header-loop-nav .nav-mystuff.is-current>summary{color:#182533;background:#F4C15A;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff[open]>summary::after{margin-top:2px;transform:rotate(225deg);}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel{display:none;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff[open]>.nav-mystuff-panel{display:flex;flex-direction:column;position:absolute;z-index:80;top:calc(100% + 8px);right:0;min-width:220px;margin:0;padding:6px 0;background:#162129;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff .nav-personal{display:flex;flex-direction:column;align-items:stretch;width:100%;margin:0;padding:0;border:0;background:transparent;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a,
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a:link,
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a:visited{display:flex!important;justify-content:flex-start;width:100%;height:auto;margin:0;padding:10px 14px;border-radius:0;background:transparent!important;color:#e8eff4!important;font-size:.85rem;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a.is-current,
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a[aria-current="page"]{color:#182533!important;background:#F4C15A!important;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff .abh-loop-nav-long{display:inline!important;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff .abh-loop-nav-short{display:none!important;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-who{gap:10px;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-avatar{width:32px;height:32px;border-radius:50%;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-who-copy{display:flex;flex-direction:column;align-items:flex-start;gap:2px;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-who-meta{font-size:11px;color:#8aa0ae;}
 CSS;
 		$handle = "magazinely-style";
 		if ( ! wp_style_is( $handle, "enqueued" ) && ! wp_style_is( $handle, "registered" ) ) {
@@ -2335,7 +2360,7 @@ jQuery(function ($) {
   // list are all <details> dropdowns. A click anywhere outside an open one folds
   // it away; clicks on its own trigger or rows are left to the browser and their
   // own handlers.
-  var abhDropdownSelector = "details.abh-browse-menu, details.abh-search-mode-menu, details.library-sort-menu, details.library-avail-menu, details.abh-watch-country-menu";
+  var abhDropdownSelector = "details.abh-browse-menu, details.abh-search-mode-menu, details.library-sort-menu, details.library-avail-menu, details.abh-watch-country-menu, details.nav-mystuff";
   $(document).on("click", function (e) {
     if ($(e.target).closest(abhDropdownSelector).length) return;
     $(abhDropdownSelector).filter("[open]").each(function () {
