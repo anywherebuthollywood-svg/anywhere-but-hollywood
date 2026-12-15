@@ -101,6 +101,7 @@ add_action(
 			}
 		}
 		abh_articles_seed_dummies();
+		abh_articles_assign_sample_covers();
 	},
 	20
 );
@@ -123,7 +124,89 @@ function abh_article_category_label( $post_id ) {
 
 function abh_article_cover_url( $post_id ) {
 	$url = get_the_post_thumbnail_url( (int) $post_id, 'large' );
-	return $url ? $url : '';
+	if ( $url ) {
+		return $url;
+	}
+	$sample = trim( (string) get_post_meta( (int) $post_id, 'abh_sample_cover', true ) );
+	return $sample !== '' ? $sample : '';
+}
+
+function abh_articles_movie_still_url( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return '';
+	}
+	$back = trim( (string) get_post_meta( $movie_id, 'cf_backdrop_url', true ) );
+	if ( $back !== '' ) {
+		return $back;
+	}
+	$path = trim( (string) get_post_meta( $movie_id, 'cf_backdrop_path', true ) );
+	if ( $path !== '' ) {
+		if ( strpos( $path, 'http://' ) === 0 || strpos( $path, 'https://' ) === 0 ) {
+			return $path;
+		}
+		if ( $path[0] !== '/' ) {
+			$path = '/' . $path;
+		}
+		return 'https://image.tmdb.org/t/p/w780' . $path;
+	}
+	return function_exists( 'abh_movie_catalog_poster_url' ) ? (string) abh_movie_catalog_poster_url( $movie_id ) : '';
+}
+
+function abh_articles_sample_still_urls( $n = 8 ) {
+	$n = max( 1, (int) $n );
+	$q = new WP_Query(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'posts_per_page' => 60,
+			'orderby'        => 'date',
+			'order'          => 'DESC',
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	$urls = array();
+	foreach ( (array) $q->posts as $id ) {
+		$url = abh_articles_movie_still_url( (int) $id );
+		if ( $url === '' || in_array( $url, $urls, true ) ) {
+			continue;
+		}
+		$urls[] = $url;
+		if ( count( $urls ) >= $n ) {
+			break;
+		}
+	}
+	return $urls;
+}
+
+function abh_articles_assign_sample_covers() {
+	if ( get_option( 'abh_articles_covers_v' ) === '1' ) {
+		return;
+	}
+	$urls = abh_articles_sample_still_urls( 8 );
+	if ( ! $urls ) {
+		return;
+	}
+	$q = new WP_Query(
+		array(
+			'post_type'      => abh_article_post_type(),
+			'post_status'    => 'any',
+			'posts_per_page' => 50,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	$i = 0;
+	foreach ( (array) $q->posts as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 || get_post_thumbnail_id( $id ) ) {
+			continue;
+		}
+		update_post_meta( $id, 'abh_sample_cover', $urls[ $i % count( $urls ) ] );
+		$i++;
+	}
+	update_option( 'abh_articles_covers_v', '1', false );
 }
 
 function abh_articles_query( $args = array() ) {
@@ -262,6 +345,8 @@ function abh_articles_seed_dummies() {
 		}
 	}
 	update_option( 'abh_articles_seeded', '1', false );
+	delete_option( 'abh_articles_covers_v' );
+	abh_articles_assign_sample_covers();
 }
 
 function abh_article_link_films_in_html( $html, $film_ids ) {
@@ -594,7 +679,7 @@ add_action(
 			. '.articles-row{display:flex;gap:12px;}'
 			. '.article-card{flex:1;min-width:0;display:flex;flex-direction:column;background:#1a2332;border:1px solid #2a3a4a;border-radius:8px;overflow:hidden;text-decoration:none;color:inherit;transition:border-color .2s,transform .15s;}'
 			. '.article-card:hover{border-color:rgba(244,193,90,.3);transform:translateY(-2px);}'
-			. '.article-card-image{display:block;width:100%;height:140px;object-fit:cover;background:#243040;}'
+			. '.article-card-image{display:block;width:100%;height:168px;object-fit:cover;object-position:center;background:#243040;}'
 			. '.article-card-image-ph,.article-hero-ph{background:linear-gradient(135deg,#1a2a34,#243040 55%,#1c2834);}'
 			. '.article-card-body{display:flex;flex-direction:column;padding:12px 14px;}'
 			. '.article-card-tag{font-size:10px;color:#F4C15A;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}'
