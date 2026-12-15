@@ -1395,6 +1395,7 @@ function abh_library_loop_head_css() {
 		. '.abh-front-page .abh-home-pinboard > ' . $head . ' > .abh-front-section-title{'
 		. 'position:static!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;overflow:visible!important;clip:unset!important;clip-path:none!important;white-space:nowrap;color:#9aa8b3;font-family:"DM Sans",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.2;}'
 		. $later . ' > .abh-front-section-title .abh-front-section-link{display:inline;color:inherit!important;text-decoration:none;}'
+		. $later . ' > .abh-front-section-title .abh-front-section-link:hover,' . $later . ' > .abh-front-section-title .abh-front-section-link:focus-visible{color:#F4C15A!important;}'
 		. $later . ' .abh-library-loop-nav{display:none!important;}'
 		. '}'
 		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding:0 0 14px;border-top:none;position:relative;}'

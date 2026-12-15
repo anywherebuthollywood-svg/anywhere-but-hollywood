@@ -2584,7 +2584,7 @@ a.abh-shelf-mine-chip:focus{
   height:auto;
   margin:0;
   padding:0 0 14px;
-  color:#F4C15A!important;
+  color:#9aa8b3!important;
   font-family:"DM Sans",system-ui,sans-serif;
   font-size:15px;
   font-weight:600;
@@ -2623,7 +2623,7 @@ a.abh-shelf-mine-chip:focus{
   outline:none;
 }
 html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
-  color:#F4C15A!important;
+  color:#9aa8b3!important;
   background:transparent;
 }
 .abh-shelf.is-picks{--abh-vhs-w:240px;--abh-vhs-h:360px;--abh-vhs-d:0px;--abh-picks-top:12px;--abh-picks-btn:48px;--abh-picks-bump-pad:10px;--abh-picks-bump-pad-x:14px;--abh-picks-pair-pull:0px;--abh-picks-side-scale:.75;--abh-picks-side-x:.8;--abh-picks-far-scale:.58;--abh-picks-far-x:1.26;}
