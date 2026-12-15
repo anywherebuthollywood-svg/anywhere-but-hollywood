@@ -10484,6 +10484,7 @@ function abhConjureBind(wrap, opts) {
   }
   var hubRiseTimer = 0;
   var hubBlinkTimer = 0;
+  var hubBloomTimer = 0;
   function finishHubFlight() {
     if (hubFlightTimer) {
       clearTimeout(hubFlightTimer);
@@ -10505,6 +10506,10 @@ function abhConjureBind(wrap, opts) {
       clearTimeout(hubBlinkTimer);
       hubBlinkTimer = 0;
     }
+    if (hubBloomTimer) {
+      clearTimeout(hubBloomTimer);
+      hubBloomTimer = 0;
+    }
     wrap.classList.remove("is-iris-blink");
   }
 
@@ -10516,7 +10521,7 @@ function abhConjureBind(wrap, opts) {
 
   function playRevealedIrisThenBloom() {
     if (!wrap.classList.contains("is-revealed")) return;
-    if (wrap.classList.contains("is-iris-blink") || wrap.classList.contains("is-bloom-cycle")) return;
+    if (wrap.classList.contains("is-iris-blink") || wrap.classList.contains("is-bloom-cycle") || hubBloomTimer) return;
     if (reduceMotion) {
       startRevealedBloom();
       return;
@@ -10539,7 +10544,10 @@ function abhConjureBind(wrap, opts) {
       }
       if (!wrap.classList.contains("is-revealed")) return;
       wrap.classList.remove("is-iris-blink");
-      startRevealedBloom();
+      hubBloomTimer = setTimeout(function () {
+        hubBloomTimer = 0;
+        startRevealedBloom();
+      }, 6000);
     };
     var onBlink = function (e) {
       if (e && e.target !== strip) return;
@@ -11853,7 +11861,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="101" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Movie Magic results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="102" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Movie Magic results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -11878,7 +11886,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="110">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="111">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
