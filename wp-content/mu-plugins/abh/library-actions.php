@@ -11965,14 +11965,14 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="114">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="115">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
-#abh-conjure-modal .abh-conjure-modal-card:has(.abh-conjure.is-revealed){height:auto;justify-content:flex-start;padding:36px 40px 16px;}
+#abh-conjure-modal .abh-conjure-modal-card:has(.abh-conjure.is-revealed){height:auto;justify-content:flex-start;padding:32px 40px 44px;}
 #abh-conjure-modal .abh-conjure-modal-stage:has(.abh-conjure.is-revealed){flex:0 0 auto;padding-top:0;}
 #abh-conjure-modal .abh-conjure.is-revealed{flex:0 0 auto;}
-#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-cloud{margin-bottom:8px;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-cloud{margin-bottom:-20px;}
 #abh-conjure-modal .abh-conjure-modal-card:focus{outline:none;}
 #abh-conjure-modal .abh-conjure-modal-close{position:absolute;top:10px;right:10px;z-index:3;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
 #abh-conjure-modal .abh-conjure-modal-close:hover,#abh-conjure-modal .abh-conjure-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
@@ -12185,7 +12185,7 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-dots .dot:focus-visible{outline:2px solid #F4C15A;outline-offset:-4px;border-radius:50%;}
 @media (prefers-reduced-motion:reduce){#abh-conjure-modal .abh-conjure-results{scroll-behavior:auto;}}
 #abh-conjure-modal .abh-conjure-modal-card{width:100%;height:auto;max-height:calc(100dvh - 16px);padding:12px 16px 16px;overflow:auto;justify-content:flex-start;}
-#abh-conjure-modal .abh-conjure-modal-card:has(.abh-conjure.is-revealed){padding:28px 16px 12px;}
+#abh-conjure-modal .abh-conjure-modal-card:has(.abh-conjure.is-revealed){padding:28px 16px 36px;}
 #abh-conjure-modal .abh-conjure-modal-close{position:fixed;top:16px;right:16px;z-index:100092;margin:0;}
 #abh-conjure-modal .abh-conjure-modal-stage{flex:none;display:block;height:auto;padding:0;align-items:stretch;}
 #abh-conjure-modal .abh-conjure{flex:none;min-height:0;}
