@@ -1248,8 +1248,17 @@ function abh_loop_nav_markup( $args = array() ) {
 	$html  .= $item( 'abh-loop-nav-articles', $arts, __( 'Articles', 'abh' ), $is( 'articles' ) );
 	$html .= '</span>';
 	$html .= '</span>';
-	$personal_on = $is( 'someday' ) || $is( 'saw' ) || $is( 'services' ) || $is( 'calendar' ) || $is( 'pinboard' );
-	$who         = '';
+	$on_collection = function_exists( 'abh_library_is_collection_view' ) && abh_library_is_collection_view();
+	$on_missing    = function_exists( 'abh_library_is_missing_view' ) && abh_library_is_missing_view();
+	$on_profile    = false;
+	$profile       = '';
+	$due_count     = 0;
+	$due_label     = '';
+	$due_url       = '';
+	$account       = '';
+	$admin_html    = '';
+	$signout       = '';
+	$who           = '';
 	if ( $guest ) {
 		$who = '<a class="nav-mystuff-who" href="' . esc_url( $join ) . '"' . $gate . '>' . esc_html__( 'Join free', 'abh' ) . '</a>';
 	} else {
@@ -1263,16 +1272,68 @@ function abh_loop_nav_markup( $args = array() ) {
 				$name = (string) $user->user_login;
 			}
 			$profile = function_exists( 'abh_profile_url' ) ? abh_profile_url( $user ) : '';
+			if ( function_exists( 'abh_profile_is_request' ) && abh_profile_is_request() && function_exists( 'abh_profile_queried_user' ) && function_exists( 'abh_profile_is_owner' ) ) {
+				$on_profile = abh_profile_is_owner( abh_profile_queried_user() );
+			}
 			if ( $profile !== '' ) {
 				$who  = '<a class="nav-mystuff-who" href="' . esc_url( $profile ) . '">';
 				$who .= get_avatar( $user->ID, 32, '', $name, array( 'class' => 'nav-mystuff-avatar' ) );
-				$who .= '<span class="nav-mystuff-who-copy"><span class="nav-mystuff-who-name">' . esc_html( $name ) . '</span>';
-				$who .= '<span class="nav-mystuff-who-meta">' . esc_html__( 'Profile', 'abh' ) . '</span></span></a>';
+				$who .= '<span class="nav-mystuff-who-copy"><span class="nav-mystuff-who-name">' . esc_html( $name ) . '</span></span></a>';
 			}
+			if ( function_exists( 'abh_library_due_watch_count' ) ) {
+				$due_count = (int) abh_library_due_watch_count( (int) $user->ID );
+			}
+			if ( $due_count > 0 && function_exists( 'abh_library_calendar_month_url' ) ) {
+				$today     = wp_date( 'Y-m-d' );
+				$due_label = $due_count === 1
+					? __( 'Scheduled today', 'abh' )
+					: sprintf(
+						/* translators: %s: number of watches scheduled for today */
+						__( 'Scheduled today · %s', 'abh' ),
+						number_format_i18n( $due_count )
+					);
+				$due_url = abh_library_calendar_month_url( substr( $today, 0, 7 ) ) . '#day-' . rawurlencode( $today );
+			}
+			$account = '<span class="nav-mystuff-account">';
+			if ( function_exists( 'abh_collection_enabled' ) && abh_collection_enabled() ) {
+				if ( function_exists( 'abh_collection_url' ) ) {
+					$account .= $item( 'abh-loop-nav-collection', abh_collection_url(), __( 'Collection', 'abh' ), $on_collection );
+				}
+				if ( function_exists( 'abh_missing_editions_url' ) ) {
+					$account .= $item( 'abh-loop-nav-missing', abh_missing_editions_url(), __( 'Missing editions', 'abh' ), $on_missing );
+				}
+			}
+			if ( $due_count > 0 && $due_url !== '' ) {
+				$account .= '<a class="nav-mystuff-due" href="' . esc_url( $due_url ) . '">' . esc_html( $due_label ) . '</a>';
+			}
+			$journal_url = function_exists( 'abh_library_journal_url' ) ? abh_library_journal_url() : '';
+			if ( $journal_url !== '' ) {
+				$account .= $item( 'abh-loop-nav-journal', $journal_url, __( 'Journal', 'abh' ), $is_journal );
+			}
+			if ( $profile !== '' ) {
+				$account .= $item( 'abh-loop-nav-profile', $profile, __( 'Profile', 'abh' ), $on_profile );
+			}
+			$account .= '</span>';
+			if ( function_exists( 'abh_user_can_use_wp_admin' ) && abh_user_can_use_wp_admin() && function_exists( 'abh_nav_admin_links' ) ) {
+				$admin_links = abh_nav_admin_links();
+				if ( $admin_links ) {
+					$admin_html = '<span class="nav-mystuff-admin">';
+					foreach ( $admin_links as $link ) {
+						$admin_html .= '<a href="' . esc_url( $link['url'] ) . '">' . esc_html( $link['label'] ) . '</a>';
+					}
+					$admin_html .= '</span>';
+				}
+			}
+			$signout = '<a class="nav-mystuff-signout" href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Sign out', 'abh' ) . '</a>';
 		}
 	}
-	$html .= '<details class="nav-mystuff' . ( $personal_on ? ' is-current' : '' ) . '">';
-	$html .= '<summary class="nav-mystuff-toggle">' . esc_html__( 'My Stuff', 'abh' ) . '</summary>';
+	$personal_on = $is( 'someday' ) || $is( 'saw' ) || $is( 'services' ) || $is( 'calendar' ) || $is( 'pinboard' ) || $is_journal || $on_collection || $on_missing || $on_profile;
+	$summary     = esc_html__( 'My Stuff', 'abh' );
+	if ( $due_count > 0 ) {
+		$summary .= '<span class="nav-mystuff-alert">' . esc_html( $due_count > 9 ? '9+' : (string) $due_count ) . '</span>';
+	}
+	$html .= '<details class="nav-mystuff' . ( $personal_on ? ' is-current' : '' ) . ( $due_count > 0 ? ' has-due' : '' ) . '">';
+	$html .= '<summary class="nav-mystuff-toggle">' . $summary . '</summary>';
 	$html .= '<span class="nav-mystuff-panel">';
 	$html .= $who;
 	$html .= '<span class="nav-personal">';
@@ -1284,7 +1345,11 @@ function abh_loop_nav_markup( $args = array() ) {
 	$cal_n = isset( $counts['calendar'] ) ? (int) $counts['calendar'] : 0;
 	$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true, '', $cal_n );
 	$html .= $item( 'abh-loop-nav-pinboard', $pin, __( 'Pinboard', 'abh' ), $is( 'pinboard' ), '', true );
-	$html .= '</span></span></details>';
+	$html .= '</span>';
+	$html .= $account;
+	$html .= $admin_html;
+	$html .= $signout;
+	$html .= '</span></details>';
 	$html .= '</nav>';
 	return $html;
 }
@@ -1394,7 +1459,7 @@ function abh_library_loop_head_css() {
 		. $nav . ' .nav-mystuff[open]>summary{background:#182533;color:#F4C15A;box-shadow:inset 0 0 0 1.5px #F4C15A;}'
 		. $nav . ' .nav-mystuff[open]>summary::after{margin:3px 1px 0 0;transform:rotate(225deg);}'
 		. $nav . ' .nav-mystuff-panel{display:none;}'
-		. $nav . ' .nav-mystuff[open]>.nav-mystuff-panel{display:flex;flex-direction:column;position:absolute;z-index:40;top:calc(100% + 8px);right:0;left:auto;width:max-content;min-width:220px;max-width:min(280px,calc(100vw - 24px));margin:0;padding:6px 0;background:#162129;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}'
+		. $nav . ' .nav-mystuff[open]>.nav-mystuff-panel{display:flex;flex-direction:column;position:absolute;z-index:40;top:calc(100% + 8px);right:0;left:auto;width:max-content;min-width:220px;max-width:min(280px,calc(100vw - 24px));max-height:min(70vh,520px);overflow-x:hidden;overflow-y:auto;margin:0;padding:6px 0;background:#162129;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}'
 		. $nav . ' .nav-mystuff .nav-personal{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;width:100%;gap:0;margin:0;padding:0;background:transparent;border:0;}'
 		. $nav . ' .nav-mystuff-panel a,' . $nav . ' .nav-mystuff-panel a:link,' . $nav . ' .nav-mystuff-panel a:visited{display:flex!important;align-items:center;justify-content:flex-start;width:100%;height:auto;margin:0;padding:10px 14px!important;border:0!important;border-radius:0!important;background:transparent!important;color:#e8eff4!important;font-size:14px!important;font-weight:500!important;line-height:1.2;text-decoration:none;white-space:nowrap;}'
 		. $nav . ' .nav-mystuff-panel a:hover,' . $nav . ' .nav-mystuff-panel a:focus-visible{color:#F4C15A!important;background:transparent!important;outline:none;}'
@@ -1403,6 +1468,12 @@ function abh_library_loop_head_css() {
 		. $nav . ' .nav-mystuff-who-copy{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;}'
 		. $nav . ' .nav-mystuff-who-name{font-size:14px;font-weight:600;color:#e8eff4;line-height:1.2;}'
 		. $nav . ' .nav-mystuff-who-meta{font-size:11px;font-weight:500;color:#8aa0ae;line-height:1.2;}'
+		. $nav . ' .nav-mystuff-account,' . $nav . ' .nav-mystuff-admin{display:flex;flex-direction:column;align-items:stretch;margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.08);}'
+		. $nav . ' .nav-mystuff-panel a.nav-mystuff-signout{margin-top:4px;border-top:1px solid rgba(255,255,255,.08)!important;color:#8aa0ae!important;}'
+		. $nav . ' .nav-mystuff-panel a.nav-mystuff-signout:hover,' . $nav . ' .nav-mystuff-panel a.nav-mystuff-signout:focus-visible{color:#F4C15A!important;}'
+		. $nav . ' .nav-mystuff-panel a.nav-mystuff-due,' . $nav . ' .nav-mystuff-panel a.nav-mystuff-due:link,' . $nav . ' .nav-mystuff-panel a.nav-mystuff-due:visited{color:#F4C15A!important;}'
+		. $nav . ' .nav-mystuff-alert{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;margin-left:2px;padding:0 4px;border-radius:999px;background:#182533;color:#F4C15A;font-size:10px;font-weight:800;line-height:1;}'
+		. $nav . ' .nav-mystuff[open]>summary .nav-mystuff-alert{background:#F4C15A;color:#182533;}'
 		. $nav . ' .nav-mystuff .abh-loop-nav-long{display:inline!important;}'
 		. $nav . ' .nav-mystuff .abh-loop-nav-short{display:none!important;}'
 		. $nav . ' .nav-mystuff .tab-count{font-size:inherit;opacity:.72;}'
@@ -7774,7 +7845,7 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		wp_register_style( 'abh-library', false, array(), '7.16' );
+		wp_register_style( 'abh-library', false, array(), '7.17' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}

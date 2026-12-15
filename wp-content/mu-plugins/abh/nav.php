@@ -669,9 +669,6 @@ function abh_render_header_top_bar() {
 		echo $nextup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
 	}
-	echo '<div class="header-account-area">';
-	abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' );
-	echo '</div>';
 	echo '</div>';
 	echo '</div>';
 	echo '<div class="abh-header-search-overlay" hidden>';
@@ -2005,7 +2002,12 @@ body.admin-bar header#masthead{
 .abh-top-bar .abh-header-loop-nav .nav-mystuff[open]>summary{background:#182533;color:#F4C15A;box-shadow:inset 0 0 0 1.5px #F4C15A;}
 .abh-top-bar .abh-header-loop-nav .nav-mystuff[open]>summary::after{margin:2px 1px 0 0;transform:rotate(225deg);}
 .abh-top-bar .abh-header-loop-nav .nav-mystuff-panel{display:none;}
-.abh-top-bar .abh-header-loop-nav .nav-mystuff[open]>.nav-mystuff-panel{display:flex;flex-direction:column;position:absolute;z-index:80;top:calc(100% + 8px);right:0;min-width:220px;margin:0;padding:6px 0;background:#162129;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff[open]>.nav-mystuff-panel{display:flex;flex-direction:column;position:absolute;z-index:80;top:calc(100% + 8px);right:0;min-width:220px;max-height:min(70vh,520px);overflow-y:auto;margin:0;padding:6px 0;background:#162129;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-account,
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-admin{display:flex;flex-direction:column;margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.08);}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a.nav-mystuff-signout{margin-top:4px;border-top:1px solid rgba(255,255,255,.08);color:#8aa0ae!important;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a.nav-mystuff-due{color:#F4C15A!important;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-alert{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#182533;color:#F4C15A;font-size:10px;font-weight:800;line-height:1;}
 .abh-top-bar .abh-header-loop-nav .nav-mystuff .nav-personal{display:flex;flex-direction:column;align-items:stretch;width:100%;margin:0;padding:0;border:0;background:transparent;}
 .abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a,
 .abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a:link,
