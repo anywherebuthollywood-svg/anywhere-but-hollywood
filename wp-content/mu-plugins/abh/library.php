@@ -1387,11 +1387,12 @@ function abh_library_loop_head_css() {
 		. $nav . ' .nav-editorial{flex:0 1 auto;width:auto;padding:0;background:transparent;border-bottom:0;}'
 		. $nav . ' .nav-divider{display:none;}'
 		. $nav . ' .nav-mystuff{position:relative;flex:0 0 auto;margin-left:auto;}'
-		. $nav . ' .nav-mystuff>summary{display:inline-flex;align-items:center;gap:6px;margin:0;padding:0 0 4px;border:0;border-bottom:2px solid transparent;background:transparent;color:rgba(244,193,90,.55);font-size:12px;font-weight:400;line-height:1.2;white-space:nowrap;list-style:none;cursor:pointer;}'
+		. $nav . ' .nav-mystuff>summary{display:inline-flex;align-items:center;gap:8px;margin:0;padding:7px 12px 7px 14px;border:0;border-radius:999px;background:#F4C15A;color:#182533;font-size:13px;font-weight:700;line-height:1;letter-spacing:.01em;white-space:nowrap;list-style:none;cursor:pointer;box-shadow:0 0 0 1px rgba(244,193,90,.4);}'
 		. $nav . ' .nav-mystuff>summary::-webkit-details-marker{display:none;}'
-		. $nav . ' .nav-mystuff>summary::after{content:"";width:7px;height:7px;margin-top:-4px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);}'
-		. $nav . ' .nav-mystuff[open]>summary,' . $nav . ' .nav-mystuff.is-current>summary{color:#F4C15A;font-weight:500;border-bottom-color:#F4C15A;}'
-		. $nav . ' .nav-mystuff[open]>summary::after{margin-top:2px;transform:rotate(225deg);}'
+		. $nav . ' .nav-mystuff>summary::after{content:"";width:6px;height:6px;margin:0 1px 3px 0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);}'
+		. $nav . ' .nav-mystuff>summary:hover,' . $nav . ' .nav-mystuff>summary:focus-visible{background:#FFE08A;color:#182533;outline:none;}'
+		. $nav . ' .nav-mystuff[open]>summary{background:#182533;color:#F4C15A;box-shadow:inset 0 0 0 1.5px #F4C15A;}'
+		. $nav . ' .nav-mystuff[open]>summary::after{margin:3px 1px 0 0;transform:rotate(225deg);}'
 		. $nav . ' .nav-mystuff-panel{display:none;}'
 		. $nav . ' .nav-mystuff[open]>.nav-mystuff-panel{display:flex;flex-direction:column;position:absolute;z-index:40;top:calc(100% + 8px);right:0;left:auto;width:max-content;min-width:220px;max-width:min(280px,calc(100vw - 24px));margin:0;padding:6px 0;background:#162129;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}'
 		. $nav . ' .nav-mystuff .nav-personal{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;width:100%;gap:0;margin:0;padding:0;background:transparent;border:0;}'
@@ -7773,7 +7774,7 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		wp_register_style( 'abh-library', false, array(), '7.15' );
+		wp_register_style( 'abh-library', false, array(), '7.16' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
