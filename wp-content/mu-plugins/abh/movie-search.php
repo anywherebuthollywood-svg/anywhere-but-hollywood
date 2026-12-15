@@ -243,13 +243,13 @@ add_action(
 .abh-movie-search-box.has-modes input[type="search"]{padding-left:8px;}
 .abh-movie-search input[type="search"]::-webkit-search-decoration,.abh-movie-search input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;}
 .abh-movie-search input[type="search"]::placeholder{color:#8aa0ac;font-weight:500;opacity:1;}
-.abh-movie-search-submit{position:absolute;right:4px;top:50%;transform:translateY(-50%);z-index:4;display:inline-flex!important;align-items:center;justify-content:center;width:36px!important;min-width:36px;height:36px!important;padding:0!important;font-size:0!important;line-height:0!important;color:#e2e8f0!important;overflow:visible;border-radius:999px!important;margin:0!important;border:0!important;background:#2A4657!important;font-weight:700!important;cursor:pointer;box-shadow:none!important;}
+.abh-movie-search-submit{position:absolute;right:4px;top:50%;transform:translateY(-50%);z-index:4;display:inline-flex!important;align-items:center;justify-content:center;width:36px!important;min-width:36px;height:36px!important;padding:0!important;font-size:0!important;line-height:0!important;color:#e2e8f0!important;overflow:visible;border-radius:999px!important;margin:0!important;border:0!important;background:transparent!important;font-weight:700!important;cursor:pointer;box-shadow:none!important;}
 .abh-movie-search-submit .abh-library-action-svg{display:block;width:26px;height:26px;overflow:visible;color:inherit;}
-.abh-movie-search-submit:hover,.abh-movie-search-submit:focus{color:#F4C15A!important;background:#1f3442!important;filter:none;outline:none;}
+.abh-movie-search-submit:hover,.abh-movie-search-submit:focus{color:#F4C15A!important;background:transparent!important;filter:none;outline:none;}
 /* Keep the hollow 1.7 stroke at full strength when empty — opacity used to
    grey the magnifier against the Someday/Saw count marks beside it. */
 .abh-movie-search-submit:disabled{opacity:1;cursor:not-allowed;filter:none;}
-.abh-movie-search-submit:disabled:hover,.abh-movie-search-submit:disabled:focus{color:#e2e8f0!important;background:#2A4657!important;}
+.abh-movie-search-submit:disabled:hover,.abh-movie-search-submit:disabled:focus{color:#e2e8f0!important;background:transparent!important;}
 .abh-movie-search-results{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:9999;margin:0;padding:6px 0;list-style:none;background:#1f3442;border:1px solid #C98C28;border-radius:16px;box-shadow:0 14px 32px rgba(0,0,0,.38);max-height:340px;overflow:auto;}
 /* The scope menu and the result list overlap. Whichever was opened last sits
    on top: an open scope menu rises over a result list already showing, and
@@ -303,7 +303,7 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-spin{width:18px;height:18px;}
 }
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.26' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.27' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}

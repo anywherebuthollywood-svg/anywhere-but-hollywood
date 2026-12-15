@@ -45,6 +45,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     await expect(mark.locator('circle')).toHaveAttribute('stroke', 'currentColor');
     await expect(submit.locator('.screen-reader-text')).toHaveText('Search');
     expect(await submit.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    expect(await submit.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/^(transparent|rgba\(0,\s*0,\s*0,\s*0\))$/);
     expect(await submit.evaluate((el) => getComputedStyle(el, '::before').content)).toMatch(/^(none|normal)?$/);
   });
 
