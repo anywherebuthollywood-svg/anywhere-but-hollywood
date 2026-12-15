@@ -18,6 +18,9 @@ get_header();
 			if ( function_exists( 'abh_home_featured_strip_markup' ) ) {
 				echo abh_home_featured_strip_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			}
+			if ( ! is_paged() && function_exists( 'abh_home_editors_row_markup' ) ) {
+				echo abh_home_editors_row_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			}
 			if ( ! is_paged() && function_exists( 'abh_home_recent_stack_markup' ) ) {
 				echo abh_home_recent_stack_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			}

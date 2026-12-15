@@ -111,6 +111,20 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expectLibraryNav(page, 'login');
   });
 
+  test('Articles sits in the header and the homepage editors row uses dummy copy', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.abh-wordmark-cluster .articles-nav-link')).toHaveText('Articles');
+    await expect(page.locator('.abh-front-editors')).toBeVisible();
+    await expect(page.locator('.abh-front-editors .article-card')).toHaveCount(3);
+    await page.locator('.abh-wordmark-cluster .articles-nav-link').click();
+    await expect(page).toHaveURL(/\/articles\/?$/);
+    await expect(page.locator('.abh-articles-archive-title')).toHaveText('Articles');
+    await expect(page.locator('.articles-grid .article-card').first()).toBeVisible();
+    await page.locator('.articles-grid .article-card').first().click();
+    await expect(page).toHaveURL(/\/articles\/[^/]+\/?$/);
+    await expect(page.locator('.article-body')).toContainText('Dummy copy for layout');
+  });
+
   test('guest Conjure opens a faded locked cloud', async ({ page }) => {
     await page.goto('/');
     const dock = page.locator('#abh-conjure-dock');

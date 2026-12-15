@@ -1344,6 +1344,7 @@ html,body.abh-front-page,body.abh-featured-page{overflow-x:clip;}
 .abh-front-page .abh-home-services,
 .abh-front-page .abh-home-pinboard,
 .abh-front-page .abh-front-featured,
+.abh-front-page .abh-front-editors,
 .abh-front-page .abh-featured-index,
 .abh-front-page .abh-front-writeups{width:100%!important;max-width:100%!important;flex:none!important;float:none!important;clear:both;}
 .abh-front-page .abh-shelf.is-home{display:block;}
@@ -1353,12 +1354,14 @@ html,body.abh-front-page,body.abh-featured-page{overflow-x:clip;}
 .abh-front-page .abh-home-services,
 .abh-front-page .abh-home-pinboard,
 .abh-front-page .abh-front-featured,
+.abh-front-page .abh-front-editors,
 .abh-front-page .abh-featured-index{display:block!important;}
 .abh-home-recent-stack,
 .abh-home-recent-saw,
 .abh-home-services,
 .abh-home-pinboard,
 .abh-front-featured,
+.abh-front-editors,
 .abh-featured-index{position:relative;z-index:1;margin:0;padding:0 16px;box-sizing:border-box;}
 .abh-front-page .abh-home-pinboard,
 .abh-featured-index{margin-bottom:22px;}

@@ -1277,6 +1277,10 @@ function abh_movie_page_body() {
 		}
 		$right_inner .= abh_recent_discussed_markup( defined( 'ABH_DISCUSS_RAIL_CARDS' ) ? (int) ABH_DISCUSS_RAIL_CARDS : 12, $rail_skip );
 	}
+	$articles_band = function_exists( 'abh_articles_about_film_markup' ) ? abh_articles_about_film_markup( (int) get_the_ID() ) : '';
+	if ( $articles_band !== '' ) {
+		$html .= $articles_band;
+	}
 	$watch_band = function_exists( 'abh_movie_page_watch_markup' ) ? abh_movie_page_watch_markup() : '';
 	$html      .= $watch_band;
 	if ( $left !== "" || $right_inner !== "" ) {
