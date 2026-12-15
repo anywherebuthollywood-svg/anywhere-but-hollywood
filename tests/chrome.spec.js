@@ -128,7 +128,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     const opacity = await modal.locator('.abh-conjure-locked-preview').evaluate((el) => getComputedStyle(el).opacity);
     expect(parseFloat(opacity)).toBeLessThan(0.75);
     await expect(modal.locator('.abh-conjure-locked-note')).toBeVisible();
-    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Conjure.')).toBeVisible();
+    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Movie Magic.')).toBeVisible();
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await expect(modal).toBeHidden();
   });
@@ -558,7 +558,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(nextUpDock.locator('.abh-dock-caption')).toHaveCount(0);
     await expect(page.locator('#abh-conjure-dock .abh-dock-caption')).toHaveCount(0);
     await expect(nextUpDock.locator('.abh-nextup-dock-open')).toHaveAttribute('aria-label', 'Next Up');
-    await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-open')).toHaveAttribute('aria-label', /Conjure|Someday Stack/);
+    await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-open')).toHaveAttribute('aria-label', /Movie Magic|Someday Stack/);
     await expect(page.locator('.top-header-wrapper .header-account-menu')).toHaveCount(0);
     await expect(page.locator('.abh-library-loop-head .header-account-menu')).toHaveCount(0);
     if (mobileNav(page)) {
@@ -1070,7 +1070,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await openWriteup(page);
     const progress = page.locator('.header-library-invite a.abh-conjure-stack-progress');
     const lockHint = (await progress.getAttribute('aria-label')) || '';
-    test.skip(/unlock Conjure/i.test(lockHint), 'Conjure is still locked for this member');
+    test.skip(/unlock Movie Magic/i.test(lockHint), 'Movie Magic is still locked for this member');
     const vibes = page.locator('.abh-movie-vibes .abh-conjure-pill');
     test.skip((await vibes.count()) < 1, 'this writeup has no vibe pills');
     const hinted = await vibes.evaluateAll((els) =>

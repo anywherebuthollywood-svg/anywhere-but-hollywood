@@ -1324,7 +1324,7 @@ test.describe('conjure', () => {
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure')).toHaveClass(/is-locked/);
-    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Conjure.')).toBeVisible();
+    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Movie Magic.')).toBeVisible();
     await expect(modal.locator('.abh-conjure-results')).toBeHidden();
     await expect(modal.getByText('Prior desk film')).toHaveCount(0);
     await expect(modal.locator('.abh-conjure-results .movie-tile')).toHaveCount(0);
@@ -1365,7 +1365,7 @@ test.describe('conjure', () => {
     await expectStackHints(progress, {
       tier: 'Explorer',
       tierKey: 'explorer',
-      teaser: '7 more to unlock Conjure',
+      teaser: '7 more to unlock Movie Magic',
     });
     await dock.locator('.abh-conjure-dock-open').click();
     const modal = page.locator('#abh-conjure-modal');
@@ -1374,7 +1374,7 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
     await expect(modal.locator('.abh-conjure-locked-preview')).toBeVisible();
     expect(await modal.locator('.abh-conjure-locked-preview .abh-conjure-pill').count()).toBeGreaterThan(7);
-    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Conjure.')).toBeVisible();
+    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Movie Magic.')).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(modal.locator('.abh-conjure-locked-preview')).toBeVisible();
     const spread = await modal.locator('.abh-conjure-locked-preview .abh-conjure-pill').evaluateAll((pills) => {

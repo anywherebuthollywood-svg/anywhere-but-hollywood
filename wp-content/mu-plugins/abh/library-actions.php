@@ -10446,7 +10446,7 @@ function abhConjureBind(wrap, opts) {
     }
     if (locked) {
       btn.disabled = true;
-      btn.setAttribute("aria-label", "Conjure locked");
+      btn.setAttribute("aria-label", "Movie Magic locked");
       btn.title = "Add ten films to your Someday Stack";
       return;
     }
@@ -11764,7 +11764,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="92" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="92" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Movie Magic results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -12051,7 +12051,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
 </style>
 <?php echo abh_conjure_dock_markup(); ?>
 <div id="abh-conjure-modal" hidden data-abh-conjure-skin="17">
-  <div class="abh-conjure-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-label="<?php echo esc_attr__( 'Conjure a pick', 'abh' ); ?>">
+  <div class="abh-conjure-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-label="<?php echo esc_attr__( 'Conjure a pick with Movie Magic', 'abh' ); ?>">
     <button type="button" class="abh-conjure-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
     <div class="abh-conjure-modal-stage">
       <?php echo abh_library_conjure_markup( $stack, array( 'shelf' => false, 'anchor' => false ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -12126,8 +12126,8 @@ body.abh-conjure-modal-open{overflow:hidden;}
     var openBtn = dockOpenBtn();
     if (openBtn) {
       var locked = dockRoot.classList.contains("is-locked");
-      var held = dockRoot.getAttribute("data-label-return") || "Return to Conjure results";
-      var fresh = dockRoot.getAttribute("data-label-open") || "Conjure a pick";
+      var held = dockRoot.getAttribute("data-label-return") || "Return to Movie Magic results";
+      var fresh = dockRoot.getAttribute("data-label-open") || "Movie Magic";
       var lockLabel = dockRoot.getAttribute("data-label-locked") || "Add ten films to your Someday Stack";
       openBtn.setAttribute("aria-label", locked ? lockLabel : (n ? held : fresh));
       openBtn.setAttribute("title", locked ? lockLabel : fresh);
@@ -12176,7 +12176,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     var card = cardEl();
     if (card) {
       card.setAttribute("aria-modal", "false");
-      card.setAttribute("aria-label", "Conjure results");
+      card.setAttribute("aria-label", "Movie Magic results");
     }
     if (dockRoot) {
       dockRoot.hidden = false;
@@ -12192,7 +12192,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     var card = cardEl();
     if (card) {
       card.setAttribute("aria-modal", "true");
-      card.setAttribute("aria-label", "Conjure a pick");
+      card.setAttribute("aria-label", "Conjure a pick with Movie Magic");
       card.focus();
     }
     var openBtn = dockOpenBtn();
@@ -12208,7 +12208,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     var card = cardEl();
     if (card) {
       card.setAttribute("aria-modal", "true");
-      card.setAttribute("aria-label", "Conjure a pick");
+      card.setAttribute("aria-label", "Conjure a pick with Movie Magic");
     }
     clearDesk();
     if (tool && typeof tool.reset === "function") tool.reset();
@@ -12529,11 +12529,11 @@ body.abh-conjure-modal-open{overflow:hidden;}
   function stackProgressCopy(count, need) {
     if (count < need) {
       if (count < 1) return { hint: "Save films you want to watch", cue: "" };
-      return { hint: (need - count) + " more to unlock Conjure", cue: "" };
+      return { hint: (need - count) + " more to unlock Movie Magic", cue: "" };
     }
     var cue = "";
-    if (count === need) cue = "Conjure is ready";
-    else if (count >= 25 && count % 25 === 0) cue = "Conjure something new";
+    if (count === need) cue = "Movie Magic is ready";
+    else if (count >= 25 && count % 25 === 0) cue = "Conjure something new with Movie Magic";
     return { hint: cue ? "" : "Someday Stack", cue: cue };
   }
   function stackProgressLabel(count, need, copy) {

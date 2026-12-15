@@ -1668,7 +1668,7 @@ function abh_header_next_up_markup() {
 	if ( ! is_user_logged_in() ) {
 		$conjure_url = wp_login_url( $conjure_url );
 	}
-	$html .= '<a class="abh-header-someday-cta" href="' . esc_url( $conjure_url ) . '" data-abh-open-conjure="1"><svg class="abh-someday-wand" width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg> Conjure a pick</a>';
+	$html .= '<a class="abh-header-someday-cta" href="' . esc_url( $conjure_url ) . '" data-abh-open-conjure="1"><svg class="abh-someday-wand" width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg> Movie Magic</a>';
 	$html .= '</span></div></div>';
 	return $html;
 }
@@ -3220,13 +3220,13 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '</button>';
 	$html .= '</div>';
 	$html .= '<div class="abh-conjure-locked-note"' . ( $ready ? ' hidden' : '' ) . '>';
-	$html .= '<p>' . esc_html__( 'Add at least ten movies to your Someday Stack to unlock Conjure.', 'abh' ) . '</p>';
+	$html .= '<p>' . esc_html__( 'Add at least ten movies to your Someday Stack to unlock Movie Magic.', 'abh' ) . '</p>';
 	$html .= '<a class="abh-conjure-locked-home" href="' . esc_url( $home_url ) . '">' . esc_html__( 'Back to the homepage', 'abh' ) . '</a>';
 	$html .= '</div>';
 	$html .= '<div class="abh-conjure-orbit">';
 	$html .= '<div class="abh-conjure-hub">';
 	// Hub is the wand only. Dice is its own control on the cloud's shoulder.
-	$hub_label = $ready ? __( 'Movie Magic', 'abh' ) : __( 'Conjure locked', 'abh' );
+	$hub_label = $ready ? __( 'Movie Magic', 'abh' ) : __( 'Movie Magic locked', 'abh' );
 	$hub_title = $ready ? __( 'Movie Magic', 'abh' ) : __( 'Add ten films to your Someday Stack', 'abh' );
 	$hub_icon  = function_exists( 'abh_conjure_hub_face_markup' ) ? abh_conjure_hub_face_markup( 84 ) : ( function_exists( 'abh_conjure_wand_markup' ) ? abh_conjure_wand_markup( 84 ) : '' );
 	$html .= '<button type="button" class="abh-conjure-btn" aria-label="' . esc_attr( $hub_label ) . '" title="' . esc_attr( $hub_title ) . '" disabled>';
@@ -3340,10 +3340,10 @@ function abh_stack_progression_tiers() {
 			'name'        => __( 'Curious', 'abh' ),
 			'key'         => 'curious',
 			'unlock'      => 'conjure',
-			'title'       => __( 'Conjure unlocked', 'abh' ),
-			'toast_title' => __( '✦ Conjure unlocked', 'abh' ),
+			'title'       => __( 'Movie Magic unlocked', 'abh' ),
+			'toast_title' => __( '✦ Movie Magic unlocked', 'abh' ),
 			'toast_desc'  => __( 'Pick a vibe and generate', 'abh' ),
-			'teaser'      => __( 'unlock Conjure', 'abh' ),
+			'teaser'      => __( 'unlock Movie Magic', 'abh' ),
 		),
 		array(
 			'at'          => abh_stack_progression_unlock_at( 'random' ),
@@ -4364,8 +4364,8 @@ function abh_conjure_stack_progress_copy( $count, $need = null ) {
 		$left = $need - $count;
 		return array(
 			'hint' => sprintf(
-				/* translators: %s: films still needed to unlock Conjure */
-				__( '%s more to unlock Conjure', 'abh' ),
+				/* translators: %s: films still needed to unlock Movie Magic */
+				__( '%s more to unlock Movie Magic', 'abh' ),
 				number_format_i18n( $left )
 			),
 			'cue' => '',

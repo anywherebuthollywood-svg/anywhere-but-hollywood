@@ -1295,7 +1295,7 @@ function abh_compose_film_fact_fields() {
 			'label'  => 'Match tags',
 			'wide'   => true,
 			'digits' => false,
-			'hint'   => 'Comma-separated. Used by Picks and Conjure to tie films together. Use an existing vibe (New life somewhere else, giallo) or a private label both films share. TMDB will not overwrite this.',
+			'hint'   => 'Comma-separated. Used by Picks and Movie Magic to tie films together. Use an existing vibe (New life somewhere else, giallo) or a private label both films share. TMDB will not overwrite this.',
 		),
 		'cf_genres'               => array( 'label' => 'Genres', 'wide' => false, 'digits' => false ),
 		'cf_production_countries' => array( 'label' => 'Country', 'wide' => false, 'digits' => false ),

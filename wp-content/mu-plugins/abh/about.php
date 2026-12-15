@@ -177,7 +177,7 @@ function abh_about_markup() {
 	$html    .= '<li>Streaming and physical media availability across dozens of countries</li>';
 	$html    .= '<li>A community of people who watch the same way you do</li>';
 	$html    .= '</ul>';
-	$html    .= '<p>Save films you want to see, and when you\'ve saved enough, Conjure opens — our way of pulling the next discovery out of a catalog of almost 600 films.</p>';
+	$html    .= '<p>Save films you want to see, and when you\'ve saved enough, Movie Magic opens — our way of pulling the next discovery out of a catalog of almost 600 films.</p>';
 	$html    .= function_exists( 'abh_guest_library_preview_markup' ) ? abh_guest_library_preview_markup() : '';
 	$html    .= function_exists( 'abh_guest_pinboard_preview_markup' ) ? abh_guest_pinboard_preview_markup() : '';
 	$html    .= '<p><a class="abh-submit button" href="' . esc_url( $join ) . '">Join free</a></p>';
