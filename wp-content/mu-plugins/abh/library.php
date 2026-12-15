@@ -6968,13 +6968,12 @@ add_action(
 		$css .= '.abh-conjure.is-revealed .abh-conjure-filters{display:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-cloud{min-height:92px;margin:0 0 calc(-92px / 3 - 12px);}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-orbit{position:relative;min-height:92px;height:92px!important;width:100%!important;overflow:visible;padding-top:0;margin-bottom:0;z-index:9;float:none;pointer-events:none;}';
-		$css .= '.abh-conjure.is-revealed .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;justify-content:center;width:auto;margin:0;float:none;z-index:5;pointer-events:auto;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% - 24px));display:flex;justify-content:center;width:auto;margin:0;float:none;z-index:5;pointer-events:auto;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-btn{float:none!important;margin:0;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-sparkles{display:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-tools{display:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-advanced,.abh-conjure.is-revealed .abh-conjure-scope{display:none;}';
-		$css .= '.abh-conjure.is-revealed .abh-conjure-results{margin-top:0;padding-top:12px;position:relative;z-index:10;pointer-events:none;}';
-		$css .= '.abh-conjure.is-revealed .abh-conjure-results .movie-tile{pointer-events:auto;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-results{margin-top:0;padding-top:12px;position:relative;z-index:8;}';
 		$css .= '@keyframes abh-spark{0%{opacity:1;transform:translate(0,0) scale(.3);}70%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1);}}';
 		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}38%{opacity:1;filter:blur(0)}100%{transform:rotate(340deg);opacity:0;filter:blur(7px)}}';
 		$css .= '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}';
@@ -7020,7 +7019,7 @@ add_action(
 		$css .= '@media (max-width:720px){.abh-conjure-results{grid-template-columns:1fr;gap:20px;width:100%;}.abh-conjure-results .movie-tile{width:100%;max-width:none;}.abh-conjure-results .poster-link{border-radius:8px;}.abh-conjure-results .abh-library-tile-title{font-size:1rem;}.abh-conjure-results .abh-library-tile-year{font-size:.78rem;}}';
 		$css .= '@keyframes abh-conjure-in{to{opacity:1;}}';
 		$css .= '@keyframes abh-conjure-out{to{opacity:0;transform:scale(.92);}}';
-		wp_register_style( 'abh-library-conjure', false, array(), '34' );
+		wp_register_style( 'abh-library-conjure', false, array(), '35' );
 		wp_enqueue_style( 'abh-library-conjure' );
 		wp_add_inline_style( 'abh-library-conjure', $css );
 	},
