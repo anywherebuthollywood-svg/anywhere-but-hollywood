@@ -9855,7 +9855,7 @@ function abhConjureBind(wrap, opts) {
       // Drop any held results so a prior session's desk cannot sit on top of
       // the locked unlock copy (new / empty Someday accounts).
       emptyPills();
-      wrap.classList.remove("is-revealed", "is-casting", "is-bloom-cycle");
+      wrap.classList.remove("is-revealed", "is-casting", "is-bloom-cycle", "is-iris-blink");
       if (results) results.innerHTML = "";
       resultItems = [];
       sessionItems = [];
@@ -10483,7 +10483,8 @@ function abhConjureBind(wrap, opts) {
     return dx || dy ? move : "";
   }
   var hubRiseTimer = 0;
-  function clearHubFlight() {
+  var hubBlinkTimer = 0;
+  function finishHubFlight() {
     if (hubFlightTimer) {
       clearTimeout(hubFlightTimer);
       hubFlightTimer = 0;
@@ -10498,22 +10499,71 @@ function abhConjureBind(wrap, opts) {
       el.style.transform = "";
     });
   }
+  function clearHubFlight() {
+    finishHubFlight();
+    if (hubBlinkTimer) {
+      clearTimeout(hubBlinkTimer);
+      hubBlinkTimer = 0;
+    }
+    wrap.classList.remove("is-iris-blink");
+  }
 
   function startRevealedBloom() {
     if (!wrap.classList.contains("is-revealed")) return;
+    wrap.classList.remove("is-iris-blink");
     wrap.classList.add("is-bloom-cycle");
+  }
+
+  function playRevealedIrisThenBloom() {
+    if (!wrap.classList.contains("is-revealed")) return;
+    if (wrap.classList.contains("is-iris-blink") || wrap.classList.contains("is-bloom-cycle")) return;
+    if (reduceMotion) {
+      startRevealedBloom();
+      return;
+    }
+    wrap.classList.remove("is-bloom-cycle", "is-iris-blink");
+    void wrap.offsetWidth;
+    wrap.classList.add("is-iris-blink");
+    var strip = wrap.querySelector(".abh-iris-strip");
+    var finished = false;
+    var done = function () {
+      if (finished) return;
+      finished = true;
+      if (hubBlinkTimer) {
+        clearTimeout(hubBlinkTimer);
+        hubBlinkTimer = 0;
+      }
+      if (strip) {
+        strip.removeEventListener("animationend", onBlink);
+        strip.removeEventListener("webkitAnimationEnd", onBlink);
+      }
+      if (!wrap.classList.contains("is-revealed")) return;
+      wrap.classList.remove("is-iris-blink");
+      startRevealedBloom();
+    };
+    var onBlink = function (e) {
+      if (e && e.target !== strip) return;
+      var name = (e && e.animationName) || "";
+      if (name && name !== "abh-shutter-play") return;
+      done();
+    };
+    if (strip) {
+      strip.addEventListener("animationend", onBlink);
+      strip.addEventListener("webkitAnimationEnd", onBlink);
+    }
+    hubBlinkTimer = setTimeout(done, 1100);
   }
 
   function flyHubIntoPlace(first) {
     if (reduceMotion || !btn || !first) {
-      startRevealedBloom();
+      playRevealedIrisThenBloom();
       return;
     }
     var last = btn.getBoundingClientRect();
     var dx = Math.round(first.left - last.left);
     var dy = Math.round(first.top - last.top);
     if (!dx && !dy) {
-      startRevealedBloom();
+      playRevealedIrisThenBloom();
       return;
     }
     var fliers = hubFlightEls();
@@ -10531,16 +10581,16 @@ function abhConjureBind(wrap, opts) {
         wrap.classList.add("is-rising");
         hubRiseTimer = setTimeout(function () {
           hubRiseTimer = 0;
-          wrap.classList.remove("is-rising");
-          startRevealedBloom();
+          finishHubFlight();
+          playRevealedIrisThenBloom();
         }, 1150);
       });
     }, 320);
     function onEnd(e) {
       if (e.propertyName && e.propertyName !== "transform") return;
       btn.removeEventListener("transitionend", onEnd);
-      clearHubFlight();
-      startRevealedBloom();
+      finishHubFlight();
+      playRevealedIrisThenBloom();
     }
     btn.addEventListener("transitionend", onEnd);
   }
@@ -10559,7 +10609,7 @@ function abhConjureBind(wrap, opts) {
   function burstSparkles() {
     clearSparkleTimers();
     sparkleDone = reduceMotion;
-    wrap.classList.remove("is-revealed", "is-casting", "is-bloom-cycle");
+    wrap.classList.remove("is-revealed", "is-casting", "is-bloom-cycle", "is-iris-blink");
     void wrap.offsetWidth;
     wrap.classList.add("is-casting");
     if (!sparkleLayer) {
@@ -11357,7 +11407,7 @@ function abhConjureBind(wrap, opts) {
     pinFrom = "";
     dropArrivalParams();
     clearSparkleTimers();
-    wrap.classList.remove("is-casting", "is-revealed", "is-bloom-cycle");
+    wrap.classList.remove("is-casting", "is-revealed", "is-bloom-cycle", "is-iris-blink");
     if (sparkleLayer) sparkleLayer.innerHTML = "";
     results.innerHTML = "";
     resultItems = [];
@@ -11479,7 +11529,7 @@ function abhConjureBind(wrap, opts) {
       );
       wrap.classList.remove("is-casting", "is-awaiting");
       wrap.classList.add("is-revealed");
-      startRevealedBloom();
+      playRevealedIrisThenBloom();
       sessionItems = Array.isArray(snap.sessionItems) ? snap.sessionItems.slice() : [];
       paintResults(snap.items, { note: false });
       restoreWand();
@@ -11688,6 +11738,8 @@ function abh_conjure_aperture_css() {
 		. '#abh-conjure-dock.is-idle-turn .abh-conjure-aperture{animation:abh-iris-idle-quarter .7s cubic-bezier(.22,1,.36,1) 1 forwards;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
 		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 12s infinite;}'
+		. '.abh-conjure.is-revealed.is-rising .abh-iris-strip{animation:none;}'
+		. '.abh-conjure.is-revealed.is-iris-blink .abh-iris-strip{animation:abh-shutter-play .95s steps(' . $steps . ') forwards;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
 		. '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}'
@@ -11707,13 +11759,13 @@ function abh_conjure_aperture_css() {
 		. '#abh-conjure-modal .abh-aperture-bloom > span:nth-child(1){animation:abh-aperture-pulse-mote 1.8s ease-in-out infinite;}'
 		. '#abh-conjure-modal .abh-aperture-bloom > span:nth-child(2){animation:abh-aperture-pulse-mote 1.8s ease-in-out infinite .18s;}'
 		. '#abh-conjure-modal .abh-aperture-bloom > span:nth-child(3){animation:abh-aperture-pulse-mote 1.8s ease-in-out infinite .32s;}'
-		. '#abh-conjure-modal .abh-conjure.is-casting .abh-aperture-bloom,#abh-conjure-modal .abh-conjure.is-rising .abh-aperture-bloom,#abh-conjure-modal .abh-conjure.is-revealed:not(.is-bloom-cycle) .abh-aperture-bloom{visibility:hidden;animation:none;opacity:0;}'
+		. '#abh-conjure-modal .abh-conjure.is-casting .abh-aperture-bloom,#abh-conjure-modal .abh-conjure.is-rising .abh-aperture-bloom,#abh-conjure-modal .abh-conjure.is-iris-blink .abh-aperture-bloom,#abh-conjure-modal .abh-conjure.is-revealed:not(.is-bloom-cycle) .abh-aperture-bloom{visibility:hidden;animation:none;opacity:0;}'
 		. '#abh-conjure-modal .abh-conjure.is-revealed.is-bloom-cycle .abh-aperture-bloom{visibility:visible;animation:abh-aperture-bloom 6s ease-in-out infinite;}'
 		. '#abh-conjure-modal .abh-conjure.is-revealed.is-bloom-cycle .abh-aperture-bloom > span:nth-child(1){animation:abh-aperture-mote 6s ease-in-out infinite;}'
 		. '#abh-conjure-modal .abh-conjure.is-revealed.is-bloom-cycle .abh-aperture-bloom > span:nth-child(2){animation:abh-aperture-mote 6s ease-in-out infinite .08s;}'
 		. '#abh-conjure-modal .abh-conjure.is-revealed.is-bloom-cycle .abh-aperture-bloom > span:nth-child(3){animation:abh-aperture-mote 6s ease-in-out infinite .14s;}'
 		. '#abh-conjure-dock.is-pop .abh-aperture-bloom,body.abh-conjure-modal-open #abh-conjure-dock .abh-aperture-bloom{visibility:hidden;animation:none;}'
-		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-aperture,#abh-conjure-dock.is-pop .abh-conjure-aperture,#abh-conjure-dock.is-idle-turn .abh-conjure-aperture,.abh-conjure.is-casting .abh-conjure-aperture,.abh-conjure.is-revealed.is-rising .abh-conjure-aperture,#abh-conjure-dock .abh-iris-strip,.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,#abh-conjure-dock.is-idle-blink .abh-iris-strip,.abh-conjure.is-revealed .abh-iris-strip,.abh-aperture-bloom,.abh-aperture-bloom > span{animation:none;}.abh-aperture-bloom{opacity:0;}}';
+		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-aperture,#abh-conjure-dock.is-pop .abh-conjure-aperture,#abh-conjure-dock.is-idle-turn .abh-conjure-aperture,.abh-conjure.is-casting .abh-conjure-aperture,.abh-conjure.is-revealed.is-rising .abh-conjure-aperture,#abh-conjure-dock .abh-iris-strip,.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,#abh-conjure-dock.is-idle-blink .abh-iris-strip,.abh-conjure.is-revealed .abh-iris-strip,.abh-conjure.is-revealed.is-iris-blink .abh-iris-strip,.abh-aperture-bloom,.abh-aperture-bloom > span{animation:none;}.abh-aperture-bloom{opacity:0;}}';
 }
 }
 
@@ -11801,7 +11853,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="100" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Movie Magic results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="101" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Movie Magic results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -11826,7 +11878,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="109">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="110">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
