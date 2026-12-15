@@ -11171,6 +11171,7 @@ function abhConjureBind(wrap, opts) {
     var first = btn ? btn.getBoundingClientRect() : null;
     wrap.classList.remove("is-casting");
     wrap.classList.add("is-revealed");
+    wrap.style.setProperty("--abh-shutter-idle", (9 + Math.random() * 6).toFixed(2) + "s");
     restoreWand();
     renderResults(pendingResp);
     pendingResp = null;
@@ -11616,6 +11617,7 @@ function abhConjureBind(wrap, opts) {
       );
       wrap.classList.remove("is-casting", "is-awaiting");
       wrap.classList.add("is-revealed");
+      wrap.style.setProperty("--abh-shutter-idle", (9 + Math.random() * 6).toFixed(2) + "s");
       playRevealedIrisThenBloom();
       sessionItems = Array.isArray(snap.sessionItems) ? snap.sessionItems.slice() : [];
       paintResults(snap.items, { note: false });
@@ -11821,10 +11823,10 @@ function abh_conjure_aperture_css() {
 		. '.abh-conjure.is-casting .abh-iris-strip,#abh-conjure-dock.is-pop .abh-iris-strip,#abh-conjure-dock.is-idle-blink .abh-iris-strip{animation:abh-shutter-play .95s steps(' . $steps . ') forwards;}'
 		. '#abh-conjure-dock.is-pop .abh-iris-strip{animation-duration:.55s;}'
 		. '#abh-conjure-dock .abh-conjure-aperture{transform:rotate(var(--abh-idle-from,0deg));}'
-		. '@keyframes abh-iris-idle-quarter{from{transform:rotate(var(--abh-idle-from,0deg))}to{transform:rotate(calc(var(--abh-idle-from,0deg) - 90deg))}}'
+		. '@keyframes abh-iris-idle-quarter{from{transform:rotate(var(--abh-idle-from,0deg))}to{transform:rotate(var(--abh-idle-to,-90deg))}}'
 		. '#abh-conjure-dock.is-idle-turn .abh-conjure-aperture{animation:abh-iris-idle-quarter .7s cubic-bezier(.22,1,.36,1) 1 forwards;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
-		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 12s infinite;}'
+		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle var(--abh-shutter-idle,12s) infinite;}'
 		. '.abh-conjure.is-revealed.is-rising .abh-iris-strip{animation:none;}'
 		. '.abh-conjure.is-revealed.is-iris-blink .abh-iris-strip{animation:abh-shutter-play .95s steps(' . $steps . ') forwards;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
@@ -12545,6 +12547,10 @@ body.abh-conjure-modal-open{overflow:hidden;}
   var idleKind = -1;
   var idleFrom = 0;
   var IDLE_GAP = 12000;
+  var IDLE_JITTER = 3000;
+  function idleGapMs() {
+    return Math.round(IDLE_GAP + (Math.random() * 2 - 1) * IDLE_JITTER);
+  }
   function dockIdleAperture() {
     return dockRoot ? dockRoot.querySelector(".abh-conjure-aperture") : null;
   }
@@ -12566,7 +12572,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     cancelGlanceSpark();
   }
   function resumeDockIdle() {
-    scheduleIdleBeat(IDLE_GAP);
+    scheduleIdleBeat(idleGapMs());
   }
   function idleBusy() {
     if (!dockRoot || dockRoot.hidden) return true;
@@ -12583,10 +12589,8 @@ body.abh-conjure-modal-open{overflow:hidden;}
     }, ms);
   }
   function pickIdleKind() {
-    var next = Math.floor(Math.random() * 2);
-    if (next === idleKind) next = 1 - next;
-    idleKind = next;
-    return next;
+    idleKind = Math.random() < 0.5 ? 0 : 1;
+    return idleKind;
   }
   function afterIdleAnim(el, names, done) {
     if (!el) {
@@ -12610,20 +12614,25 @@ body.abh-conjure-modal-open{overflow:hidden;}
   }
   function runIdleBeat() {
     if (idleBusy()) {
-      scheduleIdleBeat(IDLE_GAP);
+      scheduleIdleBeat(idleGapMs());
       return;
     }
     stopIdleMotion();
-    scheduleIdleBeat(IDLE_GAP);
+    scheduleIdleBeat(idleGapMs());
     var kind = pickIdleKind();
     var aperture = dockIdleAperture();
     var strip = dockIdleStrip();
     if (kind === 0 && aperture) {
+      var dir = Math.random() < 0.5 ? -1 : 1;
+      var steps = Math.random() < 0.2 ? 2 : 1;
+      var delta = dir * 90 * steps;
+      var to = idleFrom + delta;
       aperture.style.setProperty("--abh-idle-from", idleFrom + "deg");
+      aperture.style.setProperty("--abh-idle-to", to + "deg");
       void aperture.offsetWidth;
       dockRoot.classList.add("is-idle-turn");
       afterIdleAnim(aperture, ["abh-iris-idle-quarter"], function () {
-        idleFrom = (idleFrom - 90 + 360) % 360;
+        idleFrom = ((to % 360) + 360) % 360;
         aperture.style.setProperty("--abh-idle-from", idleFrom + "deg");
         dockRoot.classList.remove("is-idle-turn");
       });
