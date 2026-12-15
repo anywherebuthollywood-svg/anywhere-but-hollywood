@@ -114,6 +114,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
   test('Articles sits in the editorial tab row and the homepage editors row uses dummy copy', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.abh-wordmark-cluster .articles-nav-link')).toHaveCount(0);
+    await expect(page.locator('#iot-menu-left a[data-abh-articles="1"]')).toHaveText('Articles');
     await expect(page.locator('.nav-editorial .abh-loop-nav-articles').first()).toHaveText(/Articles/);
     await expect(page.locator('.nav-editorial .abh-loop-nav-picks').first()).toBeVisible();
     await expect(page.locator('.nav-editorial .abh-loop-nav-featured').first()).toBeVisible();

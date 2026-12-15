@@ -651,8 +651,14 @@ add_action(
     }
   });
   function ensureArticles() {
+    var wrap = document.getElementById("iot-menu-left");
     var drawer = document.querySelector("#iot-menu-left > ul.iot-menu-left-ul") ||
       document.querySelector("ul.iot-menu-left-ul");
+    if (!drawer && wrap) {
+      drawer = document.createElement("ul");
+      drawer.className = "iot-menu-left-ul";
+      wrap.appendChild(drawer);
+    }
     if (!drawer) return;
     if (drawer.querySelector("a[data-abh-articles='1']")) return;
     var li = document.createElement("li");
