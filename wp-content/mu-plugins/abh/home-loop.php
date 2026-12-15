@@ -813,7 +813,7 @@ h2.abh-front-section-label{
   height:auto;
   margin:0;
   padding:0 16px 14px;
-  color:#F4C15A!important;
+  color:#9aa8b3!important;
   font-family:"DM Sans",system-ui,sans-serif;
   font-size:15px;
   font-weight:600;
@@ -885,7 +885,7 @@ h2.abh-front-section-label .abh-front-section-link:focus-visible{
   outline:none;
 }
 html[data-abh-theme="dark"] h2.abh-front-section-label{
-  color:#F4C15A!important;
+  color:#9aa8b3!important;
   background:transparent;
 }
 .abh-front-section-tally{font-weight:500;opacity:.72;font-size:.88em;}

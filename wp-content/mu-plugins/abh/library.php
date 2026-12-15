@@ -1393,7 +1393,7 @@ function abh_library_loop_head_css() {
 		. '.abh-front-page .abh-home-recent-saw > ' . $head . ' > .abh-front-section-title,'
 		. '.abh-front-page .abh-home-services > ' . $head . ' > .abh-front-section-title,'
 		. '.abh-front-page .abh-home-pinboard > ' . $head . ' > .abh-front-section-title{'
-		. 'position:static!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;overflow:visible!important;clip:unset!important;clip-path:none!important;white-space:nowrap;color:#F4C15A;font-family:"DM Sans",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.2;}'
+		. 'position:static!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;overflow:visible!important;clip:unset!important;clip-path:none!important;white-space:nowrap;color:#9aa8b3;font-family:"DM Sans",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.2;}'
 		. $later . ' > .abh-front-section-title .abh-front-section-link{display:inline;color:inherit!important;text-decoration:none;}'
 		. $later . ' .abh-library-loop-nav{display:none!important;}'
 		. '}'
@@ -1410,7 +1410,7 @@ function abh_library_loop_head_css() {
 		. $nav . ' a.abh-loop-nav-search .abh-library-action-svg{display:block;width:22px;height:22px;}'
 		. $nav . ' a.abh-loop-nav-search:hover,' . $nav . ' a.abh-loop-nav-search:focus-visible{color:#FFE08A!important;}'
 		. '}'
-		. $nav . ' a:not(.abh-loop-nav-search):hover,' . $nav . ' a:not(.abh-loop-nav-search):focus,' . $nav . ' a:not(.abh-loop-nav-search):focus-visible{color:#b0c4d4!important;background:transparent!important;outline:none;}'
+		. $nav . ' a:not(.abh-loop-nav-search):hover,' . $nav . ' a:not(.abh-loop-nav-search):focus,' . $nav . ' a:not(.abh-loop-nav-search):focus-visible{color:#F4C15A!important;background:transparent!important;outline:none;}'
 		. $cur . ',' . $nav . ' a.is-current:link,' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:link,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a.is-current,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a.is-current:link,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a.is-current:visited,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a[aria-current="page"],' . $nav . ' a.is-current .abh-loop-nav-long,' . $nav . ' a.is-current .abh-loop-nav-short,' . $nav . ' a.is-current .abh-loop-nav-tally,' . $nav . ' a[aria-current="page"] .abh-loop-nav-long,' . $nav . ' a[aria-current="page"] .abh-loop-nav-short,' . $nav . ' a[aria-current="page"] .abh-loop-nav-tally,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a.is-current span,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a[aria-current="page"] span{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
 		. '.abh-loop-nav-tally{display:inline;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
 		. '@media (max-width:720px){'
@@ -1425,12 +1425,12 @@ function abh_library_loop_head_css() {
 		. $nav . ' .nav-editorial{padding:8px 0;background:rgba(244,193,90,.03);border-bottom:1px solid rgba(244,193,90,.1);}'
 		. $nav . ' .nav-personal{padding:8px 0;border-bottom:1px solid #1a2332;}'
 		. $nav . ' .nav-divider{display:none;width:1px;height:16px;background:#2a3a4a;flex-shrink:0;}'
-		. $nav . ' .nav-editorial a,' . $nav . ' .nav-editorial a:link,' . $nav . ' .nav-editorial a:visited,' . $nav . ' .nav-editorial .abh-loop-nav-picks{color:rgba(244,193,90,.55)!important;font-size:12px;font-weight:400;border-bottom-width:1.5px;}'
-		. $nav . ' .nav-editorial a:hover,' . $nav . ' .nav-editorial a:focus-visible{color:rgba(244,193,90,.82)!important;}'
+		. $nav . ' .nav-editorial a,' . $nav . ' .nav-editorial a:link,' . $nav . ' .nav-editorial a:visited,' . $nav . ' .nav-editorial .abh-loop-nav-picks{color:#7a8f9e!important;font-size:12px;font-weight:400;border-bottom-width:1.5px;}'
+		. $nav . ' .nav-editorial a:hover,' . $nav . ' .nav-editorial a:focus-visible{color:#F4C15A!important;}'
 		. $nav . ' .nav-editorial a.is-current,' . $nav . ' .nav-editorial a[aria-current="page"],' . $nav . ' .nav-editorial .abh-loop-nav-picks.is-current{color:#F4C15A!important;font-weight:500;font-size:12px;border-bottom-color:#F4C15A;}'
-		. $nav . ' .nav-personal a,' . $nav . ' .nav-personal a:link,' . $nav . ' .nav-personal a:visited{color:#667788!important;font-size:12px;font-weight:400;border-bottom-width:1.5px;}'
-		. $nav . ' .nav-personal a:hover,' . $nav . ' .nav-personal a:focus-visible{color:#8899aa!important;}'
-		. $nav . ' .nav-personal a.is-current,' . $nav . ' .nav-personal a[aria-current="page"]{color:#d8dde3!important;font-weight:500;font-size:12px;border-bottom-color:#d8dde3;}'
+		. $nav . ' .nav-personal a,' . $nav . ' .nav-personal a:link,' . $nav . ' .nav-personal a:visited{color:#7a8f9e!important;font-size:12px;font-weight:400;border-bottom-width:1.5px;}'
+		. $nav . ' .nav-personal a:hover,' . $nav . ' .nav-personal a:focus-visible{color:#F4C15A!important;}'
+		. $nav . ' .nav-personal a.is-current,' . $nav . ' .nav-personal a[aria-current="page"]{color:#F4C15A!important;font-weight:500;font-size:12px;border-bottom-color:#F4C15A;}'
 		. $nav . ' .tab-count{color:inherit;opacity:.6;font-size:11px;margin-left:2px;}'
 		. '@media (max-width:768px){'
 		. $nav . '{flex-direction:row;align-items:center!important;}'
@@ -7845,7 +7845,7 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		wp_register_style( 'abh-library', false, array(), '7.17' );
+		wp_register_style( 'abh-library', false, array(), '7.18' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
