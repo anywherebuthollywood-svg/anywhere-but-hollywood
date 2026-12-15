@@ -114,6 +114,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
   test('Articles sits in the editorial tab row and the homepage editors row uses dummy copy', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.abh-wordmark-cluster .articles-nav-link')).toHaveCount(0);
+    await expect(page.locator('.abh-header-loop-row .abh-header-loop-nav')).toHaveCount(0);
     await expect(page.locator('#iot-menu-left a[data-abh-articles="1"]')).toHaveText('Articles');
     await expect(page.locator('.nav-editorial .abh-loop-nav-articles').first()).toHaveText(/Articles/);
     await expect(page.locator('.nav-editorial .abh-loop-nav-picks').first()).toBeVisible();
@@ -123,11 +124,17 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(page.locator('.abh-front-editors .article-card')).toHaveCount(3);
     await page.locator('.nav-editorial .abh-loop-nav-articles').first().click();
     await expect(page).toHaveURL(/\/articles\/?$/);
+    await expect(page.locator('.abh-header-loop-row .abh-header-loop-nav')).toHaveCount(0);
     await expect(page.locator('.abh-articles-archive-title')).toHaveText('Articles');
     await expect(page.locator('.articles-grid .article-card').first()).toBeVisible();
     await page.locator('.articles-grid .article-card').first().click();
     await expect(page).toHaveURL(/\/articles\/[^/]+\/?$/);
     await expect(page.locator('.article-body')).toContainText('Dummy copy for layout');
+    await expect(page.locator('.abh-header-loop-row .abh-header-loop-nav')).toHaveCount(0);
+    await signIn(page, MEMBER);
+    await page.goto('/articles/');
+    await expect(page.locator('.abh-header-loop-row .abh-header-loop-nav')).toHaveCount(0);
+    await expect(page.locator('.abh-library-loop-head .nav-editorial .abh-loop-nav-articles').first()).toHaveClass(/is-current/);
   });
 
   test('guest Conjure opens a faded locked cloud', async ({ page }) => {

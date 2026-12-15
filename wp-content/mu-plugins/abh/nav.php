@@ -632,9 +632,12 @@ function abh_render_header_top_bar() {
 		echo '</div>';
 	}
 	$on_front      = ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() ) || is_front_page();
+	$on_articles   = function_exists( 'abh_article_post_type' )
+		&& ( is_singular( abh_article_post_type() ) || is_post_type_archive( abh_article_post_type() ) );
 	$loop_in_title = ( function_exists( 'abh_library_shows_loop_title' ) && abh_library_shows_loop_title() )
 		|| ( function_exists( 'abh_movie_shows_loop_nav' ) && abh_movie_shows_loop_nav() )
-		|| ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() );
+		|| ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() )
+		|| $on_articles;
 	$loop          = ( is_user_logged_in() && ! $on_front && ! $loop_in_title && function_exists( 'abh_loop_nav_markup' ) )
 		? abh_loop_nav_markup(
 			array(
