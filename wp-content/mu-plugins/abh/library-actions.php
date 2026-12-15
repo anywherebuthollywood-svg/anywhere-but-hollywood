@@ -2331,7 +2331,11 @@ function abh_conjure_catalog_mood_rows( $args ) {
 
 if ( ! function_exists( 'abh_conjure_skip_terms' ) ) {
 function abh_conjure_skip_terms() {
-	return array(
+	static $terms;
+	if ( is_array( $terms ) ) {
+		return $terms;
+	}
+	$terms = array(
 		'action', 'adventure', 'animation', 'comedy', 'crime', 'documentary', 'drama',
 		'family', 'fantasy', 'history', 'horror', 'music', 'mystery', 'romance',
 		'science fiction', 'sci-fi', 'thriller', 'tv movie', 'war', 'western',
@@ -2344,12 +2348,17 @@ function abh_conjure_skip_terms() {
 		'father son relationship', 'mother daughter relationship',
 		'loss of loved one', 'sequel', 'prequel', 'remake', '3d',
 	);
+	return $terms;
 }
 }
 
 if ( ! function_exists( 'abh_conjure_vibe_needles' ) ) {
 function abh_conjure_vibe_needles() {
-	return array(
+	static $needles;
+	if ( is_array( $needles ) ) {
+		return $needles;
+	}
+	$needles = array(
 		'found footage', 'giallo', 'neo-noir', 'film noir', 'cyberpunk',
 		'folk horror', 'coming of age', 'road movie', 'martial arts',
 		'kung fu', 'wuxia', 'samurai', 'vampire', 'heist', 'cannibal',
@@ -2534,12 +2543,17 @@ function abh_conjure_vibe_needles() {
 		'intermission', 'newsreel',
 		'cartoon before the feature',
 	);
+	return $needles;
 }
 }
 
 if ( ! function_exists( 'abh_conjure_flavor_map' ) ) {
 function abh_conjure_flavor_map() {
-	return array(
+	static $map;
+	if ( is_array( $map ) ) {
+		return $map;
+	}
+	$map = array(
 		'found footage'       => 'Found-footage fever',
 		'mockumentary'        => 'Mockumentary smirk',
 		'giallo'              => 'Giallo gloves',
@@ -2844,6 +2858,7 @@ function abh_conjure_flavor_map() {
 		'black gloves'          => 'Giallo gloves',
 		'travestite'            => 'Transvestite',
 	);
+	return $map;
 }
 }
 
@@ -2996,7 +3011,7 @@ function abh_conjure_keyword_list( $post_id ) {
 		$resolved = true;
 	}
 	static $tmdb_keyword_fetches = 0;
-	if ( ! $resolved && $tmdb_keyword_fetches < 25 && function_exists( 'abh_tmdb_get_json' ) ) {
+	if ( ! $resolved && empty( $GLOBALS['abh_conjure_skip_tmdb_kw'] ) && $tmdb_keyword_fetches < 25 && function_exists( 'abh_tmdb_get_json' ) ) {
 		$tmdb_keyword_fetches++;
 		$data = abh_tmdb_get_json( 'movie/' . (int) $tmdb . '/keywords' );
 		if ( is_array( $data ) && function_exists( 'abh_tmdb_keyword_names' ) ) {
@@ -3018,7 +3033,11 @@ if ( ! function_exists( 'abh_conjure_overlap_neighbors' ) ) {
  * @return array<string,string[]>
  */
 function abh_conjure_overlap_neighbors() {
-	return array(
+	static $neighbors;
+	if ( is_array( $neighbors ) ) {
+		return $neighbors;
+	}
+	$neighbors = array(
 		'disco'           => array( 'nightclub', 'neon', 'christmas', 'last call', 'karaoke' ),
 		'christmas'       => array( 'disco', 'snow', 'hotel', 'new year', 'christmas party' ),
 		'halloween'       => array( 'costume', 'nightclub', 'horror', 'full moon' ),
@@ -3091,12 +3110,17 @@ function abh_conjure_overlap_neighbors() {
 		'new year'        => array( 'christmas', 'countdown', 'hotel' ),
 		'snow'            => array( 'christmas', 'train', 'cabin' ),
 	);
+	return $neighbors;
 }
 }
 
 if ( ! function_exists( 'abh_conjure_overlap_clusters' ) ) {
 function abh_conjure_overlap_clusters() {
-	return array(
+	static $clusters;
+	if ( is_array( $clusters ) ) {
+		return $clusters;
+	}
+	$clusters = array(
 		'after last call'       => array( 'disco', 'nightclub', 'neon', 'last call', 'karaoke', 'diner' ),
 		'calendar mischief'     => array( 'christmas', 'halloween', 'new year', 'easter', 'santa', 'krampus', 'christmas party' ),
 		'analog curse'          => array( 'vhs', 'betamax', 'super 8', 'tape', 'found footage', 'camcorder' ),
@@ -3108,6 +3132,7 @@ function abh_conjure_overlap_clusters() {
 		'weather as a character'=> array( 'rain', 'fog', 'snow', 'blizzard', 'storm', 'eclipse' ),
 		'small-town static'     => array( 'small town', 'diner', 'folk horror', 'library', 'church' ),
 	);
+	return $clusters;
 }
 }
 
@@ -3420,6 +3445,7 @@ if ( ! function_exists( 'abh_conjure_stack_moods' ) ) {
 function abh_conjure_stack_moods( $post_ids ) {
 	$post_ids = array_values( array_filter( array_map( 'intval', (array) $post_ids ) ) );
 	$by_label = array();
+	$GLOBALS['abh_conjure_skip_tmdb_kw'] = true;
 	foreach ( $post_ids as $pid ) {
 		foreach ( abh_conjure_terms_for_post( $pid ) as $slug => $term ) {
 			$label = abh_conjure_flavor_label( $term );
@@ -3482,6 +3508,7 @@ function abh_conjure_stack_moods( $post_ids ) {
 			);
 		}
 		shuffle( $moods );
+		unset( $GLOBALS['abh_conjure_skip_tmdb_kw'] );
 		return $moods;
 	}
 	$take_unique = count( $shared );
@@ -3501,6 +3528,7 @@ function abh_conjure_stack_moods( $post_ids ) {
 	if ( $keep < count( $moods ) ) {
 		$moods = array_slice( $moods, 0, max( 1, $keep ) );
 	}
+	unset( $GLOBALS['abh_conjure_skip_tmdb_kw'] );
 	return $moods;
 }
 }
@@ -4124,7 +4152,16 @@ add_action(
 			}
 		}
 		if ( ! empty( $post_ids ) ) {
-			$moods = abh_conjure_stack_moods( $post_ids );
+			$sorted = $post_ids;
+			sort( $sorted, SORT_NUMERIC );
+			$mood_key = 'abh_cmo_' . $user_id . '_' . md5( implode( ',', $sorted ) );
+			$cached   = get_transient( $mood_key );
+			if ( is_array( $cached ) ) {
+				$moods = $cached;
+			} else {
+				$moods = abh_conjure_stack_moods( $post_ids );
+				set_transient( $mood_key, $moods, 10 * MINUTE_IN_SECONDS );
+			}
 		}
 
 		wp_send_json_success(

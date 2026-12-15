@@ -81,7 +81,7 @@ add_action(
 			)
 		);
 		$ver = '2';
-		if ( get_option( 'abh_articles_rewrite_v' ) !== $ver ) {
+		if ( ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX ) && get_option( 'abh_articles_rewrite_v' ) !== $ver ) {
 			flush_rewrite_rules( false );
 			update_option( 'abh_articles_rewrite_v', $ver, false );
 		}
@@ -92,6 +92,9 @@ add_action(
 add_action(
 	'init',
 	function () {
+		if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+			return;
+		}
 		foreach ( abh_article_categories() as $slug => $label ) {
 			if ( ! term_exists( $slug, abh_article_taxonomy() ) ) {
 				wp_insert_term( $label, abh_article_taxonomy(), array( 'slug' => $slug ) );
