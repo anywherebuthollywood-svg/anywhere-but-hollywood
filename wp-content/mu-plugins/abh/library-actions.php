@@ -11751,7 +11751,7 @@ function abh_conjure_aperture_css() {
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
 		. '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}'
-		. '@keyframes abh-iris-rise{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'
+		. '@keyframes abh-iris-rise{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '.abh-conjure.is-revealed.is-rising .abh-conjure-aperture{animation:abh-iris-rise 1.05s cubic-bezier(.22,1,.36,1) 1;}'
 		. '@keyframes abh-reel-turn{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}'
 		. '.abh-conjure-aperture .abh-aperture-bloom{position:absolute;left:50%;top:50%;width:32%;height:32%;margin:-16% 0 0 -16%;border-radius:50%;pointer-events:none;z-index:4;background:radial-gradient(circle,rgba(255,255,255,.95) 0%,rgba(255,224,138,.7) 36%,rgba(244,193,90,.28) 58%,transparent 76%);opacity:0;transform:scale(.2);animation:abh-aperture-bloom 6s ease-in-out infinite;}'
@@ -11861,7 +11861,7 @@ function abh_conjure_dock_markup() {
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="102" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Movie Magic results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="103" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Movie Magic results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
       <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -11886,7 +11886,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="111">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="112">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
