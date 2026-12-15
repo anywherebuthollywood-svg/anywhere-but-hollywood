@@ -11171,7 +11171,6 @@ function abhConjureBind(wrap, opts) {
     var first = btn ? btn.getBoundingClientRect() : null;
     wrap.classList.remove("is-casting");
     wrap.classList.add("is-revealed");
-    wrap.style.setProperty("--abh-shutter-idle", (9 + Math.random() * 6).toFixed(2) + "s");
     restoreWand();
     renderResults(pendingResp);
     pendingResp = null;
@@ -11617,7 +11616,6 @@ function abhConjureBind(wrap, opts) {
       );
       wrap.classList.remove("is-casting", "is-awaiting");
       wrap.classList.add("is-revealed");
-      wrap.style.setProperty("--abh-shutter-idle", (9 + Math.random() * 6).toFixed(2) + "s");
       playRevealedIrisThenBloom();
       sessionItems = Array.isArray(snap.sessionItems) ? snap.sessionItems.slice() : [];
       paintResults(snap.items, { note: false });
@@ -11826,7 +11824,7 @@ function abh_conjure_aperture_css() {
 		. '@keyframes abh-iris-idle-quarter{from{transform:rotate(var(--abh-idle-from,0deg))}to{transform:rotate(var(--abh-idle-to,-90deg))}}'
 		. '#abh-conjure-dock.is-idle-turn .abh-conjure-aperture{animation:abh-iris-idle-quarter .7s cubic-bezier(.22,1,.36,1) 1 forwards;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-iris-strip{animation:none;}'
-		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle var(--abh-shutter-idle,12s) infinite;}'
+		. '.abh-conjure.is-revealed .abh-iris-strip{animation:abh-shutter-idle 12s infinite;}'
 		. '.abh-conjure.is-revealed.is-rising .abh-iris-strip{animation:none;}'
 		. '.abh-conjure.is-revealed.is-iris-blink .abh-iris-strip{animation:abh-shutter-play .95s steps(' . $steps . ') forwards;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-aperture{animation:abh-reel-turn .55s ease-in-out 1;}'
