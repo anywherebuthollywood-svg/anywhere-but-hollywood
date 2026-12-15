@@ -971,6 +971,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(dock.locator('.abh-conjure-aperture')).toBeVisible();
+    await expect(dock.locator('.abh-aperture-bloom')).toHaveCount(1);
     await page.evaluate(() => window.abhPreviewConjureGlance && window.abhPreviewConjureGlance());
     await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
     await expect(dock).not.toHaveClass(/is-pop/);
