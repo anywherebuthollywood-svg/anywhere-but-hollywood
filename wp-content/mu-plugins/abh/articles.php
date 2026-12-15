@@ -674,7 +674,7 @@ add_action(
 			. '.abh-front-editors{width:100%;margin:0 0 1.1rem;padding:0 16px 1.1rem;box-sizing:border-box;border-bottom:1px solid #2a3a4a;}'
 			. '.articles-section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:12px;}'
 			. '.articles-section-label{margin:0;color:#F4C15A;font-size:13px;font-weight:500;letter-spacing:.3px;}'
-			. '.articles-see-all{color:#F4C15A;font-size:11px;text-decoration:none;}'
+			. '.articles-see-all{flex:0 0 auto;color:#F4C15A;font-size:11px;text-decoration:none;white-space:nowrap;}'
 			. '.articles-see-all:hover{opacity:.8;}'
 			. '.articles-row{display:flex;gap:12px;}'
 			. '.article-card{flex:1;min-width:0;display:flex;flex-direction:column;background:#1a2332;border:1px solid #2a3a4a;border-radius:8px;overflow:hidden;text-decoration:none;color:inherit;transition:border-color .2s,transform .15s;}'
