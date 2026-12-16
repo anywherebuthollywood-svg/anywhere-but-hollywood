@@ -4252,10 +4252,19 @@ CSS;
     if (isNaN(at)) at = 0;
     [-2, -1, 0, 1, 2, 3].forEach(function (off) {
       var el = picks[at + off];
-      var img = el && el.querySelector(".abh-shelf-cover img, img");
-      if (!img || !img.src) return;
-      if (img.loading === "lazy" && Math.abs(off) <= 2) img.loading = "eager";
-      if (typeof img.decode === "function") img.decode().catch(function () {});
+      if (!el) return;
+      var imgs = el.querySelectorAll(".abh-shelf-cover-frame img, .abh-shelf-cover img, img");
+      Array.prototype.forEach.call(imgs, function (img) {
+        if (!img || !img.getAttribute("src")) return;
+        if (Math.abs(off) <= 2) {
+          img.loading = "eager";
+          img.setAttribute("loading", "eager");
+        }
+        if (img.complete && !img.naturalWidth) {
+          img.src = img.getAttribute("src");
+        }
+        if (typeof img.decode === "function") img.decode().catch(function () {});
+      });
     });
   }
   function layoutPicks(shelf) {
@@ -6963,7 +6972,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 		}
 		if ( $poster !== '' ) {
 			$html .= '<span class="abh-shelf-cover-frame">';
-			$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $title ) . '" loading="lazy" />';
+			$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $title ) . '" decoding="async" loading="' . ( $eager ? 'eager' : 'lazy' ) . '"' . ( $picks && isset( $pos ) && strpos( $pos, 'is-picks-now' ) !== false ? ' fetchpriority="high"' : '' ) . ' />';
 			$html .= '</span>';
 		} else {
 			$html .= '<span class="abh-shelf-cover-frame"><span class="abh-shelf-noposter">' . esc_html( $title ) . '</span></span>';
