@@ -3112,48 +3112,28 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because{
 	z-index:20;
-	top:var(--abh-picks-overhang, 0px);
+	top:0;
+	min-width:var(--abh-vhs-w);
 	width:max-content;
 	max-width:min(42rem,calc(100vw - 48px));
-	padding:4px 18px;
+	padding:8px 16px 10px;
 	border:0!important;
 	outline:0!important;
 	box-shadow:none!important;
+	border-radius:8px 8px 0 0;
 	background:var(--abh-card,#1b2a34);
 	box-sizing:border-box;
 	white-space:nowrap;
 	overflow:visible;
-	transform:translate(-50%,calc(-50% - 14px));
+	transform:translate(-50%,0);
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
-.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before{
-	content:"";
-	position:absolute;
-	left:-1px;
-	right:-1px;
-	top:-1px;
-	bottom:50%;
-	box-sizing:border-box;
-	border:1px solid rgba(201,140,40,.5);
-	border-bottom:0;
-	border-radius:6px 6px 0 0;
-	background:var(--abh-card,#1b2a34);
-	pointer-events:none;
-}
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after{
-	content:"";
-	position:absolute;
-	left:8px;
-	right:8px;
-	top:50%;
-	z-index:0;
-	height:3px;
-	margin-top:-2px;
-	background:var(--abh-card,#1b2a34);
-	pointer-events:none;
+	content:none;
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because > .abh-taste-reason,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because > .abh-taste-reason,
