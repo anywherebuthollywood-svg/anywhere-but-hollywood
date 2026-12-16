@@ -1922,7 +1922,10 @@ html[data-abh-theme="dark"] .entry-content a.articles-see-all:hover,
 html[data-abh-theme="dark"] .entry-content a.articles-see-all:focus-visible,
 html[data-abh-theme="dark"] .entry-content a.abh-front-section-link:hover,
 html[data-abh-theme="dark"] .entry-content a.abh-front-section-link:focus-visible,
-html[data-abh-theme="dark"] h2.abh-front-section-label:hover .abh-front-section-link {
+html[data-abh-theme="dark"] h2.abh-front-section-label:hover .abh-front-section-link,
+html[data-abh-theme="dark"] h2.articles-section-label:hover .abh-front-section-link,
+html[data-abh-theme="dark"] .entry-content .articles-section-label a.abh-front-section-link:hover,
+html[data-abh-theme="dark"] .entry-content .articles-section-label a.abh-front-section-link:focus-visible {
   color: #F4C15A !important;
 }
 
