@@ -7609,7 +7609,7 @@ add_action(
 #abh-picks-photo-lightbox .abh-lightbox-next:focus-visible{background:#F4C15A!important;color:#1a2a35!important;transform:translateY(-50%);outline:none;}
 #abh-picks-modal .abh-picks-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:visible;}
 #abh-picks-modal .abh-taste{margin:0;width:100%;}
-#abh-picks-modal .abh-shelf.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:0px;--abh-picks-overhang:26px;--abh-picks-btn:52px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:10px;width:100%;margin:0;padding:0;background:none;}
+#abh-picks-modal .abh-shelf.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:0px;--abh-picks-overhang:36px;--abh-picks-btn:52px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:10px;width:100%;margin:0;padding:0;background:none;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:calc(100% + 24px);max-width:none;margin:0 -12px;padding:2px 52px 0 14px;box-sizing:border-box;background:transparent;position:relative;z-index:5;pointer-events:none;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head a,
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head details,
