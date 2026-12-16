@@ -2628,7 +2628,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 }
 .abh-shelf.is-picks{--abh-vhs-w:240px;--abh-vhs-h:360px;--abh-vhs-d:0px;--abh-picks-top:12px;--abh-picks-btn:48px;--abh-picks-bump-pad:10px;--abh-picks-bump-pad-x:14px;--abh-picks-pair-pull:0px;--abh-picks-side-scale:.75;--abh-picks-side-x:.8;--abh-picks-far-scale:.58;--abh-picks-far-x:1.26;}
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
-#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:48px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:10px;--abh-picks-bump-w:calc(var(--abh-picks-btn) * 4 + var(--abh-picks-btn-gap) * 3 + var(--abh-picks-bump-pad-x) * 2);}
+#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:0px;--abh-picks-overhang:26px;--abh-picks-btn:48px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:10px;--abh-picks-bump-w:calc(var(--abh-picks-btn) * 4 + var(--abh-picks-btn-gap) * 3 + var(--abh-picks-bump-pad-x) * 2);}
 #primary .abh-shelf.is-home.is-picks > .abh-library-loop-head{margin-bottom:0;}
 .abh-shelf.is-picks .abh-shelf-stage,.abh-shelf.is-picks .abh-shelf-row,.abh-shelf.is-picks .abh-shelf-pick,.abh-shelf.is-picks .abh-shelf-box{perspective:none;transform-style:flat;}
 .abh-shelf-pick{position:relative;display:flex;flex-direction:column;align-items:center;flex:0 0 var(--abh-vhs-w);width:var(--abh-vhs-w);height:auto!important;min-width:0;z-index:1;padding:0;overflow:visible!important;}
@@ -3059,6 +3059,34 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	pointer-events:none!important;
 	z-index:1;
 }
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-picks-frame-bump-top,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-picks-frame-bump-top,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump-top{
+	top:auto;
+	bottom:100%;
+	width:calc(var(--abh-vhs-w) + 16px);
+	height:var(--abh-picks-overhang, 26px);
+	margin:0 0 0 calc((var(--abh-vhs-w) + 16px) / -2);
+}
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.abh-shelf-picks-join,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.abh-shelf-picks-join,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.abh-shelf-picks-join,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-skel,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-skel,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-skel{
+	top:calc(var(--abh-picks-top) - var(--abh-picks-overhang, 0px));
+}
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-picks-prev,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-picks-prev,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-picks-prev,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-picks-clear,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-picks-clear,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-picks-clear{
+	top:calc(var(--abh-picks-top) - var(--abh-picks-overhang, 0px) + (var(--abh-vhs-h) * .5));
+}
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-picks-frame-bump path,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-picks-frame-bump path,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump path{
@@ -3073,7 +3101,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because{
 	z-index:20;
-	top:0;
+	top:var(--abh-picks-overhang, 0px);
 	width:max-content;
 	max-width:min(70rem,calc(100vw - 96px));
 	padding:4px 14px;
@@ -3125,8 +3153,9 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row{
-	/* Desktop keeps a tight frame; phones reserve button height below. */
-	min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + 9px);
+	/* Poster hangs above the frame; buttons hang below. */
+	min-height:calc(var(--abh-vhs-h) - var(--abh-picks-overhang, 0px) + var(--abh-picks-top) + 9px);
+	padding-top:0;
 	padding-bottom:0;
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
@@ -3224,8 +3253,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
 	.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row{
-		/* Hug the poster; action buttons hang in the frame bump. */
-		min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + 9px);
+		min-height:calc(var(--abh-vhs-h) - var(--abh-picks-overhang, 0px) + var(--abh-picks-top) + 9px);
 	}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
 	#abh-picks-modal .abh-shelf.is-home.is-picks,
@@ -4390,8 +4418,19 @@ CSS;
   function layoutPicksBump(shelf) {
     if (!shelf) return;
     var rail = shelf.querySelector(".abh-shelf-home-rail");
-    var bump = rail && rail.querySelector(".abh-picks-frame-bump");
-    if (!rail || !bump) return;
+    if (!rail) return;
+    layoutPicksBumpBottom(shelf, rail);
+    layoutPicksBumpTop(shelf, rail);
+  }
+  function clampPicksBumpLeft(left, w, inner) {
+    if (w > inner) w = inner;
+    if (left < 0) left = 0;
+    if (left + w > inner) left = Math.max(0, inner - w);
+    return { left: left, w: w };
+  }
+  function layoutPicksBumpBottom(shelf, rail) {
+    var bump = rail.querySelector(".abh-picks-frame-bump:not(.abh-picks-frame-bump-top)");
+    if (!bump) return;
     var actions = shelf.querySelector(".abh-shelf-pick.is-picks-now > .abh-taste-actions");
     var buttons = actions ? actions.querySelectorAll(".abh-icon-btn") : [];
     if (!actions || !buttons.length || getComputedStyle(actions).visibility === "hidden") {
@@ -4416,15 +4455,9 @@ CSS;
     var left = first.left - padX - pull - rr.left - borderLeft;
     var borderRight = parseFloat(cs.borderRightWidth) || 0;
     var inner = Math.max(48, Math.round(rr.width - borderLeft - borderRight));
-    if (w > inner) {
-      w = inner;
-    }
-    if (left < 0) {
-      left = 0;
-    }
-    if (left + w > inner) {
-      left = Math.max(0, inner - w);
-    }
+    var clamped = clampPicksBumpLeft(left, w, inner);
+    left = clamped.left;
+    w = clamped.w;
     bump.style.visibility = "visible";
     bump.style.left = left + "px";
     bump.style.top = (top - rr.top - borderTop) + "px";
@@ -4444,6 +4477,57 @@ CSS;
     if (gap) {
       gap.setAttribute("x", "1");
       gap.setAttribute("y", "0");
+      gap.setAttribute("width", String(Math.max(0, w - 2)));
+      gap.setAttribute("height", "3");
+      gap.setAttribute("fill", cs.backgroundColor || "#1b2a34");
+    }
+  }
+  function layoutPicksBumpTop(shelf, rail) {
+    var bump = rail.querySelector(".abh-picks-frame-bump-top");
+    if (!bump) return;
+    var box = shelf.querySelector(".abh-shelf-pick.is-picks-now > .abh-shelf-box");
+    if (!box) {
+      bump.style.visibility = "hidden";
+      return;
+    }
+    var rr = rail.getBoundingClientRect();
+    var br = box.getBoundingClientRect();
+    if (br.top >= rr.top - 0.5) {
+      bump.style.visibility = "hidden";
+      return;
+    }
+    var cs = getComputedStyle(rail);
+    var borderLeft = parseFloat(cs.borderLeftWidth) || 0;
+    var borderTop = parseFloat(cs.borderTopWidth) || 0;
+    var borderRight = parseFloat(cs.borderRightWidth) || 0;
+    var pad = 8;
+    var w = Math.max(48, Math.round(br.width + pad * 2));
+    var h = Math.max(12, Math.round(rr.top - br.top + 2));
+    var left = br.left - pad - rr.left - borderLeft;
+    var inner = Math.max(48, Math.round(rr.width - borderLeft - borderRight));
+    var clamped = clampPicksBumpLeft(left, w, inner);
+    left = clamped.left;
+    w = clamped.w;
+    bump.style.visibility = "visible";
+    bump.style.left = left + "px";
+    bump.style.top = (-h + 1) + "px";
+    bump.style.bottom = "auto";
+    bump.style.margin = "0";
+    bump.style.width = w + "px";
+    bump.style.height = h + "px";
+    bump.setAttribute("viewBox", "0 0 " + w + " " + h);
+    bump.setAttribute("width", String(w));
+    bump.setAttribute("height", String(h));
+    var x0 = 0.5, x1 = w - 0.5, y0 = 0.5, y1 = h - 0.5;
+    var r = Math.min(10, Math.max(0, y1 - y0), (x1 - x0) / 2);
+    var path = bump.querySelector("path");
+    if (path) {
+      path.setAttribute("d", "M " + x0 + " " + y1 + " V " + (y0 + r) + " A " + r + " " + r + " 0 0 1 " + (x0 + r) + " " + y0 + " H " + (x1 - r) + " A " + r + " " + r + " 0 0 1 " + x1 + " " + (y0 + r) + " V " + y1);
+    }
+    var gap = bump.querySelector(".abh-picks-frame-bump-gap");
+    if (gap) {
+      gap.setAttribute("x", "1");
+      gap.setAttribute("y", String(Math.max(0, h - 3)));
       gap.setAttribute("width", String(Math.max(0, w - 2)));
       gap.setAttribute("height", "3");
       gap.setAttribute("fill", cs.backgroundColor || "#1b2a34");
@@ -7163,6 +7247,7 @@ function abh_shelf_markup( $context = 'page' ) {
 	if ( $is_home || $is_picks_modal ) {
 		$html .= '<div class="abh-shelf-home-rail">';
 		if ( $show_picks ) {
+			$html .= '<svg class="abh-picks-frame-bump abh-picks-frame-bump-top" aria-hidden="true" focusable="false"><rect class="abh-picks-frame-bump-gap" x="1" y="0" height="2" fill="#1b2a34"></rect><path fill="none" stroke="rgba(201,140,40,.5)" stroke-width="1" stroke-linejoin="round"></path></svg>';
 			$html .= '<svg class="abh-picks-frame-bump" aria-hidden="true" focusable="false"><rect class="abh-picks-frame-bump-gap" x="1" y="0" height="2" fill="#1b2a34"></rect><path fill="none" stroke="rgba(201,140,40,.5)" stroke-width="1" stroke-linejoin="round"></path></svg>';
 		}
 	}

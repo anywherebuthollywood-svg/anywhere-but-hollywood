@@ -1398,8 +1398,9 @@ function abh_library_loop_head_css() {
 		. $later . ' > .abh-front-section-title .abh-front-section-link:hover,' . $later . ' > .abh-front-section-title .abh-front-section-link:focus-visible{color:#F4C15A!important;}'
 		. $later . ' .abh-library-loop-nav{display:none!important;}'
 		. '}'
-		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding:0 0 14px;border-top:none;position:relative;}'
-		. '@media (max-width:640px){.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-bottom:20px;}}'
+		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding:2px 16px 0;border-top:none;position:relative;z-index:5;pointer-events:none;}'
+		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . ' a,' . '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . ' details,' . '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . ' summary,' . '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . ' button{pointer-events:auto;}'
+		. '@media (max-width:640px){.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-bottom:0;}}'
 		. $head . ' .abh-pinboard-head-actions{margin-left:auto;flex:0 0 auto;align-self:center;}'
 		. $head . ' .abh-mystuff-edit{margin-left:auto;flex:0 0 auto;align-self:center;padding:0 6px;color:#7a8f9e!important;font-size:13px;font-weight:400;line-height:1;text-decoration:none;white-space:nowrap;}'
 		. $head . ' .abh-pinboard-head-actions .abh-mystuff-edit{margin-left:0;}'
@@ -7846,7 +7847,7 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		wp_register_style( 'abh-library', false, array(), '7.18' );
+		wp_register_style( 'abh-library', false, array(), '7.19' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
