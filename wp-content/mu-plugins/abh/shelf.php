@@ -2734,7 +2734,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-reason-film:hover,.abh-shelf.is-picks .abh-shelf-pick .abh-taste-reason-film:focus{color:#F4C15A;}
 .abh-shelf.is-picks .abh-shelf-pick{position:absolute;left:50%;top:var(--abh-picks-top);margin-left:calc(var(--abh-vhs-w) / -2);opacity:0;pointer-events:none;z-index:1;transform:translate3d(0,0,0) scale(var(--abh-picks-side-scale));transform-origin:50% calc(var(--abh-vhs-h) / 2);will-change:transform,opacity,top;backface-visibility:hidden;transition:transform .46s cubic-bezier(.22,.7,.2,1),opacity .36s ease,filter .36s ease,top .36s ease;}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-because{position:absolute;left:50%;top:0;z-index:12;width:min(32rem,calc(var(--abh-vhs-w) * 2.35));margin:0;padding:0;transform:translate(-50%,calc(-100% - 6px));text-align:center;opacity:0;pointer-events:none;}
-.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-because{opacity:1;pointer-events:auto;}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-because{display:none!important;}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-because .abh-taste-kicker{display:none;}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-because .abh-taste-reason{margin:0;color:#c9d6df;font-size:.92rem;font-weight:600;line-height:1.35;}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-because .abh-taste-reason-film{display:inline;color:#F4C15A;font-weight:700;text-decoration:none;}
@@ -3108,43 +3108,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump *{
 	pointer-events:none!important;
 }
-:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because,
-#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because,
-.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because{
-	z-index:20;
-	top:0;
-	min-width:var(--abh-vhs-w);
-	width:max-content;
-	max-width:min(42rem,calc(100vw - 48px));
-	padding:8px 16px 10px;
-	border:0!important;
-	outline:0!important;
-	box-shadow:none!important;
-	border-radius:8px 8px 0 0;
-	background:var(--abh-card,#1b2a34);
-	box-sizing:border-box;
-	white-space:nowrap;
-	overflow:visible;
-	transform:translate(-50%,0);
-}
-:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
-#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
-.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
-:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after,
-#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after,
-.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after{
-	content:none;
-}
-:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because > .abh-taste-reason,
-#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because > .abh-taste-reason,
-.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because > .abh-taste-reason{
-	position:relative;
-	z-index:1;
-	display:block;
-	margin:0;
-	overflow:visible;
-	white-space:nowrap;
-}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-because{display:none!important;}
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row{
@@ -6855,20 +6819,6 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 				$reasons = $item['reasons'];
 			} elseif ( ! empty( $item['reason'] ) ) {
 				$reasons = array( $item['reason'] );
-			}
-			$reason_html = '';
-			foreach ( $reasons as $reason ) {
-				$reason = trim( (string) $reason );
-				if ( $reason === '' ) {
-					continue;
-				}
-				$seed = ! empty( $item['seed'] ) ? (int) $item['seed'] : 0;
-				$reason_html .= '<p class="abh-taste-reason" title="' . esc_attr( wp_strip_all_tags( $reason ) ) . '">' . ( function_exists( 'abh_taste_reason_markup' ) ? abh_taste_reason_markup( $reason, $seed ) : esc_html( $reason ) ) . '</p>';
-			}
-			if ( $reason_html !== '' ) {
-				$html .= '<div class="abh-taste-because">';
-				$html .= $reason_html;
-				$html .= '</div>';
 			}
 			if ( function_exists( 'abh_picks_reject_can' ) && abh_picks_reject_can() ) {
 				$yank_reason = '';
