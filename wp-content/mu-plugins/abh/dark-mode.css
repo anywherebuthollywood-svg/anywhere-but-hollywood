@@ -89,7 +89,8 @@ html[data-abh-theme="dark"] body.search-results #primary,
 html[data-abh-theme="dark"] body.archive #primary,
 html[data-abh-theme="dark"] body.home #primary,
 html[data-abh-theme="dark"] body.blog #primary,
-html[data-abh-theme="dark"] body.abh-featured-page #primary {
+html[data-abh-theme="dark"] body.abh-featured-page #primary,
+html[data-abh-theme="dark"] body.abh-articles-page #primary {
   background: var(--abh-card) !important;
   border-radius: 16px;
   margin: 0;
@@ -105,7 +106,8 @@ html[data-abh-theme="dark"] body.home.abh-front-page #primary {
   margin: 0;
   padding: 18px 12px 0;
 }
-html[data-abh-theme="dark"] body.abh-featured-page #primary {
+html[data-abh-theme="dark"] body.abh-featured-page #primary,
+html[data-abh-theme="dark"] body.abh-articles-page #primary {
   padding: 18px 15px 18px;
 }
 

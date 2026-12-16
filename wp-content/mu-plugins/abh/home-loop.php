@@ -1381,15 +1381,17 @@ body.blog:not(.home) main article{
 	float:none;
 }
 </style>';
-		if ( ! abh_is_front_movies_listing() && ! ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() ) ) {
+		if ( ! abh_is_front_movies_listing() && ! ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() ) && ! ( function_exists( 'abh_article_post_type' ) && is_post_type_archive( abh_article_post_type() ) ) ) {
 			return;
 		}
 		echo '<style id="abh-front-movie-grid">
-html,body.abh-front-page,body.abh-featured-page{overflow-x:clip;}
+html,body.abh-front-page,body.abh-featured-page,body.abh-articles-page{overflow-x:clip;}
 .abh-front-page #page,.abh-front-page #page.site,
-.abh-featured-page #page,.abh-featured-page #page.site{display:block!important;margin-top:0!important;margin-left:auto;margin-right:auto;overflow-x:clip;width:100%;max-width:75rem;box-sizing:border-box;}
+.abh-featured-page #page,.abh-featured-page #page.site,
+.abh-articles-page #page,.abh-articles-page #page.site{display:block!important;margin-top:0!important;margin-left:auto;margin-right:auto;overflow-x:clip;width:100%;max-width:75rem;box-sizing:border-box;}
 .abh-front-page #primary,.abh-front-page .abh-front{width:100%!important;max-width:100%!important;float:none!important;margin-top:0!important;padding-top:18px!important;}
-.abh-featured-page #primary,.abh-featured-page .abh-featured-primary{padding-bottom:18px!important;}
+.abh-featured-page #primary,.abh-featured-page .abh-featured-primary,
+.abh-articles-page #primary,.abh-articles-page .abh-articles-primary{padding-bottom:18px!important;}
 .abh-front-page #secondary{display:none}
 .abh-front-page.blog main.abh-front-main,
 .abh-front-page main.abh-front-main{display:block!important;width:100%!important;max-width:100%!important;float:none!important;clear:both;}

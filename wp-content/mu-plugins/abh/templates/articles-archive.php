@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 get_header();
 ?>
-	<div id="primary" class="content-area small-12 cell abh-front">
+	<div id="primary" class="content-area small-12 cell abh-front abh-articles-primary">
 		<main id="main" class="site-main abh-front-main">
 			<?php
 			if ( function_exists( 'abh_front_section_label_html' ) ) {
