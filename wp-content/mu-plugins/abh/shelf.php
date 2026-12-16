@@ -3260,7 +3260,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 @media (max-width:900px){
 	.abh-shelf.is-picks{--abh-vhs-w:180px;--abh-vhs-h:270px;--abh-vhs-d:20px;--abh-picks-btn:52px;}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
-	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:200px;--abh-vhs-h:300px;--abh-picks-btn:56px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:10px;--abh-picks-bump-pad:6px;}
+	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:200px;--abh-vhs-h:300px;--abh-picks-overhang:20px;--abh-picks-btn:56px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:10px;--abh-picks-bump-pad:6px;}
 	.abh-shelf.is-home.is-picks .abh-shelf-home-rail{gap:8px 18px;}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
@@ -3306,7 +3306,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	.abh-shelf:not(.is-header):not(.is-picks){--abh-vhs-w:90px;--abh-vhs-h:calc(var(--abh-vhs-w) * 119 / 66);--abh-vhs-d:calc(var(--abh-vhs-w) * 17 / 66);--abh-vhs-r:2.5px;}
 	.abh-shelf.is-picks{--abh-vhs-w:176px;--abh-vhs-h:264px;--abh-picks-btn:52px;--abh-picks-pair-pull:10px;--abh-picks-side-scale:.70;--abh-picks-side-x:.62;--abh-picks-far-scale:.52;--abh-picks-far-x:1.08;}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
-	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:196px;--abh-vhs-h:294px;--abh-picks-btn:56px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:10px;--abh-picks-bump-pad:6px;--abh-picks-pair-pull:0px;--abh-picks-side-scale:.68;--abh-picks-side-x:.62;--abh-picks-far-scale:.50;--abh-picks-far-x:1.08;}
+	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:196px;--abh-vhs-h:294px;--abh-picks-overhang:16px;--abh-picks-btn:56px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:10px;--abh-picks-bump-pad:6px;--abh-picks-pair-pull:0px;--abh-picks-side-scale:.68;--abh-picks-side-x:.62;--abh-picks-far-scale:.50;--abh-picks-far-x:1.08;}
 	.abh-shelf:not(.is-header) .abh-shelf-row{gap:-12px;padding:28px 24px 0 40px;}
 	.abh-shelf.is-someday{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:100%;}
 	.abh-shelf.is-someday::-webkit-scrollbar{display:none;}

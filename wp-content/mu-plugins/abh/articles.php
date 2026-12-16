@@ -733,8 +733,14 @@ add_action(
 			. '.movie-page-article-meta{display:block;font-size:11px;color:#F4C15A;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;}'
 			. '.movie-page-article-title{display:block;font-size:15px;color:#d8dde3;line-height:1.35;}'
 			. '.movie-page-article-row:hover .movie-page-article-title,.movie-page-article-row:focus-visible .movie-page-article-title{color:#F4C15A;}'
-			. '@media (max-width:768px){.articles-grid{grid-template-columns:repeat(2,1fr);}.article-headline{font-size:24px;}}'
-			. '@media (max-width:640px){.abh-front-editors.is-n3 .articles-row{overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;}.abh-front-editors.is-n3 .articles-row::-webkit-scrollbar{display:none;}.abh-front-editors.is-n3 .article-card{flex:none;width:260px;scroll-snap-align:start;}.abh-front-editors.is-n1 .article-card-image{min-height:180px;}.abh-front-editors.is-n2 .articles-row{grid-template-columns:1fr;}}'
+			. '@media (max-width:768px){.articles-grid{grid-template-columns:repeat(2,1fr);}.article-headline{font-size:24px;}'
+			. '.abh-front-page .abh-front-editors .articles-section-header{min-height:0;padding-top:64px;margin-bottom:10px;column-gap:12px;}'
+			. '.abh-front-page .abh-front-editors .articles-section-label{max-width:none;white-space:nowrap;}'
+			. '}'
+			. '@media (max-width:640px){.abh-front-editors.is-n3 .articles-row{overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;}.abh-front-editors.is-n3 .articles-row::-webkit-scrollbar{display:none;}.abh-front-editors.is-n3 .article-card{flex:none;width:260px;scroll-snap-align:start;}.abh-front-editors.is-n1 .article-card-image{min-height:180px;}.abh-front-editors.is-n2 .articles-row{grid-template-columns:1fr;}'
+			. '.abh-front-page .abh-front-editors .articles-section-header{padding-top:68px;}'
+			. '.abh-front-page .abh-front-editors .articles-section-label,.abh-front-page .abh-front-editors .articles-see-all{font-size:14px!important;}'
+			. '}'
 			. '@media (max-width:480px){.articles-grid{grid-template-columns:1fr;}}'
 			. '</style>' . "\n";
 	},
