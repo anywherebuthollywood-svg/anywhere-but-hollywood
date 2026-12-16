@@ -3173,9 +3173,10 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{
 	width:max-content;
+	margin-top:6px;
 	margin-left:auto;
 	margin-right:auto;
-	padding:2px var(--abh-picks-bump-pad-x,14px) 0;
+	padding:4px var(--abh-picks-bump-pad-x,14px) 0;
 	border:0!important;
 	outline:0!important;
 	background:transparent;
@@ -3278,8 +3279,9 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 		max-width:none;
 		gap:var(--abh-picks-btn-gap,2px);
 		justify-content:center;
-		padding:2px var(--abh-picks-bump-pad-x,10px) 2px;
+		padding:4px var(--abh-picks-bump-pad-x,10px) 2px;
 		align-self:center;
+		margin-top:6px;
 		margin-left:0;
 		margin-right:0;
 	}
