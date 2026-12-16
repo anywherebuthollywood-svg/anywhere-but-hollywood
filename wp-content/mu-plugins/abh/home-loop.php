@@ -1424,7 +1424,7 @@ html,body.abh-front-page,body.abh-featured-page{overflow-x:clip;}
 .abh-front-featured,
 .abh-front-editors,
 .abh-featured-index{position:relative;z-index:1;margin:0;padding:0 16px;box-sizing:border-box;}
-.abh-front-page .abh-front-editors{padding:0 16px 1.1rem;margin:-28px 0 .4rem;z-index:1;}
+.abh-front-page .abh-front-editors{padding:0 16px 1.1rem;margin:2px 0 .4rem;z-index:1;}
 .abh-front-page .abh-home-pinboard,
 .abh-featured-index{margin-bottom:22px;}
 .abh-home-recent-stack[hidden],
