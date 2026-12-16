@@ -3074,11 +3074,6 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	height:var(--abh-picks-overhang, 36px);
 	margin:0 0 0 calc((var(--abh-vhs-w) + 16px) / -2);
 }
-:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-picks-frame-bump-top path,
-#abh-picks-modal .abh-shelf.is-home.is-picks .abh-picks-frame-bump-top path,
-.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump-top path{
-	fill:none;
-}
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick,
@@ -3098,10 +3093,15 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-picks-clear{
 	top:calc(var(--abh-picks-top) - var(--abh-picks-overhang, 0px) + (var(--abh-vhs-h) * .5));
 }
-:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-picks-frame-bump path,
-#abh-picks-modal .abh-shelf.is-home.is-picks .abh-picks-frame-bump path,
-.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump path{
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-picks-frame-bump:not(.abh-picks-frame-bump-top) path,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-picks-frame-bump:not(.abh-picks-frame-bump-top) path,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump:not(.abh-picks-frame-bump-top) path{
 	fill:rgba(11,22,32,.72);
+}
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-picks-frame-bump-top path,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-picks-frame-bump-top path,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump-top path{
+	fill:none;
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-picks-frame-bump *,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-picks-frame-bump *,
@@ -4515,7 +4515,7 @@ CSS;
     var borderTop = parseFloat(cs.borderTopWidth) || 0;
     var borderRight = parseFloat(cs.borderRightWidth) || 0;
     var pad = 8;
-    var air = 8;
+    var air = 10;
     var w = Math.max(48, Math.round(br.width + pad * 2));
     var h = Math.max(16, Math.round(rr.top - br.top + air));
     var left = br.left - pad - rr.left - borderLeft;
