@@ -675,6 +675,7 @@ add_action(
 		echo '<style id="abh-articles-css">'
 			. '.abh-front-editors{width:100%;margin:0 0 1.1rem;padding:0 16px 1.1rem;box-sizing:border-box;border-bottom:1px solid #2a3a4a;}'
 			. '.articles-section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:12px;}'
+			. '.abh-front-page .abh-front-editors .articles-section-header{min-height:calc(var(--abh-picks-btn,48px) + 8px);margin-bottom:8px;column-gap:min(240px,28vw);align-items:center;}'
 			. '.articles-section-label,html[data-abh-theme="dark"] .articles-section-label,html[data-abh-theme="dark"] h2.articles-section-label{margin:0;color:#9aa8b3!important;font-size:13px;font-weight:500;letter-spacing:.3px;}'
 			. '.articles-see-all,html[data-abh-theme="dark"] a.articles-see-all,html[data-abh-theme="dark"] a.articles-see-all:link,html[data-abh-theme="dark"] a.articles-see-all:visited,html[data-abh-theme="dark"] .entry-content a.articles-see-all{flex:0 0 auto;color:#9aa8b3!important;font-size:11px;text-decoration:none;white-space:nowrap;}'
 			. '.articles-see-all:hover,.articles-see-all:focus-visible,html[data-abh-theme="dark"] a.articles-see-all:hover,html[data-abh-theme="dark"] a.articles-see-all:focus-visible,html[data-abh-theme="dark"] .entry-content a.articles-see-all:hover{color:#F4C15A!important;opacity:1;outline:none;}'
