@@ -554,15 +554,32 @@ function abh_home_recent_stack_cell_markup( $row, $shelf = 'someday' ) {
 		$href   = function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url();
 		$extra .= ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
 	}
-	$html  = '<a class="' . esc_attr( $cls ) . '" href="' . esc_url( $href ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '"' . $extra . '>';
-	$html .= '<span class="abh-home-recent-poster">';
 	if ( $poster !== '' ) {
-		$html .= '<img src="' . esc_url( $poster ) . '" alt="" loading="lazy" />';
+		$media = '<img src="' . esc_url( $poster ) . '" alt="" loading="lazy" />';
 	} else {
-		$html .= '<span class="abh-home-recent-ph" aria-hidden="true">' . esc_html( $title ) . '</span>';
+		$media = '<span class="abh-home-recent-ph" aria-hidden="true">' . esc_html( $title ) . '</span>';
 	}
-	$html .= '</span>';
-	$html .= '</a>';
+	$movie_id = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
+	if ( $movie_id < 1 && $tmdb !== '' && function_exists( 'abh_library_resolve_movie_post_id' ) ) {
+		$movie_id = (int) abh_library_resolve_movie_post_id( $tmdb );
+	}
+	if ( $movie_id < 1 && $tmdb !== '' && function_exists( 'abh_movie_post_id_from_tmdb' ) ) {
+		$movie_id = (int) abh_movie_post_id_from_tmdb( $tmdb );
+	}
+	$inner = ( $tmdb !== '' && function_exists( 'abh_catalog_hover_poster_inner_markup' ) )
+		? abh_catalog_hover_poster_inner_markup( $movie_id, $href, $label, $media, 'abh-home-recent-poster-link poster-link', $tmdb )
+		: '';
+	if ( $inner === '' ) {
+		$html  = '<a class="' . esc_attr( $cls ) . '" href="' . esc_url( $href ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '"' . $extra . '>';
+		$html .= '<span class="abh-home-recent-poster">' . $media . '</span></a>';
+		return $html;
+	}
+	$html  = '<div class="' . esc_attr( $cls . ' has-hover-actions' ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '" data-movie-id="' . esc_attr( (string) $movie_id ) . '"' . $extra;
+	$html .= function_exists( 'abh_catalog_hover_host_attrs' ) ? abh_catalog_hover_host_attrs( $tmdb ) : '';
+	$html .= '>';
+	$html .= '<div class="abh-home-recent-poster abh-library-tile-poster">';
+	$html .= $inner;
+	$html .= '</div></div>';
 	return $html;
 }
 
