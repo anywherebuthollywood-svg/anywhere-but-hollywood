@@ -3112,10 +3112,10 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because{
 	z-index:20;
-	top:var(--abh-picks-overhang, 0px);
+	top:0;
 	width:min(var(--abh-vhs-w),calc(100vw - 48px));
 	max-width:min(var(--abh-vhs-w),calc(100vw - 48px));
-	padding:4px 14px;
+	padding:5px 14px 6px;
 	border:0!important;
 	outline:0!important;
 	box-shadow:none!important;
@@ -3123,7 +3123,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	box-sizing:border-box;
 	white-space:normal;
 	overflow:visible;
-	transform:translate(-50%,calc(-50% - 14px));
+	transform:translate(-50%,calc(-100% + 8px));
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
@@ -3133,11 +3133,11 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	left:-1px;
 	right:-1px;
 	top:-1px;
-	bottom:50%;
+	bottom:6px;
 	box-sizing:border-box;
 	border:1px solid rgba(201,140,40,.5);
 	border-bottom:0;
-	border-radius:6px 6px 0 0;
+	border-radius:8px 8px 0 0;
 	background:var(--abh-card,#1b2a34);
 	pointer-events:none;
 }
@@ -3148,10 +3148,11 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	position:absolute;
 	left:8px;
 	right:8px;
-	top:50%;
+	top:auto;
+	bottom:4px;
 	z-index:0;
-	height:3px;
-	margin-top:-2px;
+	height:4px;
+	margin:0;
 	background:var(--abh-card,#1b2a34);
 	pointer-events:none;
 }
@@ -4521,7 +4522,13 @@ CSS;
     }
     var rr = rail.getBoundingClientRect();
     var br = box.getBoundingClientRect();
-    if (br.top >= rr.top - 0.5) {
+    var because = shelf.querySelector(".abh-shelf-pick.is-picks-now > .abh-taste-because");
+    var becauseR = because ? because.getBoundingClientRect() : null;
+    var topEdge = br.top;
+    if (becauseR && becauseR.height > 0 && becauseR.top < topEdge) {
+      topEdge = becauseR.top;
+    }
+    if (br.top >= rr.top - 0.5 && !(becauseR && becauseR.top < rr.top - 0.5)) {
       bump.style.visibility = "hidden";
       rail.style.setProperty("--abh-picks-notch-x", "0px");
       rail.style.setProperty("--abh-picks-notch-w", "0px");
@@ -4534,7 +4541,10 @@ CSS;
     var pad = 8;
     var air = 10;
     var w = Math.max(48, Math.round(br.width + pad * 2));
-    var h = Math.max(16, Math.round(rr.top - br.top + air));
+    if (becauseR && becauseR.width > 0) {
+      w = Math.max(w, Math.round(becauseR.width + pad * 2));
+    }
+    var h = Math.max(16, Math.round(rr.top - topEdge + air));
     var left = br.left - pad - rr.left - borderLeft;
     var inner = Math.max(48, Math.round(rr.width - borderLeft - borderRight));
     var clamped = clampPicksBumpLeft(left, w, inner);
