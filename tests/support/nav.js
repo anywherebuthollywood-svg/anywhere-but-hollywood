@@ -366,7 +366,13 @@ async function signOut(page) {
     await wrap.getByRole('link', { name: 'Sign out', exact: true }).click();
     return;
   }
-  const href = await page.locator('.header-account-menu a').filter({ hasText: 'Sign out' }).first().getAttribute('href');
+  const href = await page.evaluate(() => {
+    if (window.abhSignOutNav && window.abhSignOutNav.url) {
+      return window.abhSignOutNav.url;
+    }
+    const a = document.querySelector('a[data-abh-signout="1"], .header-account-signout a');
+    return a ? a.getAttribute('href') : '';
+  });
   expect(href).toBeTruthy();
   await page.goto(href);
 }
