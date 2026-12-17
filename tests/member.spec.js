@@ -977,6 +977,7 @@ test.describe('member', () => {
       moveDialogs.push(dialog.message());
       await dialog.dismiss();
     });
+    page.once('dialog', (dialog) => dialog.accept());
     await watchedActions.getByRole('button', { name: 'Next Up', exact: true }).click();
     expect(moveDialogs).toEqual([]);
     const queuedTile = page.locator('.movie-tile').filter({ hasText: title });
@@ -1002,6 +1003,7 @@ test.describe('member', () => {
     const tile = page.locator('.abh-library-grid .movie-tile').filter({ hasText: title });
     await expect(tile).toBeVisible();
     const actions = await hoverTileActions(tile);
+    page.once('dialog', (dialog) => dialog.accept());
     await actions.getByRole('button', { name: 'Next Up', exact: true }).click();
     await expect(tile).toHaveClass(/is-nextup-hold/, { timeout: 15_000 });
     await expect(tile.locator('.abh-library-tile-nextup')).toHaveText('In Next up');

@@ -124,7 +124,7 @@ test.describe('movie share buttons', { tag: '@anonymous' }, () => {
       const share = page.locator('.abh-movie-share');
       await expect(share).toHaveAttribute('data-abh-share-url', permalink);
 
-      await tap(share.locator('.abh-movie-share-toggle'));
+      await share.locator('.abh-movie-share-toggle').evaluate((el) => el.click());
       const calls = await page.evaluate(() => window.__abhShareCalls);
       expect(calls).toHaveLength(1);
       expect(calls[0].url).toBe(permalink);

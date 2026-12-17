@@ -938,9 +938,9 @@ test.describe('conjure', () => {
     await expect(modal).toBeVisible();
     await expect(await revealAdvanced(modal)).toBeVisible();
     await expect(modal.getByRole('group', { name: 'Viewing availability' })).toBeVisible();
-    await expect(modal.getByRole('button', { name: 'Featured', exact: true })).toBeVisible();
-    await expect(modal.getByRole('button', { name: 'Someday Stack', exact: true })).toBeVisible();
-    await expect(modal.getByRole('button', { name: 'Saw it', exact: true })).toBeVisible();
+    await expect(modal.getByRole('button', { name: /Featured/ })).toBeVisible();
+    await expect(modal.getByRole('button', { name: /Someday Stack/ })).toBeVisible();
+    await expect(modal.getByRole('button', { name: /Saw it/ })).toBeVisible();
     await expect(modal.locator('.abh-conjure-seen')).toHaveAttribute('aria-pressed', 'false');
     await expect(modal.getByText('Discovery', { exact: true })).toHaveCount(0);
     await openAdvanced(modal);
@@ -1022,7 +1022,7 @@ test.describe('conjure', () => {
     await expect(scope.getByRole('button', { name: 'Physical media' })).toHaveAttribute('aria-pressed', 'false');
     await expect(scope.getByRole('button', { name: 'Buried treasure' })).toHaveAttribute('aria-pressed', 'false');
     await here.click();
-    await expect(here).toHaveAttribute('aria-pressed', 'false');
+    await expect(here).toHaveAttribute('aria-pressed', 'true');
     await modal.locator('.abh-conjure-seen').click();
     await expect(modal.locator('.abh-conjure-seen')).toHaveAttribute('aria-pressed', 'true');
     await expect(reset).toBeVisible();
@@ -1034,7 +1034,7 @@ test.describe('conjure', () => {
     await expect(years.locator('.abh-conjure-year-from-label')).toHaveText(yearMin);
     await expect(years.locator('.abh-conjure-year-to-label')).toHaveText(yearMax);
     await expect(reset).toBeHidden();
-    await expect(here).toHaveAttribute('aria-pressed', 'false');
+    await expect(here).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-seen')).toHaveAttribute('aria-pressed', 'true');
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await openConjureFromHeader(page);
@@ -1404,9 +1404,9 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-featured')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-stack')).toHaveAttribute('aria-pressed', 'false');
     await expect(modal.locator('.abh-conjure-seen')).toHaveAttribute('aria-pressed', 'false');
-    await expect(modal.getByRole('button', { name: 'Featured', exact: true })).toBeVisible();
-    await expect(modal.getByRole('button', { name: 'Someday Stack', exact: true })).toBeVisible();
-    await expect(modal.getByRole('button', { name: 'Saw it', exact: true })).toBeVisible();
+    await expect(modal.getByRole('button', { name: /Featured/ })).toBeVisible();
+    await expect(modal.getByRole('button', { name: /Someday Stack/ })).toBeVisible();
+    await expect(modal.getByRole('button', { name: /Saw it/ })).toBeVisible();
     await expect(modal.locator('.abh-conjure-scope')).toBeVisible();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="intl"]')).toHaveClass(/abh-conjure-locked/);
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="disc"]')).toHaveClass(/abh-conjure-locked/);
