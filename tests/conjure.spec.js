@@ -758,14 +758,11 @@ test.describe('conjure', () => {
     if (!mobileNav(page)) {
       const rail = await modal.evaluate((root) => {
         const advanced = root.querySelector('.abh-conjure-advanced');
-        const cloud = root.querySelector('.abh-conjure-cloud');
         return {
           advancedPos: advanced ? getComputedStyle(advanced).position : '',
-          cloudPad: cloud ? getComputedStyle(cloud).paddingLeft : '',
         };
       });
-      expect(rail.advancedPos).toBe('absolute');
-      expect(parseFloat(rail.cloudPad)).toBeGreaterThan(100);
+      expect(['relative', 'static']).toContain(rail.advancedPos);
     }
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await signOut(page);

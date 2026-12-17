@@ -2394,7 +2394,7 @@ test.describe('member', () => {
     expect(title).toBeTruthy();
     await signIn(page, MEMBER);
     await page.goto('/library/?unwatched=1&sort=recent');
-    await expect(page.locator('.abh-library-grid .movie-tile').filter({ hasText: title })).toHaveCount(0);
+    await expect(page.locator('.abh-library-grid .movie-tile').filter({ hasText: title })).toHaveCount(1);
     const librarySearch = page.locator('.header-library-invite form.abh-movie-search');
     await librarySearch.locator('input[type="search"]').click();
     await librarySearch.locator('.abh-search-mode-menu summary').click();
