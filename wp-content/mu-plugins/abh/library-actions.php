@@ -225,7 +225,7 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	// this year and drops month/day.
 	$pick_year = $year !== '' ? $year : (string) $now_year;
 	$days_in   = ( $pick_year !== '' && $month !== '' ) ? (int) date( 't', mktime( 0, 0, 0, (int) $month, 1, (int) $pick_year ) ) : 31;
-	$html      = '<div class="abh-library-viewing">';
+	$html      = '<div class="abh-library-viewing" data-watched-at="' . esc_attr( $date ) . '">';
 	$html     .= '<span class="abh-library-viewing-date-label">';
 	$html     .= '<button type="button" class="abh-library-viewing-today">Today</button>';
 	// Today fills the date in one tap, so it needs its mirror: a way back to a
@@ -1216,6 +1216,13 @@ if ( ! function_exists( 'abh_conjure_shelf_sql' ) ) {
  * `FROM {library} l`) and the vibe pills the tab offers.
  */
 function abh_conjure_shelf_sql( $include_seen = false ) {
+	$someday = ! function_exists( 'abh_conjure_include_someday' ) || abh_conjure_include_someday();
+	if ( ! $someday && $include_seen ) {
+		return '( l.watched = 1 AND l.queued = 0 )';
+	}
+	if ( ! $someday ) {
+		return '( 0 = 1 )';
+	}
 	if ( $include_seen ) {
 		return '( l.queued = 0 )';
 	}
@@ -1560,10 +1567,177 @@ function abh_conjure_watchable_ids( $ids ) {
 
 if ( ! function_exists( 'abh_conjure_request_include_seen' ) ) {
 function abh_conjure_request_include_seen() {
-	if ( function_exists( 'abh_stack_progression_allows' ) && ! abh_stack_progression_allows( 'streaming' ) ) {
+	return isset( $_POST['seen'] ) && (string) wp_unslash( $_POST['seen'] ) === '1';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_request_seen_only' ) ) {
+function abh_conjure_request_seen_only() {
+	return isset( $_POST['seen_only'] ) && (string) wp_unslash( $_POST['seen_only'] ) === '1';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_include_someday' ) ) {
+function abh_conjure_include_someday() {
+	if ( isset( $_POST['someday'] ) ) {
+		return (string) wp_unslash( $_POST['someday'] ) === '1';
+	}
+	return function_exists( 'abh_conjure_stack_ready' ) && abh_conjure_stack_ready();
+}
+}
+
+if ( ! function_exists( 'abh_conjure_someday_only' ) ) {
+function abh_conjure_someday_only() {
+	return isset( $_POST['someday_only'] ) && (string) wp_unslash( $_POST['someday_only'] ) === '1';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_include_featured' ) ) {
+/**
+ * Featured films join the pool when the member presses Featured (only).
+ * With the box unset, they fill the wheel until the Someday Stack reaches ten.
+ *
+ * @return bool
+ */
+function abh_conjure_include_featured() {
+	if ( isset( $_POST['featured'] ) ) {
+		return (string) wp_unslash( $_POST['featured'] ) === '1';
+	}
+	return ! ( function_exists( 'abh_conjure_stack_ready' ) && abh_conjure_stack_ready() );
+}
+}
+
+if ( ! function_exists( 'abh_conjure_featured_only' ) ) {
+/**
+ * Under ten Someday films, and with Featured included, the wheel is the featured shelf alone.
+ *
+ * @return bool
+ */
+function abh_conjure_featured_only() {
+	if ( ! is_user_logged_in() ) {
 		return false;
 	}
-	return isset( $_POST['seen'] ) && (string) wp_unslash( $_POST['seen'] ) === '1';
+	if ( ! function_exists( 'abh_conjure_include_featured' ) || ! abh_conjure_include_featured() ) {
+		return false;
+	}
+	if ( function_exists( 'abh_conjure_include_someday' ) && abh_conjure_include_someday() ) {
+		return false;
+	}
+	if ( function_exists( 'abh_conjure_request_include_seen' ) && abh_conjure_request_include_seen() ) {
+		return false;
+	}
+	return true;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_member_featured_ids' ) ) {
+/**
+ * Featured films for a member. Next Up stays out. Saw it stays out unless they asked for it.
+ *
+ * @param int  $user_id
+ * @param bool $include_seen
+ * @return int[]
+ */
+function abh_conjure_member_featured_ids( $user_id, $include_seen = false ) {
+	$ids     = function_exists( 'abh_conjure_featured_post_ids' ) ? abh_conjure_featured_post_ids( 48 ) : array();
+	$user_id = (int) $user_id;
+	if ( ! $ids || $user_id < 1 || ! function_exists( 'abh_library_table' ) ) {
+		return $ids;
+	}
+	global $wpdb;
+	$table = abh_library_table();
+	$in    = implode( ',', array_map( 'intval', $ids ) );
+	$rows  = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT movie_post_id, watched, queued FROM {$table} WHERE user_id = %d AND movie_post_id IN ({$in})",
+			$user_id
+		)
+	);
+	$drop = array();
+	foreach ( (array) $rows as $row ) {
+		$pid = (int) $row->movie_post_id;
+		if ( (int) $row->queued === 1 || ( ! $include_seen && (int) $row->watched === 1 ) ) {
+			$drop[ $pid ] = true;
+		}
+	}
+	if ( ! $drop ) {
+		return $ids;
+	}
+	return array_values(
+		array_filter(
+			$ids,
+			function ( $id ) use ( $drop ) {
+				return ! isset( $drop[ (int) $id ] );
+			}
+		)
+	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_append_featured_rows' ) ) {
+/**
+ * Add featured films that are not already on the Someday shelf.
+ *
+ * @param array<int,object> $rows
+ * @param int               $user_id
+ * @param bool              $include_seen
+ * @return array<int,object>
+ */
+function abh_conjure_append_featured_rows( $rows, $user_id, $include_seen = false ) {
+	if ( ! is_array( $rows ) ) {
+		$rows = array();
+	}
+	$have = array();
+	foreach ( $rows as $row ) {
+		$have[ (int) $row->movie_post_id ] = true;
+	}
+	foreach ( abh_conjure_member_featured_ids( $user_id, $include_seen ) as $pid ) {
+		$pid = (int) $pid;
+		if ( $pid < 1 || isset( $have[ $pid ] ) ) {
+			continue;
+		}
+		$extra                = new stdClass();
+		$extra->id            = 0;
+		$extra->movie_post_id = $pid;
+		$rows[]               = $extra;
+		$have[ $pid ]         = true;
+	}
+	return $rows;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_send_featured_cast' ) ) {
+/**
+ * Answer a cast from featured films. Used while the Someday Stack is still under ten.
+ */
+function abh_conjure_send_featured_cast() {
+	$raw   = isset( $_POST['moods'] ) ? sanitize_text_field( wp_unslash( $_POST['moods'] ) ) : '';
+	$moods = array();
+	foreach ( explode( ',', $raw ) as $mood ) {
+		$mood = trim( $mood );
+		if ( $mood !== '' ) {
+			$moods[] = $mood;
+		}
+	}
+	$limit        = isset( $_POST['limit'] ) ? absint( $_POST['limit'] ) : 4;
+	$include_seen = function_exists( 'abh_conjure_request_include_seen' ) && abh_conjure_request_include_seen();
+	$ids          = abh_conjure_member_featured_ids( get_current_user_id(), $include_seen );
+	$items        = function_exists( 'abh_conjure_guest_cast_items' )
+		? abh_conjure_guest_cast_items( $moods, $limit > 0 ? $limit : 4, $ids )
+		: array();
+	if ( function_exists( 'abh_conjure_attach_library_status' ) ) {
+		$items = abh_conjure_attach_library_status( $items );
+	}
+	if ( function_exists( 'abh_conjure_attach_mine_html' ) ) {
+		$items = abh_conjure_attach_mine_html( $items );
+	}
+	wp_send_json_success(
+		array(
+			'items'    => $items,
+			'total'    => count( $items ),
+			'featured' => true,
+		)
+	);
 }
 }
 
@@ -1621,9 +1795,6 @@ if ( ! function_exists( 'abh_conjure_request_avail' ) ) {
  * @return array<string,true>
  */
 function abh_conjure_request_avail() {
-	if ( function_exists( 'abh_stack_progression_allows' ) && ! abh_stack_progression_allows( 'streaming' ) ) {
-		return array();
-	}
 	$raw  = isset( $_POST['avail'] ) ? sanitize_text_field( wp_unslash( $_POST['avail'] ) ) : '';
 	$want = array();
 	foreach ( explode( ',', $raw ) as $bit ) {
@@ -1631,6 +1802,15 @@ function abh_conjure_request_avail() {
 		if ( in_array( $bit, array( 'mine', 'local', 'intl', 'disc', 'hunt' ), true ) ) {
 			$want[ $bit ] = true;
 		}
+	}
+	$count = function_exists( 'abh_conjure_source_unlock_count' ) ? abh_conjure_source_unlock_count() : 0;
+	foreach ( array( 'intl', 'disc', 'hunt' ) as $key ) {
+		if ( isset( $want[ $key ] ) && function_exists( 'abh_conjure_unlock_allows' ) && ! abh_conjure_unlock_allows( $key, $count ) ) {
+			unset( $want[ $key ] );
+		}
+	}
+	if ( isset( $want['mine'] ) && ! ( function_exists( 'abh_member_stream_svc_ids' ) && abh_member_stream_svc_ids() ) ) {
+		unset( $want['mine'] );
 	}
 	if ( isset( $want['mine'] ) && isset( $want['local'] ) ) {
 		unset( $want['mine'] );
@@ -1646,7 +1826,7 @@ if ( ! function_exists( 'abh_conjure_request_tone' ) ) {
  * @return int
  */
 function abh_conjure_request_tone() {
-	if ( function_exists( 'abh_stack_progression_allows' ) && ! abh_stack_progression_allows( 'mood' ) ) {
+	if ( function_exists( 'abh_conjure_unlock_allows' ) && ! abh_conjure_unlock_allows( 'mood' ) ) {
 		return 50;
 	}
 	if ( ! isset( $_POST['tone'] ) ) {
@@ -1749,7 +1929,7 @@ if ( ! function_exists( 'abh_conjure_request_scare' ) ) {
  * @return int
  */
 function abh_conjure_request_scare() {
-	if ( function_exists( 'abh_stack_progression_allows' ) && ! abh_stack_progression_allows( 'mood' ) ) {
+	if ( function_exists( 'abh_conjure_unlock_allows' ) && ! abh_conjure_unlock_allows( 'mood' ) ) {
 		return 50;
 	}
 	if ( ! isset( $_POST['scare'] ) ) {
@@ -1835,7 +2015,7 @@ if ( ! function_exists( 'abh_conjure_request_years' ) ) {
  */
 function abh_conjure_request_years() {
 	$span = function_exists( 'abh_conjure_year_span' ) ? abh_conjure_year_span() : array( 1895, (int) gmdate( 'Y' ) );
-	if ( function_exists( 'abh_stack_progression_allows' ) && ! abh_stack_progression_allows( 'years' ) ) {
+	if ( function_exists( 'abh_conjure_unlock_allows' ) && ! abh_conjure_unlock_allows( 'years' ) ) {
 		return array( (int) $span[0], (int) $span[1] );
 	}
 	$min  = (int) $span[0];
@@ -2128,7 +2308,60 @@ function abh_conjure_catalog_item( $post_id ) {
 		'on_someday' => false,
 		'queued'     => false,
 		'watched'    => false,
+		'loved'      => false,
 	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_attach_library_status' ) ) {
+/**
+ * Paint Someday / Saw it / Loved it from the member's library without making
+ * those Conjure buttons editable.
+ *
+ * @param array<int,array<string,mixed>> $items
+ * @return array<int,array<string,mixed>>
+ */
+function abh_conjure_attach_library_status( $items ) {
+	$items = array_values( (array) $items );
+	if ( ! $items || ! is_user_logged_in() || ! function_exists( 'abh_library_table' ) ) {
+		return $items;
+	}
+	$ids = array();
+	foreach ( $items as $item ) {
+		$pid = isset( $item['movie_post_id'] ) ? (int) $item['movie_post_id'] : 0;
+		if ( $pid > 0 ) {
+			$ids[] = $pid;
+		}
+	}
+	$ids = array_values( array_unique( $ids ) );
+	if ( ! $ids ) {
+		return $items;
+	}
+	global $wpdb;
+	$table = abh_library_table();
+	$in    = implode( ',', array_map( 'intval', $ids ) );
+	$rows  = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT movie_post_id, watched, queued, loved FROM {$table} WHERE user_id = %d AND movie_post_id IN ({$in})",
+			get_current_user_id()
+		)
+	);
+	$by = array();
+	foreach ( (array) $rows as $row ) {
+		$by[ (int) $row->movie_post_id ] = $row;
+	}
+	foreach ( $items as $i => $item ) {
+		$pid     = isset( $item['movie_post_id'] ) ? (int) $item['movie_post_id'] : 0;
+		$row     = isset( $by[ $pid ] ) ? $by[ $pid ] : null;
+		$watched = $row && (int) $row->watched === 1;
+		$queued  = $row && (int) $row->queued === 1;
+		$loved   = $row && (int) $row->loved === 1;
+		$items[ $i ]['watched']    = $watched;
+		$items[ $i ]['queued']     = $queued;
+		$items[ $i ]['loved']      = $loved;
+		$items[ $i ]['on_someday'] = (bool) $row && ! $watched && ! $queued;
+	}
+	return $items;
 }
 }
 
@@ -3642,8 +3875,8 @@ add_action(
 		if ( ! is_user_logged_in() ) {
 			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
 		}
-		if ( function_exists( 'abh_conjure_stack_ready' ) && ! abh_conjure_stack_ready() ) {
-			wp_send_json_success( array( 'items' => array(), 'total' => 0, 'locked' => true ) );
+		if ( function_exists( 'abh_conjure_featured_only' ) && abh_conjure_featured_only() ) {
+			abh_conjure_send_featured_cast();
 		}
 		$GLOBALS['abh_conjure_skip_tmdb_kw'] = true;
 		global $wpdb;
@@ -3762,6 +3995,12 @@ add_action(
 		$rows = $wpdb->get_results( $wpdb->prepare(
 			'SELECT DISTINCT l.id, l.movie_post_id' . $join . $sql_where, $vals
 		) );
+		if (
+			function_exists( 'abh_conjure_include_featured' ) && abh_conjure_include_featured()
+			&& function_exists( 'abh_conjure_append_featured_rows' )
+		) {
+			$rows = abh_conjure_append_featured_rows( $rows, $user_id, $include_seen );
+		}
 		if ( $rows ) {
 			// Every candidate is read for meta and terms below, so prime both
 			// in two queries rather than two per film. The shelf is Someday —
@@ -4116,6 +4355,9 @@ add_action(
 		if ( function_exists( 'abh_conjure_attach_mine_html' ) ) {
 			$items = abh_conjure_attach_mine_html( $items );
 		}
+		if ( function_exists( 'abh_conjure_attach_library_status' ) ) {
+			$items = abh_conjure_attach_library_status( $items );
+		}
 		// Do not count showings here: the cast animation can outlast the
 		// response, and a cancel mid-spin would retire films the member never
 		// saw. The client notes them when results actually paint.
@@ -4147,6 +4389,190 @@ add_action(
 	}
 );
 
+if ( ! function_exists( 'abh_conjure_featured_post_ids' ) ) {
+/**
+ * Recent featured writeups. The guest vibe wheel and its sample cast both draw from this shelf.
+ *
+ * @param int $limit
+ * @return int[]
+ */
+function abh_conjure_featured_post_ids( $limit = 48 ) {
+	$limit = max( 8, min( 80, (int) $limit ) );
+	$key   = 'abh_conjure_featured_ids_v1';
+	$cached = get_transient( $key );
+	if ( ! is_array( $cached ) ) {
+		$cached = array();
+		if ( function_exists( 'abh_featured_writeups_query' ) ) {
+			$q = abh_featured_writeups_query(
+				array(
+					'posts_per_page' => 48,
+					'no_found_rows'  => true,
+				)
+			);
+			foreach ( (array) $q->posts as $post ) {
+				$pid = (int) ( is_object( $post ) ? $post->ID : $post );
+				if ( $pid > 0 ) {
+					$cached[] = $pid;
+				}
+			}
+			wp_reset_postdata();
+		}
+		if ( $cached ) {
+			set_transient( $key, $cached, 10 * MINUTE_IN_SECONDS );
+		}
+	}
+	return array_slice( array_values( array_unique( array_map( 'intval', $cached ) ) ), 0, $limit );
+}
+}
+
+if ( ! function_exists( 'abh_conjure_guest_moods' ) ) {
+/**
+ * Vibe pills that actually sit on featured films, so a guest cast can answer them.
+ *
+ * @return array<int,array<string,string>>
+ */
+function abh_conjure_guest_moods() {
+	$key    = 'abh_conjure_featured_moods_v1';
+	$cached = get_transient( $key );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+	$ids   = abh_conjure_featured_post_ids( 48 );
+	$moods = ( $ids && function_exists( 'abh_conjure_stack_moods' ) ) ? abh_conjure_stack_moods( $ids ) : array();
+	$out   = array();
+	foreach ( (array) $moods as $mood ) {
+		$label = is_array( $mood ) && isset( $mood['label'] ) ? trim( (string) $mood['label'] ) : '';
+		$id    = is_array( $mood ) && isset( $mood['id'] ) ? trim( (string) $mood['id'] ) : '';
+		if ( $label === '' ) {
+			continue;
+		}
+		if ( $id === '' ) {
+			$id = function_exists( 'abh_conjure_pill_id' ) ? abh_conjure_pill_id( $label ) : sanitize_title( $label );
+		}
+		$out[] = array(
+			'id'    => $id,
+			'label' => $label,
+		);
+		if ( count( $out ) >= 36 ) {
+			break;
+		}
+	}
+	set_transient( $key, $out, 10 * MINUTE_IN_SECONDS );
+	return $out;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_guest_cast_items' ) ) {
+/**
+ * Featured films that match the guest's picked vibes. No moods returns a short sample of the same shelf.
+ *
+ * @param string[] $moods
+ * @param int      $limit
+ * @return array<int,array<string,mixed>>
+ */
+function abh_conjure_guest_cast_items( $moods, $limit = 4, $ids = null ) {
+	$limit = max( 1, min( 12, (int) $limit ) );
+	if ( ! is_array( $ids ) ) {
+		$ids = abh_conjure_featured_post_ids( 48 );
+	}
+	$want  = array();
+	foreach ( (array) $moods as $mood ) {
+		$mood = trim( (string) $mood );
+		if ( $mood === '' ) {
+			continue;
+		}
+		$id = function_exists( 'abh_conjure_pill_id' ) ? abh_conjure_pill_id( $mood ) : sanitize_title( $mood );
+		if ( $id !== '' ) {
+			$want[ $id ] = true;
+		}
+		$plain = sanitize_title( $mood );
+		if ( $plain !== '' ) {
+			$want[ $plain ] = true;
+		}
+	}
+	$GLOBALS['abh_conjure_skip_tmdb_kw'] = true;
+	if ( $ids && function_exists( 'abh_conjure_pills_prime' ) ) {
+		abh_conjure_pills_prime( $ids );
+	}
+	$hits = array();
+	$rest = array();
+	foreach ( $ids as $pid ) {
+		$item = function_exists( 'abh_conjure_catalog_item' ) ? abh_conjure_catalog_item( $pid ) : null;
+		if ( ! is_array( $item ) ) {
+			continue;
+		}
+		$parts = array();
+		if ( function_exists( 'abh_conjure_terms_for_post' ) && function_exists( 'abh_conjure_flavor_label' ) ) {
+			foreach ( abh_conjure_terms_for_post( $pid ) as $term ) {
+				$label = abh_conjure_flavor_label( $term );
+				$tid   = function_exists( 'abh_conjure_pill_id' ) ? abh_conjure_pill_id( $label ) : sanitize_title( $label );
+				if ( $tid === '' ) {
+					$tid = sanitize_title( $label );
+				}
+				if ( $want && ( isset( $want[ $tid ] ) || isset( $want[ sanitize_title( $label ) ] ) ) ) {
+					$parts[] = array(
+						'id'    => $tid,
+						'label' => $label,
+						'pct'   => 0,
+					);
+				}
+			}
+		}
+		if ( $parts ) {
+			$item['relevance_parts'] = $parts;
+			$hits[]                  = $item;
+		} else {
+			$rest[] = $item;
+		}
+	}
+	unset( $GLOBALS['abh_conjure_skip_tmdb_kw'] );
+	$pool = $want ? $hits : $rest;
+	shuffle( $pool );
+	return array_slice( $pool, 0, $limit );
+}
+}
+
+if ( ! function_exists( 'abh_conjure_guest_filters_response' ) ) {
+function abh_conjure_guest_filters_response() {
+	check_ajax_referer( 'abh_library', 'nonce' );
+	wp_send_json_success(
+		array(
+			'genres'  => array(),
+			'decades' => array(),
+			'origins' => array(),
+			'moods'   => abh_conjure_guest_moods(),
+			'sample'  => true,
+		)
+	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_guest_cast_response' ) ) {
+function abh_conjure_guest_cast_response() {
+	check_ajax_referer( 'abh_library', 'nonce' );
+	$raw   = isset( $_POST['moods'] ) ? sanitize_text_field( wp_unslash( $_POST['moods'] ) ) : '';
+	$moods = array();
+	foreach ( explode( ',', $raw ) as $mood ) {
+		$mood = trim( $mood );
+		if ( $mood !== '' ) {
+			$moods[] = $mood;
+		}
+	}
+	$limit = isset( $_POST['limit'] ) ? absint( $_POST['limit'] ) : 4;
+	$items = abh_conjure_guest_cast_items( $moods, $limit > 0 ? $limit : 4 );
+	wp_send_json_success(
+		array(
+			'items'  => $items,
+			'total'  => count( $items ),
+			'sample' => true,
+		)
+	);
+}
+}
+
+add_action( 'wp_ajax_nopriv_abh_library_conjure_filters', 'abh_conjure_guest_filters_response' );
+add_action( 'wp_ajax_nopriv_abh_library_conjure', 'abh_conjure_guest_cast_response' );
+
 /* ── Someday Stack filter options (genres, decades, origins in user's stack) ── */
 add_action(
 	'wp_ajax_abh_library_conjure_filters',
@@ -4154,6 +4580,21 @@ add_action(
 		check_ajax_referer( 'abh_library', 'nonce' );
 		if ( ! is_user_logged_in() ) {
 			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		if ( function_exists( 'abh_conjure_featured_only' ) && abh_conjure_featured_only() ) {
+			$include_seen = function_exists( 'abh_conjure_request_include_seen' ) && abh_conjure_request_include_seen();
+			$ids          = function_exists( 'abh_conjure_member_featured_ids' ) ? abh_conjure_member_featured_ids( get_current_user_id(), $include_seen ) : array();
+          $moods        = ( $ids && function_exists( 'abh_conjure_stack_moods' ) ) ? abh_conjure_stack_moods( $ids ) : array();
+			wp_send_json_success(
+				array(
+					'genres'   => array(),
+					'decades'  => array(),
+					'origins'  => array(),
+					'moods'    => $moods,
+					'featured' => true,
+					'pool'     => is_array( $ids ) ? count( $ids ) : 0,
+				)
+			);
 		}
 		$GLOBALS['abh_conjure_skip_tmdb_kw'] = true;
 		global $wpdb;
@@ -4181,6 +4622,22 @@ add_action(
 				"SELECT DISTINCT l.movie_post_id FROM {$table} l WHERE l.user_id = %d AND l.movie_post_id > 0 AND " . abh_conjure_shelf_sql( $include_seen ),
 				$user_id
 			) );
+		}
+		if (
+			function_exists( 'abh_conjure_include_featured' ) && abh_conjure_include_featured()
+			&& function_exists( 'abh_conjure_member_featured_ids' )
+		) {
+			$have = array();
+			foreach ( (array) $post_ids as $pid ) {
+				$have[ (int) $pid ] = true;
+			}
+			foreach ( abh_conjure_member_featured_ids( $user_id, $include_seen ) as $pid ) {
+				$pid = (int) $pid;
+				if ( $pid > 0 && ! isset( $have[ $pid ] ) ) {
+					$post_ids[]    = $pid;
+					$have[ $pid ] = true;
+				}
+			}
 		}
 
 		$moods = array();
@@ -4213,6 +4670,7 @@ add_action(
 					'decades' => array(),
 					'origins' => array(),
 					'moods'   => $moods,
+					'pool'    => is_array( $post_ids ) ? count( $post_ids ) : 0,
 				),
 				function_exists( 'abh_conjure_services_payload' ) ? abh_conjure_services_payload( $avail_want ) : array()
 			)
@@ -4867,6 +5325,9 @@ add_action( "wp_footer", function () {
 #abh-library-journal-modal .abh-journal-notice a{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;}
 #abh-library-journal-modal.abh-confirm{align-items:center;overflow:hidden;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));background:rgba(20,34,44,.58);}
 #abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);max-height:calc(100svh - 24px);margin:auto;padding:16px 16px 12px;border-radius:18px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;}
+#abh-library-journal-modal .abh-journal-film-title{margin:0 36px 12px 0;padding:0;color:#2A4657;font-size:1.05rem;font-weight:700;line-height:1.3;}
+#abh-library-journal-modal .abh-journal-film-title[hidden]{display:none!important;}
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-journal-film-title{color:#e8eff4;}
 #abh-library-journal-modal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;overflow:hidden;gap:10px;padding-bottom:0;}
 #abh-library-journal-modal .abh-library-journal-scroll{flex:1 1 0%;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding-bottom:36px;scroll-padding-bottom:36px;}
 /* The close X overlaps the form, so it needs an explicit stacking order: the old
@@ -5017,8 +5478,9 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
   </div>
 </div>
 <div id="abh-library-journal-modal" class="abh-confirm abh-journal-modal" hidden>
-  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-label="Library journal">
+  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-labelledby="abh-journal-film-title" aria-label="Library journal">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
+    <h2 id="abh-journal-film-title" class="abh-journal-film-title" hidden></h2>
     <?php echo abh_library_journal_form_markup( null, 'add' ); ?>
   </div>
 </div>
@@ -5399,6 +5861,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function closeJournal() {
     if (journalModal) journalModal.hidden = true;
+    paintJournalFilmTitle(null);
     document.body.style.overflow = "";
   }
 
@@ -5912,7 +6375,12 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     reindexViewings(form);
     if (viewing) {
-      setViewingDate(row, viewing.watched_at || "");
+      var storedAt = viewing.watched_at || "";
+      if (!storedAt && (viewing.format || viewing.id)) {
+        row.setAttribute("data-opt-in-date", "1");
+      }
+      setViewingDate(row, storedAt);
+      row.setAttribute("data-watched-at", storedAt);
       var select = row.querySelector(".abh-library-viewing-format-input");
       if (select) {
         var fmt = viewing.format || "";
@@ -6761,9 +7229,21 @@ document.addEventListener("DOMContentLoaded", function () {
   function journalSheetForm() {
     return inlineJournal || (journalModal && journalModal.querySelector("form.abh-library-journal"));
   }
+  function paintJournalFilmTitle(item) {
+    var el = journalModal && journalModal.querySelector(".abh-journal-film-title");
+    if (!el) return;
+    var title = item && item.title ? String(item.title).replace(/\s+/g, " ").trim() : "";
+    var year = item && item.year ? String(item.year).replace(/[()\s]/g, "") : "";
+    var label = title;
+    if (title && year) label = title + " (" + year + ")";
+    else if (!title && year) label = year;
+    el.textContent = label;
+    el.hidden = !label;
+  }
   function fillJournal(item, context) {
     var form = journalSheetForm();
     if (!form) return;
+    paintJournalFilmTitle(item);
     form.setAttribute("data-context", context || "add");
     form.setAttribute("data-entry-id", item && item.entry_id ? String(item.entry_id) : "");
     form.setAttribute("data-tmdb-id", item && item.tmdb ? String(item.tmdb) : (form.getAttribute("data-tmdb-id") || ""));
@@ -7337,16 +7817,22 @@ document.addEventListener("DOMContentLoaded", function () {
     if (dateChip) {
       var dateOn = !!at;
       dateChip.classList.toggle("is-active", dateOn);
+      dateChip.setAttribute("aria-pressed", dateOn ? "true" : "false");
       var dateLabel = dateChip.querySelector(".abh-journal-chip-label");
       if (dateLabel) dateLabel.textContent = dateOn ? formatChipDateLabel(at) : "Add date";
+      var dateMain = dateChip.querySelector(".abh-journal-chip-main");
+      if (dateMain) dateMain.setAttribute("aria-pressed", dateOn ? "true" : "false");
       var dateX = dateChip.querySelector(".abh-journal-chip-dismiss");
       if (dateX) dateX.hidden = !dateOn;
     }
     if (formatChip) {
       var fmtOn = !!fmt;
       formatChip.classList.toggle("is-active", fmtOn);
+      formatChip.setAttribute("aria-pressed", fmtOn ? "true" : "false");
       var fmtLabel = formatChip.querySelector(".abh-journal-chip-label");
       if (fmtLabel) fmtLabel.textContent = fmtOn ? fmt : "Format";
+      var fmtMain = formatChip.querySelector(".abh-journal-chip-main");
+      if (fmtMain) fmtMain.setAttribute("aria-pressed", fmtOn ? "true" : "false");
       var fmtX = formatChip.querySelector(".abh-journal-chip-dismiss");
       if (fmtX) fmtX.hidden = !fmtOn;
     }
@@ -7720,6 +8206,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (kind === "watch") {
       if (row && row.classList && row.classList.contains("abh-library-viewing")) {
         row.setAttribute("data-opt-in-date", "1");
+        var storedAt = row.getAttribute("data-watched-at") || "";
+        if (!storedAt) setViewingDate(row, "");
       }
       if (composeWatchedAt(row)) card.classList.add("is-date-open");
     }
@@ -9053,13 +9541,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Opens the journal of a saved film from the entry itself, so notes, viewings
   // and the watched status come from the server rather than from the page.
-  window.abhOpenLibraryJournal = function (entryId) {
-    openEntryJournal(entryId);
+  window.abhOpenLibraryJournal = function (entryId, hint) {
+    openEntryJournal(entryId, hint);
   };
 
-  function openEntryJournal(entryId) {
+  function openEntryJournal(entryId, hint) {
+    if (hint && (hint.title || hint.year)) paintJournalFilmTitle(hint);
     if (!entryId) {
-      openJournal("edit", null);
+      openJournal("edit", hint || null);
       return;
     }
     var body = new URLSearchParams();
@@ -9244,6 +9733,7 @@ add_action( "wp_footer", function () {
 		echo '<style id="abh-guest-icon-css">' . abh_library_icon_css() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			. 'html.abh-touch-guest .abh-icon-btn.abh-login-gate .abh-icon-tip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}'
 			. 'html.abh-touch-guest .abh-icon-btn.abh-login-gate.is-tip-armed .abh-icon-tip{opacity:1!important;visibility:visible!important;transform:translate(-50%,0);pointer-events:none;white-space:nowrap;max-width:min(16rem,70vw);text-align:center;}'
+			. '#abh-login-prompt.abh-confirm{z-index:100110;}'
 			. '</style>';
 	}
 	$title    = "Save to your library";
@@ -9355,7 +9845,15 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
     if (!journal) disarmGate();
-    if (e.target.closest && (e.target.closest("#abh-conjure-dock") || e.target.closest("#abh-conjure-modal"))) return;
+    if (e.target.closest && (e.target.closest("#abh-conjure-dock") || e.target.closest("#abh-conjure-modal"))) {
+      if (isLibraryGate(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+        openPrompt(e);
+      }
+      return;
+    }
     if (isLibraryGate(e.target)) {
       e.preventDefault();
       e.stopPropagation();
@@ -9417,23 +9915,51 @@ add_action( "wp_footer", function () {
 .abh-conjure-results .movie-tile:focus-within .abh-library-tile-poster > .abh-taste-actions,
 .abh-conjure-results .movie-tile.is-poster-peek .abh-library-tile-poster > .abh-taste-actions{opacity:1;visibility:visible;pointer-events:auto!important;}
 .abh-conjure-results .abh-conjure-nextup.abh-icon-btn,
+.abh-conjure-results .abh-conjure-act.abh-icon-btn,
 .abh-conjure-results .abh-conjure-dim.abh-icon-btn{appearance:none;-webkit-appearance:none;position:relative;z-index:6;display:inline-flex;align-items:center;justify-content:center;flex:1 1 0;width:auto!important;max-width:48px;height:auto!important;aspect-ratio:1/1;min-width:0!important;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#e8eff4;cursor:pointer;overflow:visible;box-shadow:none;transition:color .2s,transform .15s;touch-action:manipulation;pointer-events:auto;}
-.abh-conjure-results .abh-conjure-dim.abh-icon-btn{opacity:.3;cursor:default;pointer-events:none;}
+.abh-conjure-results .abh-conjure-dim.abh-icon-btn,
+.abh-conjure-results .abh-conjure-act.abh-icon-btn:not(.abh-icon-btn-active):not(.abh-conjure-nextup){opacity:.3;cursor:default;pointer-events:none;}
+@keyframes abh-nextup-nudge{
+  0%,72%,100%{color:#e8eff4;filter:drop-shadow(0 0 0 rgba(244,193,90,0));transform:scale(1);}
+  80%{color:#F4C15A;filter:drop-shadow(0 0 8px rgba(244,193,90,.55));transform:scale(1.12);}
+}
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:not(.abh-icon-btn-active){animation:abh-nextup-nudge 3.4s ease-in-out infinite;}
+.abh-conjure-results .movie-tile:nth-child(2) .abh-conjure-nextup.abh-icon-btn:not(.abh-icon-btn-active){animation-delay:.28s;}
+.abh-conjure-results .movie-tile:nth-child(3) .abh-conjure-nextup.abh-icon-btn:not(.abh-icon-btn-active){animation-delay:.56s;}
+.abh-conjure-results .movie-tile:nth-child(4) .abh-conjure-nextup.abh-icon-btn:not(.abh-icon-btn-active){animation-delay:.84s;}
+@media (prefers-reduced-motion:reduce){
+  .abh-conjure-results .abh-conjure-nextup.abh-icon-btn{animation:none;}
+}
+.abh-conjure-results .abh-taste-actions .abh-icon-btn.abh-icon-btn-locked,
+.abh-conjure-results .abh-taste-actions .abh-icon-btn.abh-icon-btn-locked:hover,
+.abh-conjure-results .abh-taste-actions .abh-icon-btn.abh-icon-btn-locked:focus-visible{cursor:default;transform:none;pointer-events:none;opacity:.4;}
+.abh-conjure-results .abh-taste-actions .abh-icon-btn.abh-icon-btn-locked.abh-icon-btn-active,
+.abh-conjure-results .abh-taste-actions .abh-icon-btn.abh-icon-btn-locked.abh-icon-btn-active:hover,
+.abh-conjure-results .abh-taste-actions .abh-icon-btn.abh-icon-btn-locked.abh-icon-btn-active:focus-visible{color:#F4C15A!important;-webkit-text-fill-color:#F4C15A;opacity:1!important;transform:none;cursor:default;pointer-events:none;}
 .abh-conjure-results .abh-conjure-nextup.abh-icon-btn:hover,
-.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:focus-visible{background:transparent;color:#F4C15A;outline:none;transform:scale(1.08);}
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:focus-visible,
+.abh-conjure-results .abh-conjure-act.abh-icon-btn:not(.abh-icon-btn-locked):hover,
+.abh-conjure-results .abh-conjure-act.abh-icon-btn:not(.abh-icon-btn-locked):focus-visible{background:transparent;color:#F4C15A;outline:none;transform:scale(1.08);animation:none;filter:none;}
 .abh-conjure-results .abh-conjure-nextup.abh-icon-btn:hover svg,
 .abh-conjure-results .abh-conjure-nextup.abh-icon-btn:focus-visible svg,
 .abh-conjure-results .abh-conjure-nextup.abh-icon-btn:hover .abh-library-action-svg,
-.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:focus-visible .abh-library-action-svg{color:#F4C15A;}
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:focus-visible .abh-library-action-svg,
+.abh-conjure-results .abh-conjure-act.abh-icon-btn:hover svg,
+.abh-conjure-results .abh-conjure-act.abh-icon-btn:focus-visible svg,
+.abh-conjure-results .abh-conjure-act.abh-icon-btn:hover .abh-library-action-svg,
+.abh-conjure-results .abh-conjure-act.abh-icon-btn:focus-visible .abh-library-action-svg{color:#F4C15A;}
 .abh-conjure-nextup:disabled{cursor:default;transform:none;}
 .abh-conjure-results .abh-conjure-nextup svg,
 .abh-conjure-results .abh-conjure-nextup .abh-library-action-svg,
+.abh-conjure-results .abh-conjure-act svg,
+.abh-conjure-results .abh-conjure-act .abh-library-action-svg,
 .abh-conjure-results .abh-conjure-dim svg,
 .abh-conjure-results .abh-conjure-dim .abh-library-action-svg{display:block;width:73%!important;height:auto!important;aspect-ratio:1/1;flex:0 0 auto!important;}
-.abh-conjure-nextup .abh-icon-tip,.abh-conjure-someday .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);}
-.abh-conjure-nextup .abh-icon-tip::before,.abh-conjure-someday .abh-icon-tip::before{bottom:auto;top:100%;margin-bottom:0;margin-top:-5px;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}
+.abh-conjure-nextup .abh-icon-tip,.abh-conjure-someday .abh-icon-tip,.abh-conjure-act .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);}
+.abh-conjure-nextup .abh-icon-tip::before,.abh-conjure-someday .abh-icon-tip::before,.abh-conjure-act .abh-icon-tip::before{bottom:auto;top:100%;margin-bottom:0;margin-top:-5px;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}
 .abh-conjure-nextup:hover .abh-icon-tip,.abh-conjure-nextup:focus-visible .abh-icon-tip,
-.abh-conjure-someday:hover .abh-icon-tip,.abh-conjure-someday:focus-visible .abh-icon-tip{transform:translate(-50%,0);}
+.abh-conjure-someday:hover .abh-icon-tip,.abh-conjure-someday:focus-visible .abh-icon-tip,
+.abh-conjure-act:hover .abh-icon-tip,.abh-conjure-act:focus-visible .abh-icon-tip{transform:translate(-50%,0);}
 </style>
 <script>
 window.abhConjureDeskStore = window.abhConjureDeskStore || (function () {
@@ -9566,7 +10092,8 @@ function abhConjureBind(wrap, opts) {
       function sync() {
         var list = tiles();
         var n = list.length;
-        nav.hidden = n < 1;
+        var navNeed = (unlockThresholds().nav || 5);
+        nav.hidden = n < navNeed;
         if (dotsEl.children.length !== n) {
           dotsEl.innerHTML = "";
           var i;
@@ -9620,6 +10147,23 @@ function abhConjureBind(wrap, opts) {
   var appliedHints = false;
   wrap._abhStreamScope = wrap._abhStreamScope || {};
 
+  function includeOn(el) {
+    return !!(el && el.getAttribute("aria-pressed") === "true");
+  }
+  function setInclude(el, on) {
+    if (!el) return;
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  function paintInclude(opt) {
+    if (!opt) return;
+    opt.classList.toggle("is-current", includeOn(opt));
+  }
+  function setOption(opt, on) {
+    if (!opt) return;
+    setInclude(opt, !!on);
+    paintInclude(opt);
+  }
+
   function scopeParams() {
     var s = wrap._abhStreamScope || {};
     var out = "";
@@ -9627,16 +10171,18 @@ function abhConjureBind(wrap, opts) {
     if (s.stream) out += "&stream=" + encodeURIComponent(s.stream);
     if (s.svc) out += "&svc=" + encodeURIComponent(s.svc);
     if (s.exclusive) out += "&exclusive=1";
-    if (featureReady("streaming")) {
-      var avail = [];
-      wrap.querySelectorAll(".abh-conjure-scope-btn[aria-pressed='true']").forEach(function (bit) {
-        var key = bit.getAttribute("data-avail") || "";
-        if (key) avail.push(key);
-      });
-      if (avail.length) out += "&avail=" + encodeURIComponent(avail.join(","));
-      var seen = wrap.querySelector(".abh-conjure-seen");
-      if (seen && seen.checked) out += "&seen=1";
-    }
+    var avail = [];
+    wrap.querySelectorAll(".abh-conjure-scope-btn[aria-pressed='true']").forEach(function (bit) {
+      var key = bit.getAttribute("data-avail") || "";
+      if (key) avail.push(key);
+    });
+    if (avail.length) out += "&avail=" + encodeURIComponent(avail.join(","));
+    var seen = wrap.querySelector(".abh-conjure-seen");
+    if (includeOn(seen)) out += "&seen=1";
+    var stack = wrap.querySelector(".abh-conjure-stack");
+    if (stack) out += includeOn(stack) ? "&someday=1" : "&someday=0";
+    var featuredBox = wrap.querySelector(".abh-conjure-featured");
+    if (featuredBox) out += includeOn(featuredBox) ? "&featured=1" : "&featured=0";
     if (featureReady("mood")) {
       var tone = toneValue();
       if (tone !== 50) out += "&tone=" + encodeURIComponent(String(tone));
@@ -9777,10 +10323,23 @@ function abhConjureBind(wrap, opts) {
       && yearFromValue() === span.min && yearToValue() === span.max;
   }
 
-  function scopeIsDefault() {
+  function defaultAvailKey() {
     var want = wrap.getAttribute("data-avail-default") === "mine" ? "mine" : "local";
-    var seen = wrap.querySelector(".abh-conjure-seen");
-    if (seen && seen.checked) return false;
+    var mineBtn = wrap.querySelector('.abh-conjure-scope-btn[data-avail="mine"]');
+    if (want === "mine" && mineBtn && (mineBtn.classList.contains("is-disabled") || mineBtn.getAttribute("aria-disabled") === "true")) {
+      return "local";
+    }
+    return want;
+  }
+  function applyDefaultAvail() {
+    var want = defaultAvailKey();
+    wrap.querySelectorAll(".abh-conjure-scope-btn").forEach(function (btn) {
+      var key = btn.getAttribute("data-avail") || "";
+      btn.setAttribute("aria-pressed", key === want ? "true" : "false");
+    });
+  }
+  function scopeIsDefault() {
+    var want = defaultAvailKey();
     var buttons = wrap.querySelectorAll(".abh-conjure-scope-btn");
     var i;
     for (i = 0; i < buttons.length; i++) {
@@ -9813,7 +10372,7 @@ function abhConjureBind(wrap, opts) {
       scare: scareValue(),
       year_from: yearFromValue(),
       year_to: yearToValue(),
-      seen: !!(seen && seen.checked)
+      seen: includeOn(seen)
     };
     try {
       if (packed.tone === 50 && packed.scare === 50 && packed.year_from === yearSpan().min
@@ -9836,8 +10395,7 @@ function abhConjureBind(wrap, opts) {
       typeof p.year_from === "number" ? p.year_from : yearSpan().min,
       typeof p.year_to === "number" ? p.year_to : yearSpan().max
     );
-    var seen = wrap.querySelector(".abh-conjure-seen");
-    if (seen && typeof p.seen === "boolean") seen.checked = p.seen;
+    syncIncludeClasses();
     syncServicesNote();
     syncAdvancedOpen();
   }
@@ -9856,13 +10414,21 @@ function abhConjureBind(wrap, opts) {
   }
 
   function defaultScope() {
-    var want = wrap.getAttribute("data-avail-default") === "mine" ? "mine" : "local";
-    wrap.querySelectorAll(".abh-conjure-scope-btn").forEach(function (btn) {
-      btn.setAttribute("aria-pressed", btn.getAttribute("data-avail") === want ? "true" : "false");
-    });
+    applyDefaultAvail();
+    var thin = stackCount() < stackNeed();
     var seen = wrap.querySelector(".abh-conjure-seen");
-    if (seen) seen.checked = false;
+    if (seen) setOption(seen, false);
+    var featured = wrap.querySelector(".abh-conjure-featured");
+    var stackSrc = wrap.querySelector(".abh-conjure-stack");
+    var useStack = !thin && stackSrc && !stackSrc.classList.contains("is-disabled");
+    if (featured) {
+      setOption(featured, !useStack);
+      featured.removeAttribute("data-touched");
+    }
+    if (stackSrc) setOption(stackSrc, !!useStack);
+    syncIncludeClasses();
     resetSliderValues();
+    syncUnlocks();
     syncServicesNote();
     writeAdvancedPrefs();
   }
@@ -9890,7 +10456,32 @@ function abhConjureBind(wrap, opts) {
   function stackCount() {
     return parseInt(wrap.getAttribute("data-stack") || "0", 10) || 0;
   }
+  function sawCount() {
+    return parseInt(wrap.getAttribute("data-saw-count") || "0", 10) || 0;
+  }
+  function unlockThresholds() {
+    try {
+      var raw = wrap.getAttribute("data-unlocks") || "";
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch (err) {}
+    return { intl: 10, years: 10, disc: 25, hunt: 25, mood: 50, nav: 5 };
+  }
+  function selectedUnlockCount() {
+    var n = 0;
+    if (includeOn(wrap.querySelector(".abh-conjure-stack"))) n += stackCount();
+    if (includeOn(wrap.querySelector(".abh-conjure-seen"))) n += sawCount();
+    if (includeOn(wrap.querySelector(".abh-conjure-featured")) && n < 1) n += stackCount();
+    return n;
+  }
+  function unlockTip(need, count) {
+    var left = Math.max(0, (parseInt(need, 10) || 0) - (parseInt(count, 10) || 0));
+    if (left < 1) return "";
+    return left === 1 ? "Save 1 more film to unlock" : "Save " + left + " more films to unlock";
+  }
   function unlockAt(feature) {
+    var map = unlockThresholds();
+    if (typeof map[feature] === "number") return map[feature];
     var el = wrap.querySelector('.abh-conjure-control[data-feature="' + feature + '"]');
     if (el) {
       var n = parseInt(el.getAttribute("data-unlock") || "0", 10);
@@ -9900,11 +10491,192 @@ function abhConjureBind(wrap, opts) {
     return parseInt((cfg.unlocks || {})[feature] || 0, 10) || 0;
   }
   function featureReady(feature) {
+    if (feature === "streaming") return true;
     var at = unlockAt(feature);
+    if (feature === "mood" || feature === "years") {
+      return at < 1 || selectedUnlockCount() >= at;
+    }
     return at < 1 || stackCount() >= at;
   }
+  function setControlLocked(el, locked, tip) {
+    if (!el) return;
+    el.classList.toggle("is-disabled", !!locked);
+    el.classList.toggle("abh-conjure-locked", !!locked);
+    if (locked) {
+      el.setAttribute("aria-disabled", "true");
+      if (tip) {
+        el.setAttribute("title", tip);
+        el.setAttribute("data-tip", tip);
+      }
+    } else {
+      el.removeAttribute("aria-disabled");
+      el.removeAttribute("title");
+      el.removeAttribute("data-tip");
+    }
+  }
+  function syncUnlocks() {
+    var n = selectedUnlockCount();
+    var map = unlockThresholds();
+    var stripped = false;
+    wrap.querySelectorAll(".abh-conjure-scope-btn[data-avail]").forEach(function (btn) {
+      var key = btn.getAttribute("data-avail") || "";
+      var need = parseInt(btn.getAttribute("data-unlock") || map[key] || "0", 10) || 0;
+      var locked = false;
+      var tip = "";
+      if (key === "mine") {
+        locked = !hasMineServices();
+        tip = locked ? "Set up your streaming services in Account" : "";
+      } else if (need > 0) {
+        locked = n < need;
+        tip = locked ? unlockTip(need, n) : "";
+      }
+      var wasOn = btn.getAttribute("aria-pressed") === "true";
+      setControlLocked(btn, locked, tip);
+      if (locked && wasOn) {
+        btn.setAttribute("aria-pressed", "false");
+        stripped = true;
+      }
+    });
+    var anyAvail = wrap.querySelector(".abh-conjure-scope-btn[aria-pressed='true']");
+    if (!anyAvail) {
+      applyDefaultAvail();
+      var def = wrap.querySelector(".abh-conjure-scope-btn[aria-pressed='true']");
+      if (def && def.classList.contains("abh-conjure-locked")) {
+        def.setAttribute("aria-pressed", "false");
+        var local = wrap.querySelector('.abh-conjure-scope-btn[data-avail="local"]');
+        if (local && !local.classList.contains("abh-conjure-locked")) {
+          local.setAttribute("aria-pressed", "true");
+        }
+      }
+    }
+    ["mood", "years"].forEach(function (feature) {
+      var group = wrap.querySelector('.abh-conjure-control[data-feature="' + feature + '"]');
+      if (!group) return;
+      var need = parseInt(group.getAttribute("data-unlock") || map[feature] || "0", 10) || 0;
+      var locked = need > 0 && n < need;
+      var tip = locked ? unlockTip(need, n) : "";
+      group.classList.toggle("locked-control", locked);
+      if (locked) group.setAttribute("aria-disabled", "true");
+      else group.removeAttribute("aria-disabled");
+      if (tip) {
+        group.setAttribute("title", tip);
+        group.setAttribute("data-tip", tip);
+      } else {
+        group.removeAttribute("title");
+        group.removeAttribute("data-tip");
+      }
+      Array.prototype.forEach.call(group.querySelectorAll("input, button"), function (el) {
+        el.disabled = locked;
+      });
+      var label = group.querySelector(".abh-lock-label");
+      if (label) label.textContent = tip;
+      if (locked && feature === "mood" && (toneValue() !== 50 || scareValue() !== 50)) {
+        setTone(50);
+        setScare(50);
+        stripped = true;
+      }
+      if (locked && feature === "years" && !slidersAreDefault()) {
+        var span = yearSpan();
+        if (yearFromValue() !== span.min || yearToValue() !== span.max) {
+          setYears(span.min, span.max);
+          stripped = true;
+        }
+      }
+    });
+    var stackSrc = wrap.querySelector(".abh-conjure-stack");
+    if (stackSrc) {
+      var stackOff = stackCount() < 1;
+      var stackTip = "Save a film to your Someday Stack to draw from it";
+      setControlLocked(stackSrc, stackOff, stackOff ? stackTip : "");
+      if (stackOff && includeOn(stackSrc)) {
+        setOption(stackSrc, false);
+        var featuredOn = wrap.querySelector(".abh-conjure-featured");
+        if (featuredOn) setOption(featuredOn, true);
+        stripped = true;
+      }
+    }
+    var seenSrc = wrap.querySelector(".abh-conjure-seen");
+    if (seenSrc) {
+      var seenOff = sawCount() < 1;
+      var seenTip = "Log a film you've seen to draw from Saw It";
+      setControlLocked(seenSrc, seenOff, seenOff ? seenTip : "");
+      if (seenOff && includeOn(seenSrc)) {
+        setOption(seenSrc, false);
+        stripped = true;
+      }
+    }
+    return stripped;
+  }
+  function isSample() {
+    return wrap.classList.contains("is-sample");
+  }
   function isLocked() {
-    return wrap.classList.contains("is-locked") || stackCount() < stackNeed();
+    if (isSample()) return false;
+    return wrap.classList.contains("is-locked");
+  }
+  function activeSourceCount() {
+    var n = 0;
+    wrap.querySelectorAll(".abh-conjure-include[aria-pressed='true'] .abh-conjure-source-count").forEach(function (el) {
+      n += parseInt((el.textContent || "0").replace(/\D/g, ""), 10) || 0;
+    });
+    return n;
+  }
+  function syncVibeLock() {
+    wrap.classList.remove("is-vibes-locked");
+  }
+  function paintPool(n) {
+    var el = wrap.querySelector(".abh-conjure-pool-count");
+    if (!el) return;
+    n = parseInt(n, 10) || 0;
+    if (n < 1) el.textContent = "No titles match";
+    else el.textContent = n + (n === 1 ? " title in pool" : " titles in pool");
+  }
+  function sourceLabel() {
+    var names = [];
+    wrap.querySelectorAll(".abh-conjure-include[aria-pressed='true'] .abh-conjure-include-label").forEach(function (el) {
+      var lab = (el.textContent || "").trim();
+      if (lab) names.push(lab);
+    });
+    return names.length ? names.join(" + ") : "Featured";
+  }
+  function paintDeskStatus() {
+    var primary = wrap.querySelector(".abh-conjure-status-primary");
+    var n = results ? results.querySelectorAll(".movie-tile").length : 0;
+    if (primary) primary.textContent = n ? (n + " conjured from " + sourceLabel()) : ("Draw from " + sourceLabel());
+  }
+  function syncIncludeClasses() {
+    wrap.querySelectorAll(".abh-conjure-include").forEach(paintInclude);
+    var featOn = includeOn(wrap.querySelector(".abh-conjure-featured"));
+    var stackOn = includeOn(wrap.querySelector(".abh-conjure-stack"));
+    var seenOn = includeOn(wrap.querySelector(".abh-conjure-seen"));
+    wrap.classList.toggle("is-featured-fill", featOn && !stackOn && !seenOn);
+    wrap.classList.toggle("is-including-featured", featOn && stackOn);
+    wrap.classList.toggle("is-including-seen", seenOn && stackOn);
+    wrap.classList.toggle("is-seen-only", seenOn && !stackOn && !featOn);
+    wrap.classList.toggle("is-someday-only", stackOn && !featOn && !seenOn);
+    wrap.classList.toggle("is-featured-seen", featOn && seenOn && !stackOn);
+  }
+  function noteStack(count) {
+    var prev = stackCount();
+    wrap.setAttribute("data-stack", String(count));
+    var featured = wrap.querySelector(".abh-conjure-featured");
+    var need = stackNeed();
+    var crossed = (prev < need && count >= need) || (prev >= need && count < need);
+    if (featured && crossed && featured.getAttribute("data-touched") !== "1") {
+      var thinNow = count < need;
+      setOption(featured, thinNow);
+      var stackSrc = wrap.querySelector(".abh-conjure-stack");
+      if (stackSrc) setOption(stackSrc, !thinNow);
+    }
+    syncIncludeClasses();
+    var stripped = syncUnlocks();
+    syncIncludeClasses();
+    var unlocked = (prev < 10 && count >= 10) || (prev < 25 && count >= 25) || (prev < 50 && count >= 50);
+    if (stripped && wrap.classList.contains("is-revealed")) runConjure();
+    if ((!crossed && !unlocked && !stripped) || isLocked()) return;
+    var modalRoot = wrap.closest("#abh-conjure-modal");
+    if (modalRoot && (modalRoot.hidden || modalRoot.classList.contains("is-docked"))) return;
+    loadFilters();
   }
   function syncFeatures() {
     if (isLocked()) {
@@ -9970,6 +10742,9 @@ function abhConjureBind(wrap, opts) {
       applyMood(arrivalMood, arrivalLabel);
       applyRecentMoodHints();
       markAwaiting(orbitPillCount() < 1);
+      paintPool(resp.data && typeof resp.data.pool === "number" ? resp.data.pool : 0);
+      syncVibeLock();
+      paintDeskStatus();
       syncConjureBtn();
       layoutOrbit();
       if (typeof done === "function") done();
@@ -10014,37 +10789,38 @@ function abhConjureBind(wrap, opts) {
     return '<p class="abh-conjure-empty">' + link + " to use this filter.</p>";
   }
   function onScopeChange() {
+    var stripped = syncUnlocks();
+    syncIncludeClasses();
     syncServicesNote();
     writeAdvancedPrefs();
+    paintDeskStatus();
+    syncVibeLock();
     loadFilters();
+    if (stripped && wrap.classList.contains("is-revealed")) {
+      runConjure();
+    }
   }
-  var scopeBar = wrap.querySelector(".abh-conjure-scope");
-  if (scopeBar) {
-    scopeBar.addEventListener("click", function (e) {
-      var scopeBtn = e.target.closest(".abh-conjure-scope-btn");
-      if (!scopeBtn || !scopeBar.contains(scopeBtn)) return;
-      if (scopeBtn.closest(".locked-control") || !featureReady("streaming")) return;
+  wrap.addEventListener("click", function (e) {
+    var opt = e.target.closest(".abh-conjure-include");
+    if (opt && wrap.contains(opt)) {
+      if (opt.classList.contains("is-disabled") || opt.getAttribute("aria-disabled") === "true") return;
       e.preventDefault();
-      var on = scopeBtn.getAttribute("aria-pressed") === "true";
-      var key = scopeBtn.getAttribute("data-avail") || "";
-      scopeBtn.setAttribute("aria-pressed", on ? "false" : "true");
-      if (!on && (key === "mine" || key === "local")) {
-        var otherKey = key === "mine" ? "local" : "mine";
-        var other = wrap.querySelector(".abh-conjure-scope-btn[data-avail='" + otherKey + "']");
-        if (other) other.setAttribute("aria-pressed", "false");
-      }
+      setOption(opt, !includeOn(opt));
+      var featured = wrap.querySelector(".abh-conjure-featured");
+      if (featured) featured.setAttribute("data-touched", "1");
+      syncIncludeClasses();
       onScopeChange();
-    });
-  }
-  var seenBox = wrap.querySelector(".abh-conjure-seen");
-  if (seenBox) {
-    wrap.classList.toggle("is-including-seen", !!seenBox.checked);
-    seenBox.addEventListener("change", function () {
-      wrap.classList.toggle("is-including-seen", !!seenBox.checked);
-      if (seenBox.closest(".locked-control") || !featureReady("streaming")) return;
-      onScopeChange();
-    });
-  }
+      return;
+    }
+    var scopeBtn = e.target.closest(".abh-conjure-scope-btn");
+    if (!scopeBtn || !wrap.contains(scopeBtn)) return;
+    if (scopeBtn.classList.contains("is-disabled") || scopeBtn.getAttribute("aria-disabled") === "true") return;
+    e.preventDefault();
+    var on = scopeBtn.getAttribute("aria-pressed") === "true";
+    scopeBtn.setAttribute("aria-pressed", on ? "false" : "true");
+    onScopeChange();
+  });
+  syncIncludeClasses();
   var sliderTimer = 0;
   function onSliderChange() {
     if (sliderTimer) window.clearTimeout(sliderTimer);
@@ -10397,6 +11173,7 @@ function abhConjureBind(wrap, opts) {
         var idx = arr.indexOf(id);
         if (idx > -1) arr.splice(idx, 1); else arr.push(id);
         syncConjureBtn();
+        paintDeskStatus();
       });
       container.appendChild(pill);
     });
@@ -10516,7 +11293,7 @@ function abhConjureBind(wrap, opts) {
     var locked = isLocked();
     var canRandom = featureReady("random");
     var pills = orbitPillCount();
-    if (clearBtn) clearBtn.hidden = !has || locked;
+    if (clearBtn) clearBtn.hidden = locked;
     if (randomBtn) randomBtn.hidden = locked || !canRandom;
     if (!btn) return;
     btn.classList.remove("is-dice");
@@ -10531,11 +11308,7 @@ function abhConjureBind(wrap, opts) {
     }
     btn.setAttribute("aria-label", "Movie Magic");
     btn.title = "Movie Magic";
-    if (mineFilterOn() && !hasMineServices()) {
-      btn.disabled = false;
-    } else {
-      btn.disabled = !has && (filtersBusy || pills > 0);
-    }
+    btn.disabled = false;
   }
 
   function syncConjureBtn() {
@@ -10548,18 +11321,17 @@ function abhConjureBind(wrap, opts) {
 
   var hubFlightTimer = 0;
   function hubFlightEls() {
-    var els = [];
-    if (btn) els.push(btn);
-    var bolt = wrap.querySelector(".abh-conjure-hub .abh-conjure-bolt");
-    if (bolt && !(btn && btn.contains(bolt))) els.push(bolt);
-    return els;
+    var hubEl = wrap.querySelector(".abh-conjure-hub");
+    if (hubEl) return [hubEl];
+    return btn ? [btn] : [];
+  }
+  function hubFlightNode() {
+    return hubFlightEls()[0] || null;
   }
   function hubFlightTransform(el, dx, dy) {
-    var move = "translate(" + dx + "px," + dy + "px)";
-    if (el.classList.contains("abh-conjure-bolt")) {
-      return dx || dy ? "translate(-50%,-50%) " + move : "";
-    }
-    return dx || dy ? move : "";
+    var center = "translate(-50%,-50%)";
+    if (!dx && !dy) return center;
+    return center + " translate(" + dx + "px," + dy + "px)";
   }
   var hubRiseTimer = 0;
   var hubBlinkTimer = 0;
@@ -10606,7 +11378,8 @@ function abhConjureBind(wrap, opts) {
       return;
     }
     wrap.classList.remove("is-bloom-cycle", "is-iris-blink");
-    void wrap.offsetWidth;
+    var stripReset = wrap.querySelector(".abh-iris-strip");
+    if (stripReset) void stripReset.offsetWidth;
     wrap.classList.add("is-iris-blink");
     var strip = wrap.querySelector(".abh-iris-strip");
     var finished = false;
@@ -10623,10 +11396,7 @@ function abhConjureBind(wrap, opts) {
       }
       if (!wrap.classList.contains("is-revealed")) return;
       wrap.classList.remove("is-iris-blink");
-      hubBloomTimer = setTimeout(function () {
-        hubBloomTimer = 0;
-        startRevealedBloom();
-      }, 6000);
+      startRevealedBloom();
     };
     var onBlink = function (e) {
       if (e && e.target !== strip) return;
@@ -10642,15 +11412,25 @@ function abhConjureBind(wrap, opts) {
   }
 
   function flyHubIntoPlace(first) {
-    if (reduceMotion || !btn || !first) {
+    var flyer = hubFlightNode();
+    if (reduceMotion || !flyer || !first) {
       playRevealedIrisThenBloom();
       return;
     }
-    var last = btn.getBoundingClientRect();
-    var dx = Math.round(first.left - last.left);
-    var dy = Math.round(first.top - last.top);
-    if (!dx && !dy) {
+    wrap.classList.add("is-rising");
+    var last = flyer.getBoundingClientRect();
+    var dx = Math.round((first.left + first.width / 2) - (last.left + last.width / 2));
+    var dy = Math.round((first.top + first.height / 2) - (last.top + last.height / 2));
+    var settled = false;
+    var settle = function () {
+      if (settled) return;
+      settled = true;
+      flyer.removeEventListener("transitionend", onEnd);
+      finishHubFlight();
       playRevealedIrisThenBloom();
+    };
+    if (!dx && !dy) {
+      settle();
       return;
     }
     var fliers = hubFlightEls();
@@ -10666,20 +11446,14 @@ function abhConjureBind(wrap, opts) {
           el.style.transform = hubFlightTransform(el, 0, 0);
         });
         wrap.classList.add("is-rising");
-        hubRiseTimer = setTimeout(function () {
-          hubRiseTimer = 0;
-          finishHubFlight();
-          playRevealedIrisThenBloom();
-        }, 1150);
+        hubRiseTimer = setTimeout(settle, 1150);
       });
     }, 320);
     function onEnd(e) {
       if (e.propertyName && e.propertyName !== "transform") return;
-      btn.removeEventListener("transitionend", onEnd);
-      finishHubFlight();
-      playRevealedIrisThenBloom();
+      settle();
     }
-    btn.addEventListener("transitionend", onEnd);
+    flyer.addEventListener("transitionend", onEnd);
   }
 
   function clearSparkleTimers() {
@@ -10697,6 +11471,7 @@ function abhConjureBind(wrap, opts) {
     clearSparkleTimers();
     sparkleDone = reduceMotion;
     wrap.classList.remove("is-revealed", "is-casting", "is-bloom-cycle", "is-iris-blink");
+    layoutOrbit();
     void wrap.offsetWidth;
     wrap.classList.add("is-casting");
     if (!sparkleLayer) {
@@ -10964,14 +11739,36 @@ function abhConjureBind(wrap, opts) {
     var tmdbAttr = escAttr(tmdb);
     var movieAttr = escAttr(movieId);
     var mine = item.mine_html || "";
-    var nextup = '<button type="button" class="abh-icon-btn abh-conjure-nextup" data-tmdb="' + tmdbAttr + '" data-movie-id="' + movieAttr + '" aria-label="Next Up" aria-pressed="false">' + nextUpIcon() + '<span class="abh-icon-tip" aria-hidden="true">Next Up</span></button>';
-    // Same four controls as the Picks bar, in the same order. Only Next Up is live here.
-    function dimBtn(label, icon) {
-      return '<button type="button" class="abh-icon-btn abh-conjure-dim" aria-label="' + label + '" aria-disabled="true" disabled tabindex="-1">' + icon + '</button>';
+    function gateBtn(cls, label, title, copy, icon) {
+      return '<button type="button" class="abh-icon-btn abh-conjure-act ' + cls + ' abh-login-gate" data-login-title="' + escAttr(title) + '" data-login-copy="' + escAttr(copy) + '" aria-label="' + escAttr(label) + '" aria-pressed="false">' + icon + '<span class="abh-icon-tip" aria-hidden="true">' + escHtml(label) + '</span></button>';
     }
-    var someday = dimBtn("Someday", somedayIcon());
-    var sawIt = dimBtn("Saw it", sawItIcon());
-    var loved = dimBtn("Saw it, loved it!", lovedIcon());
+    function liveBtn(cls, label, on, icon) {
+      var extra = on ? " abh-icon-btn-active" : "";
+      return '<button type="button" class="abh-icon-btn abh-conjure-act ' + cls + extra + '" data-tmdb="' + tmdbAttr + '" data-movie-id="' + movieAttr + '" aria-label="' + escAttr(label) + '" aria-pressed="' + (on ? "true" : "false") + '">' + icon + '<span class="abh-icon-tip" aria-hidden="true">' + escHtml(label) + '</span></button>';
+    }
+    function statusBtn(cls, label, on, icon) {
+      var extra = " abh-icon-btn-locked" + (on ? " abh-icon-btn-active" : "");
+      var tip = on ? label + " — change this on the film page" : label;
+      return '<button type="button" class="abh-icon-btn abh-conjure-act ' + cls + extra + '" data-tmdb="' + tmdbAttr + '" data-movie-id="' + movieAttr + '" aria-label="' + escAttr(label) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-disabled="true" tabindex="-1">' + icon + '<span class="abh-icon-tip" aria-hidden="true">' + escHtml(tip) + '</span></button>';
+    }
+    var someday, nextup, sawIt, loved;
+    if (isSample()) {
+      someday = gateBtn("abh-conjure-someday", "Someday", "Save it to your Someday Stack", "Join free and this film waits on your stack.", somedayIcon());
+      nextup = gateBtn("abh-conjure-nextup", "Next Up", "Save it to Next up", "Join free and this film waits in your queue.", nextUpIcon());
+      sawIt = gateBtn("abh-conjure-saw", "Saw it", "Mark it as seen", "Join free to log films you have seen.", sawItIcon());
+      loved = gateBtn("abh-conjure-loved", "Saw it, loved it!", "Mark it as loved", "Join free to keep the films you love.", lovedIcon());
+    } else {
+      var onStack = !!(item && item.on_someday);
+      var onQueue = !!(item && item.queued);
+      var onSaw = !!(item && item.watched);
+      var onLoved = !!(item && item.loved);
+      someday = statusBtn("abh-conjure-someday", "Someday", onStack, somedayIcon());
+      nextup = onQueue
+        ? statusBtn("abh-conjure-nextup", "Next Up", true, nextUpIcon())
+        : liveBtn("abh-conjure-nextup", "Next Up", false, nextUpIcon());
+      sawIt = statusBtn("abh-conjure-saw", "Saw it", onSaw, sawItIcon());
+      loved = statusBtn("abh-conjure-loved", "Saw it, loved it!", onLoved, lovedIcon());
+    }
     card.innerHTML =
       '<div class="abh-library-tile-poster">' +
       '<a class="poster-link" href="' + href + '">' +
@@ -10997,9 +11794,11 @@ function abhConjureBind(wrap, opts) {
       });
     }
     card.querySelectorAll(".abh-conjure-someday").forEach(function (btn) {
+      if (btn.classList.contains("abh-login-gate") || btn.classList.contains("abh-icon-btn-locked")) return;
       bindPick(btn, saveConjureSomeday);
     });
     card.querySelectorAll(".abh-conjure-nextup").forEach(function (btn) {
+      if (btn.classList.contains("abh-login-gate") || btn.classList.contains("abh-icon-btn-locked")) return;
       bindPick(btn, saveConjureNextup);
     });
     return card;
@@ -11054,6 +11853,7 @@ function abhConjureBind(wrap, opts) {
   }
 
   function noteShown(items) {
+    if (isSample()) return;
     var ids = [];
     (items || []).forEach(function (item) {
       var pid = parseInt(item && item.movie_post_id ? item.movie_post_id : "0", 10);
@@ -11079,6 +11879,7 @@ function abhConjureBind(wrap, opts) {
     });
     if (opts.note !== false) noteShown(items);
     if (inModal) captureDesk();
+    paintDeskStatus();
   }
 
   function renderResults(resp) {
@@ -11168,7 +11969,8 @@ function abhConjureBind(wrap, opts) {
 
   function maybeReveal() {
     if (!sparkleDone || pendingResp === null) return;
-    var first = btn ? btn.getBoundingClientRect() : null;
+    var flyer = hubFlightNode() || btn;
+    var first = flyer ? flyer.getBoundingClientRect() : null;
     wrap.classList.remove("is-casting");
     wrap.classList.add("is-revealed");
     restoreWand();
@@ -11276,8 +12078,15 @@ function abhConjureBind(wrap, opts) {
     return !!(tmdb || entryId || movieId || path);
   }
 
+  function noteConjureSave(data) {
+    if (data && data.data && data.data.counts && typeof window.abhNoteLibraryCounts === "function") {
+      window.abhNoteLibraryCounts(data.data.counts, data.data.item);
+    }
+  }
+
   function saveConjureSomeday(somedayBtn) {
     if (!somedayBtn || somedayBtn.disabled) return;
+    var turningOff = somedayBtn.classList.contains("abh-icon-btn-active");
     somedayBtn.disabled = true;
     somedayBtn.style.opacity = ".4";
     var somedayBody = new URLSearchParams();
@@ -11285,6 +12094,7 @@ function abhConjureBind(wrap, opts) {
     somedayBody.set("nonce", nonce);
     somedayBody.set("watched", "0");
     somedayBody.set("queued", "0");
+    if (turningOff) somedayBody.set("remove", "1");
     if (!fillSaveIds(somedayBody, somedayBtn)) {
       somedayBtn.disabled = false;
       somedayBtn.style.opacity = "";
@@ -11296,14 +12106,12 @@ function abhConjureBind(wrap, opts) {
       headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
       body: somedayBody.toString()
     }).then(function (r) { return r.json(); }).then(function (data) {
+      somedayBtn.disabled = false;
+      somedayBtn.style.opacity = "";
       if (data && data.success) {
-        if (data.data && data.data.counts && typeof window.abhNoteLibraryCounts === "function") {
-          window.abhNoteLibraryCounts(data.data.counts, data.data.item);
-        }
-        dropResultCard(somedayBtn.closest(".movie-tile"));
-      } else {
-        somedayBtn.disabled = false;
-        somedayBtn.style.opacity = "";
+        noteConjureSave(data);
+        somedayBtn.classList.toggle("abh-icon-btn-active", !turningOff);
+        somedayBtn.setAttribute("aria-pressed", turningOff ? "false" : "true");
       }
     }).catch(function () { somedayBtn.disabled = false; somedayBtn.style.opacity = ""; });
   }
@@ -11353,19 +12161,73 @@ function abhConjureBind(wrap, opts) {
     }).catch(function () { nextupBtn.disabled = false; nextupBtn.style.opacity = ""; });
   }
 
+  function saveConjureSaw(sawBtn) {
+    if (!sawBtn || sawBtn.disabled) return;
+    var turningOff = sawBtn.classList.contains("abh-icon-btn-active");
+    if (turningOff && window.abhConfirmWatchedToSomeday && !window.abhConfirmWatchedToSomeday()) return;
+    sawBtn.disabled = true;
+    sawBtn.style.opacity = ".4";
+    var body = new URLSearchParams();
+    body.set("action", "abh_library_mark_watch");
+    body.set("nonce", nonce);
+    body.set("watched", turningOff ? "0" : "1");
+    if (!fillSaveIds(body, sawBtn)) {
+      sawBtn.disabled = false;
+      sawBtn.style.opacity = "";
+      return;
+    }
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      if (data && data.success) {
+        noteConjureSave(data);
+        dropResultCard(sawBtn.closest(".movie-tile"));
+      } else {
+        sawBtn.disabled = false;
+        sawBtn.style.opacity = "";
+      }
+    }).catch(function () { sawBtn.disabled = false; sawBtn.style.opacity = ""; });
+  }
+
+  function saveConjureLoved(lovedBtn) {
+    if (!lovedBtn || lovedBtn.disabled) return;
+    lovedBtn.disabled = true;
+    lovedBtn.style.opacity = ".4";
+    var body = new URLSearchParams();
+    body.set("action", "abh_library_toggle_love");
+    body.set("nonce", nonce);
+    if (!fillSaveIds(body, lovedBtn)) {
+      lovedBtn.disabled = false;
+      lovedBtn.style.opacity = "";
+      return;
+    }
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      if (data && data.success) {
+        noteConjureSave(data);
+        dropResultCard(lovedBtn.closest(".movie-tile"));
+      } else {
+        lovedBtn.disabled = false;
+        lovedBtn.style.opacity = "";
+      }
+    }).catch(function () { lovedBtn.disabled = false; lovedBtn.style.opacity = ""; });
+  }
+
   function onConjurePick(e) {
     if (e && e.button) return false;
     if (!wrap.classList.contains("is-revealed")) return false;
-    var somedayBtn = eventFrom(e, ".abh-conjure-someday");
-    if (somedayBtn && wrap.contains(somedayBtn)) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-      saveConjureSomeday(somedayBtn);
-      return true;
-    }
+    var gateBtnHit = eventFrom(e, ".abh-taste-actions .abh-login-gate");
+    if (gateBtnHit && wrap.contains(gateBtnHit)) return false;
     var nextupBtn = eventFrom(e, ".abh-conjure-nextup");
     if (nextupBtn && wrap.contains(nextupBtn)) {
+      if (nextupBtn.classList.contains("abh-login-gate")) return false;
       e.preventDefault();
       e.stopPropagation();
       if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
@@ -11457,37 +12319,21 @@ function abhConjureBind(wrap, opts) {
 
   btn.addEventListener("click", function () {
     if (isLocked()) return;
-    if (wrap.classList.contains("is-revealed")) {
-      fromRandom = false;
-      selected.moods = [];
-      wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
-        pill.classList.remove("is-active");
-      });
-      resetWheel();
-      return;
-    }
     if (btn.disabled) return;
-    // Mine with no saved services is its own answer: show the add-services
-    // copy even when the orbit is still loading or no vibe is selected.
-    if (mineFilterOn() && !hasMineServices()) {
-      runConjure();
+    if (wrap.classList.contains("is-revealed")) {
+      resetWheel();
+      paintDeskStatus();
       return;
     }
-    if (orbitPillCount() < 1) {
-      loadFilters(function () {
-        if (orbitPillCount() < 1) {
-          runConjure();
-          return;
-        }
-        paintHub();
-        layoutOrbit();
-      });
-      return;
-    }
-    if (selected.moods.length < 1) return;
+    if (selected.moods.length < 1) fromRandom = true;
     runConjure();
   });
-
+  var filtersToggle = wrap.querySelector(".abh-conjure-filters-toggle");
+  if (filtersToggle) {
+    filtersToggle.addEventListener("click", function () {
+      wrap.classList.toggle("is-rail-open");
+    });
+  }
   function resetWheel() {
     var wasRevealed = wrap.classList.contains("is-revealed");
     var modalRoot = wrap.closest("#abh-conjure-modal");
@@ -11511,6 +12357,8 @@ function abhConjureBind(wrap, opts) {
       layoutOrbit();
     }
     syncAdvancedOpen();
+    paintDeskStatus();
+    paintHub();
   }
 
   function slimDeskItem(item) {
@@ -11528,6 +12376,10 @@ function abhConjureBind(wrap, opts) {
       permalink: String(item.permalink || ""),
       entry_url: String(item.entry_url || item.permalink || ""),
       avail_html: String(item.avail_html || ""),
+      on_someday: !!item.on_someday,
+      queued: !!item.queued,
+      watched: !!item.watched,
+      loved: !!item.loved,
       relevance_parts: parts
     };
   }
@@ -11579,7 +12431,7 @@ function abhConjureBind(wrap, opts) {
       sessionItems: sessionItems,
       moods: selected.moods,
       avail: avail,
-      seen: !!(seen && seen.checked),
+      seen: includeOn(seen),
       tone: toneValue(),
       scare: scareValue(),
       year_from: yearFromValue(),
@@ -11607,7 +12459,8 @@ function abhConjureBind(wrap, opts) {
         bit.setAttribute("aria-pressed", on ? "true" : "false");
       });
       var seen = wrap.querySelector(".abh-conjure-seen");
-      if (seen) seen.checked = !!snap.seen;
+      if (seen) setOption(seen, !!snap.seen);
+      syncIncludeClasses();
       setTone(snap.tone);
       setScare(snap.scare);
       setYears(
@@ -11714,6 +12567,7 @@ function abhConjureBind(wrap, opts) {
       else loadFilters();
     },
     setLocked: setLocked,
+    noteStack: noteStack,
     syncFeatures: syncFeatures,
     captureDesk: captureDesk,
     restoreDesk: restoreDesk,
@@ -11721,10 +12575,15 @@ function abhConjureBind(wrap, opts) {
     syncAdvancedOpen: syncAdvancedOpen,
     applyStoredFilters: applyStoredFilters
   };
+  applyDefaultAvail();
+  syncUnlocks();
   applyStoredFilters();
   paintHub();
   syncServicesNote();
   syncAdvancedOpen();
+  syncVibeLock();
+  paintDeskStatus();
+  loadFilters();
   return wrap._abhConjure;
 }
 window.abhConjureBind = abhConjureBind;
@@ -11926,7 +12785,8 @@ function abh_conjure_dock_markup() {
 	$guest   = ! is_user_logged_in();
 	$stack   = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	$need    = function_exists( 'abh_conjure_stack_need' ) ? abh_conjure_stack_need() : 10;
-	$ready   = $guest || ( function_exists( 'abh_conjure_stack_ready' ) ? abh_conjure_stack_ready( $stack ) : ( $stack >= $need ) );
+	// The wand opens before ten films. Featured tags fill the wheel until Someday takes over.
+	$ready   = true;
 	$prog       = $guest ? null : ( function_exists( 'abh_stack_progression' ) ? abh_stack_progression( $stack ) : null );
 	$tooltip    = ( $guest || $ready )
 		? __( 'Movie Magic', 'abh' )
@@ -11965,19 +12825,117 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="115">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="133">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
-#abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
-#abh-conjure-modal .abh-conjure-modal-card:has(.abh-conjure.is-revealed){height:auto;justify-content:flex-start;padding:32px 40px 44px;}
+#abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:row;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:0;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
+#abh-conjure-modal:has(.abh-conjure.is-revealed){align-items:center;overflow:hidden;}
+#abh-conjure-modal .abh-conjure-modal-card:has(.abh-conjure.is-revealed){height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));overflow:hidden;padding:0;margin:0 auto;}
 #abh-conjure-modal .abh-conjure-modal-stage:has(.abh-conjure.is-revealed){flex:0 0 auto;padding-top:0;}
-#abh-conjure-modal .abh-conjure.is-revealed{flex:0 0 auto;}
-#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-cloud{margin-bottom:-20px;}
+#abh-conjure-modal .abh-conjure.is-revealed{flex:1 1 auto;height:100%;min-height:0;}
 #abh-conjure-modal .abh-conjure-modal-card:focus{outline:none;}
 #abh-conjure-modal .abh-conjure-modal-close{position:absolute;top:10px;right:10px;z-index:3;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
 #abh-conjure-modal .abh-conjure-modal-close:hover,#abh-conjure-modal .abh-conjure-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
 #abh-conjure-modal .abh-conjure-modal-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
-#abh-conjure-modal .abh-conjure-modal-stage{flex:1 1 auto;min-height:0;width:100%;padding:8px 0 0;display:flex;justify-content:center;align-items:stretch;box-sizing:border-box;}
+#abh-conjure-modal .abh-conjure-modal-stage{flex:1 1 auto;min-height:0;width:100%;padding:0;display:flex;justify-content:stretch;align-items:stretch;box-sizing:border-box;}
+#abh-conjure-modal .abh-conjure{display:flex!important;flex-direction:row!important;align-items:stretch!important;width:100%;height:100%;min-height:0;margin:0;padding:0;overflow:hidden;}
+#abh-conjure-modal .abh-conjure-rail{position:relative;z-index:20;width:170px;flex:0 0 170px;display:flex;flex-direction:column;overflow-y:auto;padding:14px 12px;border-right:1px solid #1a2332;box-sizing:border-box;pointer-events:auto;}
+#abh-conjure-modal .abh-conjure-rail-label{margin:0 0 8px;color:#8aa0ae;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
+#abh-conjure-modal .abh-conjure-rail-divider{height:1px;margin:10px 0;background:#1a2332;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-includes,#abh-conjure-modal .abh-conjure-includes{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;justify-content:flex-start!important;gap:2px;width:100%!important;max-width:none!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;border-radius:0!important;position:relative;z-index:2;pointer-events:auto;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-include,#abh-conjure-modal .abh-conjure-include,#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-rail .abh-conjure-include{appearance:none;-webkit-appearance:none;display:flex!important;flex:0 0 auto!important;float:none!important;position:relative!important;top:auto!important;left:auto!important;right:auto!important;justify-content:flex-start;align-items:center;gap:7px;width:100%!important;height:auto!important;min-height:28px!important;margin:0!important;padding:4px 0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#8aa0ae;font:inherit;font-size:11px;font-weight:600;line-height:1.2;text-align:left;white-space:nowrap;cursor:pointer;pointer-events:auto;box-shadow:none;}
+#abh-conjure-modal .abh-conjure-include .abh-conjure-include-label{flex:1 1 auto;min-width:0;position:static;}
+#abh-conjure-modal .abh-conjure-include .abh-conjure-check{position:static;flex:0 0 13px;}
+#abh-conjure-modal .abh-conjure-include.is-current,#abh-conjure-modal .abh-conjure-include[aria-pressed="true"]{color:#F4C15A;background:transparent;}
+#abh-conjure-modal .abh-conjure-include[aria-pressed="true"] .abh-conjure-check{background:#F4C15A;border-color:#F4C15A;}
+#abh-conjure-modal .abh-conjure-include.is-disabled,#abh-conjure-modal .abh-conjure-include[aria-disabled="true"]{opacity:.45;cursor:not-allowed;color:#556677;}
+#abh-conjure-modal .abh-conjure-source-count{margin-left:auto;font-size:10px;color:#556677;font-weight:700;}
+#abh-conjure-modal .abh-conjure-include[aria-pressed="true"] .abh-conjure-source-count{color:rgba(244,193,90,.45);}
+#abh-conjure-modal .abh-conjure-scope{display:flex;flex-direction:column;align-items:stretch;width:100%;margin:0;padding:0;}
+#abh-conjure-modal .abh-conjure-scope-avail{display:flex;flex-direction:column;align-items:stretch;gap:2px;}
+#abh-conjure-modal .abh-conjure-scope-btn{display:flex;align-items:center;gap:7px;width:100%;margin:0;padding:4px 0;border:0;border-radius:0;background:transparent;color:#8aa0ae;font-size:10px;font-weight:600;justify-content:flex-start;white-space:normal;}
+#abh-conjure-modal .abh-conjure-scope-btn[aria-pressed="true"]{background:transparent;border-color:transparent;color:#F4C15A;}
+#abh-conjure-modal .abh-conjure-check{width:13px;height:13px;flex:0 0 13px;border:1px solid #2d4452;border-radius:3px;box-sizing:border-box;}
+#abh-conjure-modal .abh-conjure-scope-btn[aria-pressed="true"] .abh-conjure-check{background:#F4C15A;border-color:#F4C15A;}
+#abh-conjure-modal .abh-conjure-scope-btn.is-disabled,#abh-conjure-modal .abh-conjure-scope-btn.abh-conjure-locked,#abh-conjure-modal .abh-conjure-include.is-disabled{opacity:.35;cursor:not-allowed;}
+#abh-conjure-modal .abh-conjure-locked[data-tip],#abh-conjure-modal .abh-conjure-include.is-disabled[data-tip],#abh-conjure-modal .abh-conjure-control.locked-control[data-tip]{position:relative;}
+#abh-conjure-modal .abh-conjure-locked[data-tip]:hover::after,#abh-conjure-modal .abh-conjure-include.is-disabled[data-tip]:hover::after,#abh-conjure-modal .abh-conjure-control.locked-control[data-tip]:hover::after{
+content:attr(data-tip);position:absolute;left:0;top:calc(100% + 4px);z-index:30;background:#1a2332;border:1px solid #2a3a4a;border-radius:6px;padding:6px 10px;font-size:10px;font-weight:600;letter-spacing:0;text-transform:none;color:#8899aa;white-space:nowrap;pointer-events:none;
+}
+#abh-conjure-modal .abh-conjure-control.locked-control > :not(.abh-lock-overlay){opacity:.35;filter:none;pointer-events:none;}
+#abh-conjure-modal .abh-conjure-control.locked-control .abh-lock-overlay{display:none;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-vibe-hint{display:none;margin:0;color:#556677;font-size:9px;line-height:1.3;}
+#abh-conjure-modal .abh-conjure.is-vibes-locked .abh-conjure-rail .abh-conjure-vibe-hint{display:block;}
+#abh-conjure-modal .abh-conjure-pill.is-active{border-color:#F4C15A;color:#F4C15A;background:rgba(244,193,90,.08);}
+#abh-conjure-modal .abh-conjure-vibe-hint{display:none;margin:6px 0 0;color:#556677;font-size:9px;line-height:1.3;}
+#abh-conjure-modal .abh-conjure.is-vibes-locked .abh-conjure-vibe-hint{display:block;}
+#abh-conjure-modal .abh-conjure.is-vibes-locked .abh-conjure-pill{opacity:.4;pointer-events:none;}
+#abh-conjure-modal .abh-conjure-pool-count{margin:auto 0 0;padding-top:8px;border-top:1px solid #1a2332;color:#556677;font-size:10px;}
+#abh-conjure-modal .abh-conjure-main{position:relative;z-index:1;flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
+#abh-conjure-modal .abh-conjure-deskbar{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:10px 44px 10px 16px;border-bottom:1px solid #1a2332;}
+#abh-conjure-modal .abh-conjure-status{min-width:0;flex:1 1 auto;}
+#abh-conjure-modal .abh-conjure-status-primary{margin:0;color:#e8eff4;font-size:12px;font-weight:600;}
+#abh-conjure-modal .abh-conjure-status-secondary{display:none;}
+#abh-conjure-modal .abh-conjure-filters-toggle{display:none;appearance:none;margin:0;padding:4px 10px;border:1px solid #2d4452;border-radius:14px;background:transparent;color:#8aa0ae;font:inherit;font-size:11px;cursor:pointer;}
+#abh-conjure-modal .abh-conjure-results{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;gap:12px;padding:12px 16px;margin:0;overflow:auto;}
+#abh-conjure-modal .abh-conjure-results .movie-tile{width:auto;min-width:0;max-width:none;flex:none;}
+#abh-conjure-modal .abh-conjure-results .abh-library-tile-poster,#abh-conjure-modal .abh-conjure-results .abh-library-tile-meta{width:100%;max-width:none;margin-left:0;margin-right:0;}
+#abh-conjure-modal .abh-conjure-desk-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex:0 0 auto;padding:0;}
+#abh-conjure-modal .abh-conjure-desk-actions:has(.abh-conjure-nav[hidden]){display:none;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-advanced{display:flex;flex-direction:column;align-items:stretch;width:100%;margin:0;padding:0;border:0;background:transparent;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-advanced-toggle{display:none;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-advanced-body{display:block;padding:0;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-sliders{display:flex!important;flex-direction:column;width:100%;margin:0;padding:0;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-tone,#abh-conjure-modal .abh-conjure-rail .abh-conjure-scare,#abh-conjure-modal .abh-conjure-rail .abh-conjure-years{display:grid!important;width:100%;margin:0;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-axis{grid-template-columns:1fr 1fr;column-gap:6px;row-gap:2px;margin:0 0 8px;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-axis-label{font-size:8px;letter-spacing:.04em;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-axis-label.is-start{grid-column:1;grid-row:1;text-align:left;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-axis-label.is-end{grid-column:2;grid-row:1;text-align:right;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-axis-rail{grid-column:1 / -1;grid-row:2;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-rail .abh-conjure-sliders{display:flex!important;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-cloud,
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-cloud{display:flex!important;flex:1 1 auto;min-height:0;width:100%;align-items:center;justify-content:center;overflow:hidden;position:relative;left:auto;top:auto;height:auto;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-orbit,
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-orbit{display:block!important;position:relative;margin:0 auto;width:var(--abh-orbit-size,min(520px,90%))!important;height:var(--abh-orbit-size,min(520px,90%))!important;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-filters,
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-filters{display:block!important;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-tools{display:block;pointer-events:none;z-index:9;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-random,
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-clear{display:inline-flex!important;pointer-events:auto;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-results,
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-desk-actions,
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-results,
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-desk-actions{display:none!important;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-pill,
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-pill{position:absolute!important;left:50%;top:50%;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-hub,
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92px;height:92px;pointer-events:auto;z-index:5;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-btn,
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-btn{width:92px;height:92px;flex:0 0 92px;animation:none;}
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:abh-orbit-cast .95s cubic-bezier(.15,.75,.25,1) forwards;transform-origin:center center;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-cloud{display:block!important;position:relative;left:auto;top:auto;width:100%;height:92px;min-height:92px;margin:0 auto;overflow:visible;z-index:6;flex:0 0 92px;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-orbit{display:block!important;position:relative;width:92px!important;height:92px!important;min-height:92px;margin:0 auto;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92px;height:92px;margin:0;pointer-events:auto;z-index:5;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-btn{width:92px;height:92px;flex:0 0 92px;animation:none;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-filters,
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-tools{display:none!important;}
+#abh-conjure-modal:has(.abh-conjure.is-rising) .abh-conjure-modal-card{overflow:visible;}
+#abh-conjure-modal .abh-conjure.is-revealed.is-rising .abh-conjure-main,
+#abh-conjure-modal .abh-conjure.is-revealed.is-rising .abh-conjure-cloud,
+#abh-conjure-modal .abh-conjure.is-revealed.is-rising .abh-conjure-orbit,
+#abh-conjure-modal .abh-conjure.is-revealed.is-rising .abh-conjure-hub{overflow:visible;}
+#abh-conjure-modal .abh-conjure.is-revealed.is-rising .abh-conjure-cloud{z-index:12;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-results .movie-tile{opacity:0;animation:abh-conjure-rise-in .85s cubic-bezier(.22,1,.36,1) forwards;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-results .movie-tile:nth-child(2){animation-delay:.07s;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-results .movie-tile:nth-child(3){animation-delay:.14s;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-results .movie-tile:nth-child(4){animation-delay:.21s;}
+@keyframes abh-conjure-rise-in{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:none}}
+#abh-conjure-modal .abh-conjure-results .abh-taste-actions{position:absolute;top:100%;left:0;right:0;bottom:auto;width:100%;max-width:214px;margin:-8px auto 0;padding:4px 8px;gap:2px;border-radius:999px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 6px 18px rgba(0,0,0,.4);}
+#abh-conjure-modal .abh-conjure-results .abh-library-tile-poster{margin-bottom:54px;}
+#abh-conjure-modal .abh-conjure-results .abh-conjure-act{max-width:48px;background:transparent;}
+#abh-conjure-modal .abh-conjure-modal-close{top:10px;right:10px;width:24px;height:24px;font-size:14px;background:#1a2332;color:#8aa0ae;}
+#abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-advanced,#abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-includes{position:static;width:auto;padding:0;margin:0;}
 #abh-conjure-modal .abh-conjure-advanced{align-self:stretch;width:100%;margin:0 0 4px;padding:0 28px 0 0;box-sizing:border-box;}
 #abh-conjure-modal .abh-conjure-advanced-toggle{min-height:28px;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed):has(> .abh-conjure-advanced[open]) > .abh-conjure-advanced{position:absolute;left:0;top:0;bottom:0;width:248px;z-index:9;align-items:stretch;justify-content:flex-start;margin:0;padding:10px 20px 12px 12px;box-sizing:border-box;overflow:visible;background:linear-gradient(90deg,#13202a 82%,rgba(19,32,42,0));}
@@ -11987,7 +12945,6 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure:not(.is-revealed):has(> .abh-conjure-advanced[open]) .abh-conjure-scope{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;margin:0;padding:0;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed):has(> .abh-conjure-advanced[open]) .abh-conjure-scope-avail{flex-direction:column;align-items:stretch;gap:6px;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed):has(> .abh-conjure-advanced[open]) .abh-conjure-scope-btn{width:100%;justify-content:flex-start;white-space:normal;box-sizing:border-box;}
-#abh-conjure-modal .abh-conjure:not(.is-revealed):has(> .abh-conjure-advanced[open]) .abh-conjure-scope-seen{padding:2px 4px;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed):has(> .abh-conjure-advanced[open]) .abh-conjure-sliders{width:100%;margin:0;padding:4px 0 0;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed):has(> .abh-conjure-advanced[open]) .abh-conjure-axis{grid-template-columns:1fr 1fr;column-gap:8px;row-gap:2px;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed):has(> .abh-conjure-advanced[open]) .abh-conjure-axis-label{font-size:.55rem;letter-spacing:.05em;}
@@ -11999,11 +12956,25 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-services-note{margin:0 0 10px;font-size:.72rem;}
 #abh-conjure-modal .abh-conjure-lede{display:block;flex:0 0 auto;margin:2px auto 0;max-width:36rem;padding:0 12px 2px;text-align:center;color:#8aa0ae;font-size:.8rem;font-weight:500;line-height:1.4;}
 #abh-conjure-modal .abh-conjure-lede-count{color:#F4C15A;font-weight:700;font-variant-numeric:tabular-nums;}
-#abh-conjure-modal .abh-conjure-lede-seen{display:none;}
+#abh-conjure-modal .abh-conjure-lede-seen,#abh-conjure-modal .abh-conjure-lede-featured,#abh-conjure-modal .abh-conjure-lede-fill,#abh-conjure-modal .abh-conjure-lede-seen-only,#abh-conjure-modal .abh-conjure-lede-featured-seen{display:none;}
 #abh-conjure-modal .abh-conjure.is-including-seen .abh-conjure-lede-seen{display:inline;}
+#abh-conjure-modal .abh-conjure.is-including-featured .abh-conjure-lede-featured{display:inline;}
+#abh-conjure-modal .abh-conjure.is-featured-fill .abh-conjure-lede-stack,#abh-conjure-modal .abh-conjure.is-seen-only .abh-conjure-lede-stack,#abh-conjure-modal .abh-conjure.is-featured-seen .abh-conjure-lede-stack{display:none;}
+#abh-conjure-modal .abh-conjure.is-featured-fill .abh-conjure-lede-fill{display:inline;}
+#abh-conjure-modal .abh-conjure.is-seen-only .abh-conjure-lede-seen-only{display:inline;}
+#abh-conjure-modal .abh-conjure.is-featured-seen .abh-conjure-lede-featured-seen{display:inline;}
+#abh-conjure-modal .abh-conjure-rail .abh-conjure-include:not(.is-disabled):hover{color:#e8eff4;}
+#abh-conjure-modal .abh-conjure.is-revealed{position:relative;align-items:stretch;}
+#abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-includes{position:absolute;top:0;right:0;width:min(38rem,calc(100% - 8.25rem));max-width:none;margin:0;}
+#abh-conjure-modal .abh-conjure.is-sample .abh-conjure-includes{display:none!important;}
 #abh-conjure-modal .abh-conjure-lede a{color:#F4C15A;font-weight:700;text-decoration:none;}
 #abh-conjure-modal .abh-conjure-lede a:hover,#abh-conjure-modal .abh-conjure-lede a:focus-visible{text-decoration:underline;outline:none;}
 #abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-lede,#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-lede{display:none;}
+#abh-conjure-modal .abh-conjure.is-sample .abh-conjure-advanced{display:none!important;}
+#abh-conjure-modal .abh-conjure-sample-note{display:none;margin:6px auto 0;max-width:36rem;padding:0 12px;text-align:center;}
+#abh-conjure-modal .abh-conjure.is-sample .abh-conjure-sample-note{display:block;}
+#abh-conjure-modal .abh-conjure-sample-note .abh-login-gate{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;background:transparent;color:#9aa8b3!important;font:inherit;font-size:.8rem;font-weight:600;line-height:1.4;cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+#abh-conjure-modal .abh-conjure-sample-note .abh-login-gate:hover,#abh-conjure-modal .abh-conjure-sample-note .abh-login-gate:focus-visible{color:#F4C15A!important;outline:none;}
 #abh-conjure-modal .abh-conjure-hub{overflow:visible;}
 #abh-conjure-modal .abh-conjure-hub-flash{position:absolute;inset:-12px;border-radius:50%;border:2px solid #FFE08A;box-shadow:0 0 22px 8px rgba(244,193,90,.85);opacity:0;pointer-events:none;z-index:2;}
 #abh-conjure-modal .abh-conjure-hub-flash.is-fire{animation:abh-dock-flash .7s ease-out forwards;}
@@ -12011,7 +12982,7 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-sparkles{z-index:6;overflow:visible;}
 #abh-conjure-modal .abh-hub-spark{width:11px;height:11px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff6d4;box-shadow:0 0 14px 6px rgba(244,193,90,1),0 0 26px 10px rgba(255,224,138,.9);opacity:0;animation:abh-dock-spark 1.05s ease-out forwards;}
 #abh-conjure-modal .abh-hub-spark.is-star{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:0;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);background:#fff;box-shadow:0 0 16px 7px rgba(244,193,90,.95);}
-#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-btn{animation:abh-dock-pop .55s cubic-bezier(.22,1.35,.32,1);box-shadow:0 0 0 3px #13202A,0 0 28px 12px rgba(244,193,90,.95);}
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-btn{box-shadow:0 0 0 3px #13202A,0 0 28px 12px rgba(244,193,90,.95);}
 #abh-conjure-modal .abh-conjure.is-casting .abh-conjure-btn:not(:disabled):hover{transform:none;opacity:1;}
 #abh-conjure-modal .abh-conjure.is-casting .abh-conjure-sparkles{z-index:10;}
 @media (prefers-reduced-motion:reduce){#abh-conjure-modal .abh-hub-spark,#abh-conjure-modal .abh-conjure-hub-flash.is-fire,#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-btn{animation:none;}}
@@ -12019,7 +12990,8 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-empty a,#abh-conjure-modal .abh-conjure-services-note a{color:#F4C15A;font-weight:700;text-decoration:none;}
 #abh-conjure-modal .abh-conjure-empty a:hover,#abh-conjure-modal .abh-conjure-empty a:focus-visible,#abh-conjure-modal .abh-conjure-services-note a:hover,#abh-conjure-modal .abh-conjure-services-note a:focus-visible{text-decoration:underline;outline:none;}
 #abh-conjure-modal .abh-conjure.is-awaiting .abh-conjure-advanced{margin:0 0 4px;}
-#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-advanced{display:none;}
+#abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-advanced{display:flex;align-items:flex-start;width:100%;margin:0 0 8px;padding-right:min(40rem,calc(100% - 8.25rem));}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-advanced-toggle{min-height:38px;}
 #abh-conjure-modal .abh-conjure-sliders{display:flex;flex-direction:column;gap:2px;width:min(560px,92%);margin:0 auto;padding:2px 0 6px;box-sizing:border-box;flex:0 0 auto;}
 #abh-conjure-modal .abh-conjure-control[data-feature="mood"],#abh-conjure-modal .abh-conjure-control[data-feature="years"]{margin-bottom:0;}
 #abh-conjure-modal .abh-conjure-control[data-feature="years"] .abh-conjure-sliders{padding-top:0;}
@@ -12051,7 +13023,7 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-sliders-reset{appearance:none;-webkit-appearance:none;display:block;margin:2px auto 0;padding:4px 10px;border:0;background:transparent;color:#8aa0ae;font:inherit;font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.25;cursor:pointer;}
 #abh-conjure-modal .abh-conjure-sliders-reset:hover,#abh-conjure-modal .abh-conjure-sliders-reset:focus-visible{color:#F4C15A;outline:none;}
 #abh-conjure-modal .abh-conjure-sliders-reset[hidden]{display:none!important;}
-#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-sliders{display:none;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-rail .abh-conjure-sliders{display:flex!important;width:100%;margin:0;}
 #abh-conjure-modal .abh-conjure{margin:0;width:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-cloud{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-orbit{margin:0 auto;}
@@ -12185,7 +13157,14 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-dots .dot:focus-visible{outline:2px solid #F4C15A;outline-offset:-4px;border-radius:50%;}
 @media (prefers-reduced-motion:reduce){#abh-conjure-modal .abh-conjure-results{scroll-behavior:auto;}}
 #abh-conjure-modal .abh-conjure-modal-card{width:100%;height:auto;max-height:calc(100dvh - 16px);padding:12px 16px 16px;overflow:auto;justify-content:flex-start;}
-#abh-conjure-modal .abh-conjure-modal-card:has(.abh-conjure.is-revealed){padding:28px 16px 36px;}
+#abh-conjure-modal .abh-conjure-modal-card:has(.abh-conjure.is-revealed){padding:0;height:auto;max-height:calc(100dvh - 16px);}
+#abh-conjure-modal .abh-conjure{flex-direction:column!important;}
+#abh-conjure-modal .abh-conjure-rail{display:none;width:100%;flex:0 0 auto;border-right:0;border-bottom:1px solid #1a2332;max-height:280px;}
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-rail{display:flex;}
+#abh-conjure-modal .abh-conjure-filters-toggle{display:inline-flex;}
+#abh-conjure-modal .abh-conjure-deskbar{padding-right:48px;}
+#abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-advanced{padding-right:0;}
+#abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-includes{position:static;width:100%;margin:0 0 10px;}
 #abh-conjure-modal .abh-conjure-modal-close{position:fixed;top:16px;right:16px;z-index:100092;margin:0;}
 #abh-conjure-modal .abh-conjure-modal-stage{flex:none;display:block;height:auto;padding:0;align-items:stretch;}
 #abh-conjure-modal .abh-conjure{flex:none;min-height:0;}
@@ -12397,8 +13376,9 @@ body.abh-conjure-modal-open{overflow:hidden;}
     opener = null;
   }
   function conjureIsLocked() {
-    if (dockRoot && dockRoot.classList.contains("is-locked")) return true;
     var wrap = modal.querySelector(".abh-conjure");
+    if (wrap && wrap.classList.contains("is-sample")) return false;
+    if (dockRoot && dockRoot.classList.contains("is-locked")) return true;
     if (wrap && wrap.classList.contains("is-locked")) return true;
     var need = parseInt((dockRoot && dockRoot.getAttribute("data-need")) || "10", 10) || 10;
     var stack = parseInt((dockRoot && dockRoot.getAttribute("data-stack")) || "0", 10) || 0;
@@ -12713,7 +13693,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
   function stackProgressCopy(count, need) {
     if (count < need) {
       if (count < 1) return { hint: "Save films you want to watch", cue: "" };
-      return { hint: (need - count) + " more to unlock Conjure", cue: "" };
+      return { hint: (need - count) + " more to your Someday Stack", cue: "" };
     }
     var cue = "";
     if (count === need) cue = "Conjure is ready";
@@ -12804,24 +13784,49 @@ body.abh-conjure-modal-open{overflow:hidden;}
     if (!dockNeed) dockNeed = 10;
     var wrap = modal.querySelector(".abh-conjure");
     var need = wrap ? (parseInt(wrap.getAttribute("data-need") || "", 10) || dockNeed) : dockNeed;
-    var ready = count >= need;
     if (wrap) {
-      wrap.setAttribute("data-stack", String(count));
       var bound = tool || wrap._abhConjure;
-      if (bound && typeof bound.setLocked === "function") {
-        bound.setLocked(!ready);
+      if (bound && typeof bound.noteStack === "function") {
+        bound.noteStack(count);
       } else {
-        wrap.classList.toggle("is-locked", !ready);
+        var prevStack = parseInt(wrap.getAttribute("data-stack") || "0", 10) || 0;
+        var featured = wrap.querySelector(".abh-conjure-featured");
+        var crossed = (prevStack < need && count >= need) || (prevStack >= need && count < need);
+        if (featured && crossed && featured.getAttribute("data-touched") !== "1") {
+          var onThin = count < need;
+          featured.setAttribute("aria-pressed", onThin ? "true" : "false");
+          var chip = wrap.querySelector(".abh-conjure-featured-only");
+          if (chip) chip.setAttribute("aria-pressed", onThin ? "true" : "false");
+          var opt = featured.closest(".abh-conjure-include");
+          if (opt) opt.classList.toggle("is-current", onThin);
+          var stackSrc = wrap.querySelector(".abh-conjure-stack");
+          if (stackSrc) {
+            stackSrc.setAttribute("aria-pressed", onThin ? "false" : "true");
+            var stackChip = wrap.querySelector(".abh-conjure-stack-only");
+            if (stackChip) stackChip.setAttribute("aria-pressed", "false");
+            var stackOpt = stackSrc.closest(".abh-conjure-include");
+            if (stackOpt) stackOpt.classList.toggle("is-current", !onThin);
+          }
+        }
+        wrap.setAttribute("data-stack", String(count));
+        var featOnlyOn = wrap.querySelector(".abh-conjure-featured-only");
+        var featOnly = !!(featOnlyOn && featOnlyOn.getAttribute("aria-pressed") === "true");
+        var featOn = !!(featured && featured.getAttribute("aria-pressed") === "true");
+        wrap.classList.toggle("is-featured-fill", featOnly);
+        wrap.classList.toggle("is-including-featured", featOn && !featOnly);
+      }
+      if (bound && typeof bound.setLocked === "function") {
+        bound.setLocked(false);
+      } else {
+        wrap.classList.remove("is-locked");
         var note = wrap.querySelector(".abh-conjure-locked-note");
-        if (note) note.hidden = ready;
-        var hub = wrap.querySelector(".abh-conjure-btn");
-        if (hub) hub.disabled = true;
+        if (note) note.hidden = true;
       }
     }
     if (dockRoot) {
       dockRoot.setAttribute("data-stack", String(count));
-      dockRoot.classList.toggle("is-locked", !ready);
-      dockRoot.classList.toggle("is-ready", ready);
+      dockRoot.classList.remove("is-locked");
+      dockRoot.classList.add("is-ready");
       paintDock(readDesk() ? (readDesk().items || []) : []);
     }
     paintStackProgress(count, need);

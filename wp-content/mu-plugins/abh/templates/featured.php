@@ -12,6 +12,9 @@ get_header();
 		<main id="main" class="site-main abh-front-main">
 			<?php
 			echo function_exists( 'abh_featured_index_markup' ) ? abh_featured_index_markup() : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			if ( function_exists( 'abh_home_editorial_close_markup' ) ) {
+				echo abh_home_editorial_close_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			}
 			?>
 		</main>
 	</div>

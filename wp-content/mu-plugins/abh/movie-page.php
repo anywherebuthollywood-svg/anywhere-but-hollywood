@@ -1583,10 +1583,11 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .journal-viewing:not(.is-inplace) .abh-library-note-row{display:none!important}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-inplace-actions{order:5}
 .movie-page-hero-journal .journal-chip,.movie-page-hero-journal .abh-journal-chip{display:inline-flex;align-items:center;gap:2px;background:#2a3a4a;border:1px solid #2a3a4a;border-radius:16px;color:#8899aa}
-.movie-page-hero-journal .abh-journal-chip.is-active{background:#c8a44e22;border-color:#c8a44e33;color:#F4C15A}
-.movie-page-hero-journal .abh-journal-chip-main{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:4px;margin:0;padding:4px 10px;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;line-height:1.2;cursor:pointer}
+.movie-page-hero-journal .abh-journal-chip.is-active{background:rgba(200,164,78,.22)!important;border-color:rgba(244,193,90,.45)!important;color:#F4C15A!important}
+.movie-page-hero-journal button.abh-journal-chip-main{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center;gap:4px;margin:0;padding:4px 10px;border:0!important;background:transparent!important;box-shadow:none!important;color:inherit!important;-webkit-text-fill-color:currentColor;font:inherit!important;font-size:12px!important;font-weight:600!important;line-height:1.2;cursor:pointer}
+.movie-page-hero-journal .abh-journal-chip.is-active button.abh-journal-chip-main,.movie-page-hero-journal .abh-journal-chip.is-active button.abh-journal-chip-dismiss{color:#F4C15A!important;-webkit-text-fill-color:#F4C15A}
 .movie-page-hero-journal .abh-journal-chip-main svg{display:block;flex:0 0 auto}
-.movie-page-hero-journal .abh-journal-chip-dismiss{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0 4px 0 0;padding:0;border:0;border-radius:999px;background:transparent;color:inherit;font-size:10px;line-height:1;opacity:.7;cursor:pointer}
+.movie-page-hero-journal button.abh-journal-chip-dismiss{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center;justify-content:center;width:22px;height:22px;margin:0 4px 0 0;padding:0;border:0!important;border-radius:999px;background:transparent!important;box-shadow:none!important;color:inherit!important;-webkit-text-fill-color:currentColor;font-size:10px;line-height:1;opacity:.7;cursor:pointer}
 .movie-page-hero-journal .abh-journal-chip-dismiss[hidden]{display:none!important}
 .movie-page-hero-journal .abh-journal-chip-dismiss:hover,.movie-page-hero-journal .abh-journal-chip-dismiss:focus-visible{opacity:1;outline:none}
 .movie-page-hero-journal .journal-viewing.is-inplace:not(.is-date-open) .abh-library-viewing{display:none!important}

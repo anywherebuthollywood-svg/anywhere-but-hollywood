@@ -473,11 +473,7 @@ test.describe('pinboard', () => {
 
     await signIn(page, MEMBER);
     await page.goto('/');
-    const home = page.locator('.abh-home-pinboard');
-    await expect(home).toBeVisible();
-    await expect(home.locator('.abh-home-pinboard-empty')).toHaveCount(0);
-    expect(await home.locator('.abh-profile-pin').count()).toBeGreaterThan(0);
-
+    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
     await page.goto('/library/?tab=pinboard');
     await expect(page.locator('.abh-library-pins.is-page .abh-profile-pin').first()).toBeVisible();
   });
@@ -503,14 +499,6 @@ test.describe('pinboard', () => {
     }
 
     await signIn(page, MEMBER);
-    await page.goto('/');
-    const home = page.locator('.abh-home-pinboard');
-    await expect(home).toBeVisible();
-    await expect(home.locator(`.abh-profile-pin[data-tmdb="${tmdb}"]`)).toHaveCount(0);
-    if (!other) {
-      await expect(home.locator('.abh-home-pinboard-empty')).toBeVisible();
-    }
-
     await page.goto('/library/?tab=pinboard');
     await expect(page.locator(`.abh-library-pins .abh-profile-pin[data-tmdb="${tmdb}"]`)).toHaveCount(0);
   });
@@ -522,35 +510,11 @@ test.describe('pinboard', () => {
     expect(dumped.board_h).toBeGreaterThan(50);
 
     await signIn(page, MEMBER);
-    const wrap = page.locator('.abh-home-pinboard .abh-profile-collage-wrap');
-    const readCrop = async () =>
-      wrap.evaluate((el) => ({
-        frame: el.getAttribute('data-abh-frame'),
-        y: Number(getComputedStyle(el).getPropertyValue('--abh-frame-y')),
-        view: Number(getComputedStyle(el).getPropertyValue('--abh-view-h')),
-        board: Number(getComputedStyle(el).getPropertyValue('--abh-board-h')),
-        ratio: el.getBoundingClientRect().height / el.getBoundingClientRect().width,
-      }));
-
     await page.goto('/');
-    await expect(wrap).toBeVisible();
-    const first = await readCrop();
-    expect(first.frame).toBe('auto');
-    expect(first.view).toBeCloseTo(38.049, 1);
-    expect(first.board).toBeGreaterThan(first.view + 10);
-    expect(first.ratio).toBeCloseTo(624 / 1640, 2);
-    expect(first.y).toBeGreaterThanOrEqual(0);
-
-    const seen = new Set([first.y.toFixed(2)]);
-    for (let i = 0; i < 6 && seen.size < 2; i += 1) {
-      await page.reload();
-      await expect(wrap).toBeVisible();
-      const next = await readCrop();
-      expect(next.frame).toBe('auto');
-      expect(next.view).toBeCloseTo(38.049, 1);
-      seen.add(next.y.toFixed(2));
-    }
-    expect(seen.size).toBeGreaterThan(1);
+    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+    await page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' }).click();
+    await expect(page).toHaveURL(/tab=pinboard/);
+    await expect(page.locator('.abh-library-pins.is-page .abh-profile-collage-wrap')).toBeVisible();
   });
 
   test('a saved pinboard keeps its profile crop on the homepage', async ({ page }) => {
@@ -560,14 +524,10 @@ test.describe('pinboard', () => {
     expect(dumped.frame_y).toBe(22);
 
     await signIn(page, MEMBER);
-    const wrap = page.locator('.abh-home-pinboard .abh-profile-collage-wrap');
     await page.goto('/');
-    await expect(wrap).toHaveAttribute('data-abh-frame', 'saved');
-    const y1 = await wrap.evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--abh-frame-y')));
-    expect(y1).toBeCloseTo(22, 1);
-    await page.reload();
-    const y2 = await wrap.evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--abh-frame-y')));
-    expect(y2).toBeCloseTo(22, 1);
+    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+    await page.goto('/library/?tab=pinboard');
+    await expect(page.locator('.abh-library-pins.is-page .abh-profile-pin')).toHaveCount(6);
   });
 
   test('a saved pinboard keeps its layout when another film is added', async ({ page }) => {
@@ -599,13 +559,9 @@ test.describe('pinboard', () => {
     seed({ ABH_PINS: 3, ABH_PLACED: 3, ABH_BOARD_H: 129, ABH_FRAME_Y: 0 });
     await signIn(page, MEMBER);
     await page.goto('/');
-    const home = page.locator('.abh-home-pinboard');
-    const wrap = home.locator('.abh-profile-collage-wrap');
-    const hit = home.locator('a.abh-home-pinboard-hit');
+    const hit = page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' });
     await expect(hit).toHaveAttribute('href', /tab=pinboard/);
-    await expect(wrap).toBeVisible();
-    await wrap.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
-    await hit.click({ force: true });
+    await hit.click();
     await expect(page).toHaveURL(/tab=pinboard/);
     await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
   });
@@ -614,16 +570,10 @@ test.describe('pinboard', () => {
     seed({ ABH_PINS: 0 });
     await signIn(page, MEMBER);
     await page.goto('/');
-    const empty = page.locator('.abh-home-pinboard-empty');
-    await expect(empty).toBeVisible();
-    await expect(empty.locator('.abh-home-empty-copy')).toContainText('Stills from films you save land here.');
-    const pinCta = empty.locator('.abh-home-empty-cta');
-    await expect(pinCta).toHaveText('Open Pinboard');
-    await expect(pinCta).toHaveAttribute('href', /tab=pinboard/);
-    const hit = page.locator('.abh-home-pinboard a.abh-home-pinboard-hit');
+    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+    const hit = page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' });
     await expect(hit).toHaveAttribute('href', /tab=pinboard/);
-    await empty.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
-    await hit.click({ force: true });
+    await hit.click();
     await expect(page).toHaveURL(/tab=pinboard/);
     await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
   });

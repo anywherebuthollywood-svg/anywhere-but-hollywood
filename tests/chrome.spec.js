@@ -116,13 +116,14 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(page.locator('.abh-wordmark-cluster .articles-nav-link')).toHaveCount(0);
     await expect(page.locator('.abh-header-loop-row .abh-header-loop-nav')).toHaveCount(0);
     await expect(page.locator('#iot-menu-left a[data-abh-articles="1"]')).toHaveText('Articles');
-    await expect(page.locator('.nav-editorial .abh-loop-nav-articles').first()).toHaveText(/Articles/);
-    await expect(page.locator('.nav-editorial .abh-loop-nav-picks').first()).toBeVisible();
-    await expect(page.locator('.nav-editorial .abh-loop-nav-featured').first()).toBeVisible();
-    await expect(page.locator('.nav-personal .abh-loop-nav-someday').first()).toBeVisible();
+    const discover = page.locator('.abh-discovery-tabs');
+    await expect(discover.locator('a[aria-current="page"]')).toHaveText('Picks');
+    await expect(discover.locator('a[href*="/featured"]')).toBeVisible();
+    await expect(discover.locator('a[href*="/articles"]')).toHaveText(/Articles/);
+    await expect(page.locator('.abh-my-stuff summary')).toBeVisible();
     await expect(page.locator('.abh-front-editors')).toBeVisible();
     await expect(page.locator('.abh-front-editors .article-card')).toHaveCount(3);
-    await page.locator('.nav-editorial .abh-loop-nav-articles').first().click();
+    await discover.locator('a[href*="/articles"]').click();
     await expect(page).toHaveURL(/\/articles\/?$/);
     await expect(page.locator('.abh-header-loop-row .abh-header-loop-nav')).toHaveCount(0);
     await expect(page.locator('.abh-articles-archive-title')).toHaveText('Articles');
@@ -137,7 +138,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(page.locator('.abh-library-loop-head .nav-editorial .abh-loop-nav-articles').first()).toHaveClass(/is-current/);
   });
 
-  test('guest Conjure opens a faded locked cloud', async ({ page }) => {
+  test('guest Conjure offers featured tags, then asks them to join', async ({ page }) => {
     await page.goto('/');
     const dock = page.locator('#abh-conjure-dock');
     await expect(dock).toBeVisible();
@@ -147,14 +148,36 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await expect(page.locator('#abh-login-prompt')).toBeHidden();
-    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-locked/);
-    await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
-    await expect(modal.locator('.abh-conjure-locked-preview')).toBeVisible();
-    expect(await modal.locator('.abh-conjure-locked-preview .abh-conjure-pill').count()).toBeGreaterThan(7);
-    const opacity = await modal.locator('.abh-conjure-locked-preview').evaluate((el) => getComputedStyle(el).opacity);
-    expect(parseFloat(opacity)).toBeLessThan(0.75);
-    await expect(modal.locator('.abh-conjure-locked-note')).toBeVisible();
-    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Conjure.')).toBeVisible();
+    const conjure = modal.locator('.abh-conjure');
+    await expect(conjure).toHaveClass(/is-sample/);
+    await expect(conjure).not.toHaveClass(/is-locked/);
+    await expect(modal.locator('.abh-conjure-locked-preview')).toBeHidden();
+    await expect(modal.getByText("Tags from films we've featured.")).toBeVisible();
+    await expect(modal.locator('.abh-conjure-filters .abh-conjure-pill').first()).toBeVisible();
+    expect(await modal.locator('.abh-conjure-filters .abh-conjure-pill').count()).toBeGreaterThan(3);
+    await modal.locator('.abh-conjure-filters .abh-conjure-pill').first().click();
+    await modal.locator('.abh-conjure-btn').click();
+    await expect(modal.locator('.abh-conjure-results .movie-tile').first()).toBeVisible();
+    const prompt = page.locator('#abh-login-prompt');
+    const actions = [
+      ['.abh-conjure-someday', 'Save it to your Someday Stack'],
+      ['.abh-conjure-nextup', 'Save it to Next up'],
+      ['.abh-conjure-saw', 'Mark it Saw it'],
+      ['.abh-conjure-loved', 'Saw it, loved it'],
+    ];
+    for (const [sel, title] of actions) {
+      const btn = modal.locator('.abh-conjure-results ' + sel).first();
+      await expect(btn).toBeEnabled();
+      await btn.click();
+      await expect(prompt).toBeVisible();
+      await expect(prompt.locator('#abh-login-title')).toHaveText(title);
+      await prompt.locator('.abh-confirm-close').click();
+      await expect(prompt).toBeHidden();
+    }
+    await expect(prompt).toBeHidden();
+    await modal.getByRole('button', { name: 'Join for personalized recs' }).click();
+    await expect(prompt).toBeVisible();
+    await expect(prompt.locator('#abh-login-title')).toHaveText('Personalized recs');
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await expect(modal).toBeHidden();
   });
@@ -535,7 +558,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-wordmark .abh-wordmark-logo')).toBeVisible();
     await expect(page.locator('.header-promo-area')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
-    await expect(page.locator('.abh-shelf.is-home > .abh-front-section-label').getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
+    await expect(page.locator('.abh-discovery-tabs a[aria-current="page"]')).toHaveText('Picks');
     await expect(page.locator('.abh-header-picks-cta')).toHaveCount(0);
     await expect(page.locator('.abh-header-conjure-cta')).toHaveCount(0);
     await page.goto('/library/?treasure=1');
@@ -889,21 +912,18 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.setViewportSize({ width: 393, height: 852 });
     await signIn(page, MEMBER);
     await page.goto('/');
-    await expect(page.locator('.navigation-outer-wrapper')).toBeHidden();
+    await expect(page.locator('.navigation-outer-wrapper')).toBeVisible();
     await expect(page.locator('.abh-header-search-toggle')).toBeHidden();
-    await expect(page.locator('.abh-shelf.is-home .abh-loop-nav-search')).toBeVisible();
+    await expect(page.locator('.header-library-invite form.abh-movie-search')).toBeVisible();
     await expect(page.locator('.abh-nextup-dock-compact')).toBeHidden();
     await expect(page.locator('.abh-nextup-dock-strip')).toBeVisible();
     await expect(page.locator('.abh-nextup-dock-strip .abh-nextup-dock-posters > *')).toHaveCount(4);
     await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock')).toBeVisible();
-    const someday = page.locator('.abh-shelf.is-home .abh-loop-nav-someday .abh-loop-nav-tally');
-    const saw = page.locator('.abh-shelf.is-home .abh-loop-nav-watched .abh-loop-nav-tally');
-    await expect(someday).toBeVisible();
-    await expect(saw).toBeVisible();
-    await page.locator('.abh-shelf.is-home .abh-loop-nav-search').click();
-    await expect(page.locator('body')).toHaveClass(/is-abh-header-search/);
-    await expect(page.locator('.abh-header-search-slot #abh-header-search input[type="search"]')).toBeFocused();
-    await page.locator('.abh-header-search-close').click();
+    await expect(page.locator('.header-library-invite .abh-conjure-stack-progress-count')).toBeHidden();
+    await expect(page.locator('.header-library-invite-sawit-count')).toBeHidden();
+    await expect(page.locator('.abh-my-stuff')).toBeVisible();
+    await expect(page.locator('.abh-my-stuff-label')).toBeHidden();
+    await page.locator('.header-library-invite input[type="search"]').click();
     await expect(page.locator('body')).not.toHaveClass(/is-abh-header-search/);
     await page.locator('.abh-nextup-dock-strip').click();
     await expect(page.locator('#abh-nextup-modal')).toBeVisible();
@@ -1096,7 +1116,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await openWriteup(page);
     const progress = page.locator('.header-library-invite a.abh-conjure-stack-progress');
     const lockHint = (await progress.getAttribute('aria-label')) || '';
-    test.skip(/unlock Conjure/i.test(lockHint), 'Conjure is still locked for this member');
+    test.skip(/more to your Someday Stack/i.test(lockHint), 'Conjure still draws from featured for this member');
     const vibes = page.locator('.abh-movie-vibes .abh-conjure-pill');
     test.skip((await vibes.count()) < 1, 'this writeup has no vibe pills');
     const hinted = await vibes.evaluateAll((els) =>
@@ -1177,7 +1197,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   test('Featured pages fill the four-column writeup grid', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
-    await expect(page.locator('.abh-front-featured .abh-home-recent-cell')).toHaveCount(6);
+    expect(await page.locator('.abh-front-featured .abh-home-recent-cell:not(.is-more)').count()).toBeGreaterThan(5);
     await expect(page.locator('.abh-front-featured .abh-home-recent-cell.is-more')).toHaveAttribute('href', /\/featured\/?/);
     await expect(page.locator('.abh-front-writeup')).toHaveCount(0);
     await page.goto('/featured/');
@@ -1379,19 +1399,6 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   test('the homepage search bar stays pinned', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
-    if (phoneHeader(page)) {
-      await expect(page.locator('.navigation-outer-wrapper')).toBeHidden();
-      await expect(page.locator('.abh-top-bar')).toBeVisible();
-      await expect(page.locator('.abh-shelf.is-home .abh-loop-nav-search')).toBeVisible();
-      await page.evaluate(() => {
-        document.body.style.minHeight = '4000px';
-        window.scrollTo(0, 800);
-      });
-      await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
-      await expect(page.locator('.abh-shelf.is-home .abh-loop-nav-search')).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, 0));
-      return;
-    }
     const bar = page.locator('.navigation-outer-wrapper');
     const box = page.locator('.header-library-invite');
     const sawit = page.locator('.header-library-invite-sawit-wrap .header-library-invite-sawit');

@@ -4022,11 +4022,17 @@ function abh_library_calendar_stat_counts( $user_id = 0, $past_schedules = false
 	$scheduled = (int) $wpdb->get_var( $wpdb->prepare( $sched_sql, $sched_vals ) );
 	$undated   = (int) $wpdb->get_var(
 		$wpdb->prepare(
-			"SELECT COUNT(*) FROM {$ltable} l
+			"SELECT COUNT(DISTINCT l.id) FROM {$ltable} l
 			LEFT JOIN {$vtable} v ON v.library_id = l.id
 			WHERE l.user_id = %d
 				AND l.watched = 1
-				AND (v.id IS NULL OR v.watched_at IS NULL OR v.watched_at = '' OR v.watched_at = '0000-00-00')",
+				AND NOT EXISTS (
+					SELECT 1 FROM {$vtable} d
+					WHERE d.library_id = l.id
+						AND d.watched_at IS NOT NULL
+						AND d.watched_at <> ''
+						AND d.watched_at <> '0000-00-00'
+				)",
 			$user_id
 		)
 	);

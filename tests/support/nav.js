@@ -129,15 +129,8 @@ function phoneHeader(page) {
 }
 
 async function openHeaderSearch(page) {
-  if (!phoneHeader(page)) {
-    return page.locator('.header-library-invite form.abh-movie-search');
-  }
-  const tab = page.locator('a.abh-loop-nav-search').first();
-  await expect(tab).toBeVisible();
-  await tab.click();
-  await expect(page.locator('body')).toHaveClass(/is-abh-header-search/);
-  const search = page.locator('.abh-header-search-slot form.abh-movie-search');
-  await expect(search.locator('input[type="search"]')).toBeVisible();
+  const search = page.locator('.header-library-invite form.abh-movie-search');
+  await expect(search).toBeVisible();
   return search;
 }
 

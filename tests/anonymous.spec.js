@@ -25,31 +25,21 @@ test('homepage lists movie writeups', { tag: '@anonymous' }, async ({ page }) =>
 
   const movies = page.locator('.abh-front-featured .abh-home-recent-cell');
   await expect(movies.first()).toBeVisible();
-  expect(await movies.count()).toBe(6);
+  expect(await movies.count()).toBeGreaterThan(6);
   await expect(page.locator('#primary article.type-post')).toHaveCount(0);
   expect(await movies.first().locator('a[href*="/movie/"]').first().getAttribute('href')).toMatch(/\/movie\//);
   await expect(movies.first().locator('.abh-icon-btn')).toHaveCount(4);
 });
 
-test('homepage shows sample streaming pills for guests', { tag: '@anonymous' }, async ({ page }) => {
+test('homepage keeps streaming and pinboard behind My library for guests', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
-  const row = page.locator('.abh-home-services');
-  await expect(row).toBeVisible();
-  await expect(row).toHaveClass(/is-sample/);
-  expect(await row.locator('.abh-home-services-chip.is-sample').count()).toBeGreaterThan(3);
-  await expect(row.locator('.abh-home-empty-cta')).toHaveText('Choose your services');
-});
-
-test('homepage shows a sample pinboard for guests', { tag: '@anonymous' }, async ({ page }) => {
-  await page.goto('/');
-  const row = page.locator('.abh-home-pinboard');
-  await expect(row).toBeVisible();
-  await expect(row).toHaveClass(/is-sample/);
-  await expect(row.locator('.abh-home-pinboard-empty')).toHaveCount(0);
-  expect(await row.locator('.abh-profile-pin').count()).toBeGreaterThan(3);
-  await expect(row.locator('.abh-home-empty-copy')).toContainText('editable collection of stills');
-  await expect(row.locator('.abh-home-empty-cta')).toHaveText('Join free');
-  await row.locator('a.abh-home-pinboard-hit').click({ force: true });
+  await expect(page.locator('.abh-home-services')).toHaveCount(0);
+  await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+  const pin = page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' });
+  const stream = page.locator('.abh-my-catalog__links a', { hasText: 'Streaming' });
+  await expect(pin).toHaveClass(/abh-login-gate/);
+  await expect(stream).toHaveClass(/abh-login-gate/);
+  await pin.click();
   const prompt = page.locator('#abh-login-prompt');
   await expect(prompt).toBeVisible();
   await expect(prompt.locator('#abh-login-title')).toHaveText('Join free');
@@ -58,15 +48,9 @@ test('homepage shows a sample pinboard for guests', { tag: '@anonymous' }, async
 test('homepage Someday and Saw posters ask guests to join', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
   const prompt = page.locator('#abh-login-prompt');
-  const notes = {
-    '.abh-home-recent-stack': 'Films you mean to watch',
-    '.abh-home-recent-saw': 'Films you have already watched',
-  };
-  for (const [row, note] of Object.entries(notes)) {
-    const section = page.locator(row);
+  for (const row of ['.abh-home-recent-stack', '.abh-home-recent-saw']) {
+    const section = page.locator(`.abh-my-catalog ${row}`);
     await expect(section).toHaveClass(/is-sample/);
-    await expect(section.locator('.abh-home-empty-copy')).toContainText(note);
-    await expect(section.locator('.abh-home-empty-cta')).toHaveText('Join free');
     const poster = section.locator('.abh-home-recent-cell:not(.is-empty)').first();
     await expect(poster).toHaveClass(/abh-login-gate/);
     await poster.scrollIntoViewIfNeeded();

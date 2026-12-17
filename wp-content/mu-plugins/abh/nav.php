@@ -186,6 +186,62 @@ function abh_render_header_account_menu() {
 	echo '</ul></details></div>';
 }
 
+/**
+ * Personal sections for the sticky bar. Full shelves stay off the homepage scroll.
+ */
+function abh_header_my_stuff_markup() {
+	if ( is_admin() ) {
+		return '';
+	}
+	$guest = ! is_user_logged_in();
+	$join  = function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url();
+	$gate  = '';
+	if ( $guest ) {
+		$gate = ' class="abh-login-gate" data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
+	}
+	$href = static function ( $url ) use ( $guest, $join ) {
+		return $guest ? $join : $url;
+	};
+	$someday  = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : home_url( '/library/?unwatched=1' );
+	$saw      = function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'watched' ) : home_url( '/library/?watched=1' );
+	$calendar = function_exists( 'abh_library_calendar_month_url' )
+		? abh_library_calendar_month_url( wp_date( 'Y-m' ) )
+		: home_url( '/library/?view=viewings' );
+	$pin      = function_exists( 'abh_library_pinboard_url' ) ? abh_library_pinboard_url() : home_url( '/library/?tab=pinboard' );
+	$stream   = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
+	$account  = $join;
+	if ( ! $guest ) {
+		$user = wp_get_current_user();
+		if ( $user instanceof WP_User && function_exists( 'abh_profile_url' ) ) {
+			$profile = abh_profile_url( $user );
+			if ( $profile ) {
+				$account = $profile;
+			}
+		}
+	}
+	$shelf = function_exists( 'abh_library_current_shelf' ) ? abh_library_current_shelf() : '';
+	$items = array(
+		array( 'someday', $someday, __( 'Someday Stack', 'abh' ) ),
+		array( 'saw', $saw, __( 'Saw it', 'abh' ) ),
+		array( 'calendar', $calendar, __( 'Calendar', 'abh' ) ),
+		array( 'pinboard', $pin, __( 'Pinboard', 'abh' ) ),
+		array( 'services', $stream, __( 'Streaming', 'abh' ) ),
+	);
+	$html  = '<span class="abh-my-stuff-slot">';
+	$html .= '<span class="header-library-invite-rule" aria-hidden="true"></span>';
+	$html .= '<details class="abh-my-stuff">';
+	$html .= '<summary class="abh-my-stuff-toggle"><span class="abh-my-stuff-label">' . esc_html__( 'My stuff', 'abh' ) . '</span></summary>';
+	$html .= '<span class="abh-my-stuff-menu">';
+	foreach ( $items as $item ) {
+		$on    = ( $shelf === $item[0] );
+		$html .= '<a href="' . esc_url( $href( $item[1] ) ) . '"' . $gate . ( $on ? ' aria-current="page"' : '' ) . '>' . esc_html( $item[2] ) . '</a>';
+	}
+	$html .= '<span class="abh-my-stuff-rule" aria-hidden="true"></span>';
+	$html .= '<a href="' . esc_url( $href( $account ) ) . '"' . ( $guest ? $gate : '' ) . '>' . esc_html__( 'Account', 'abh' ) . '</a>';
+	$html .= '</span></details></span>';
+	return $html;
+}
+
 function abh_render_header_library_invite() {
 	if ( ! abh_header_shows_library_invite() ) {
 		return;
@@ -212,6 +268,7 @@ function abh_render_header_library_invite() {
 				<?php echo abh_header_saw_it_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			</div>
 			<?php endif; ?>
+			<?php echo abh_header_my_stuff_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 		</div>
 	</div>
 	<?php
@@ -877,9 +934,116 @@ body.admin-bar #iot-menu-left {
      icon as from the eye. The bookmark-to-count gap is the shared target. */
   margin-left:-7px;
 }
-.header-library-invite:has(.abh-movie-search.is-sheet-open) .header-library-invite-sawit-wrap{
+.header-library-invite:has(.abh-movie-search.is-sheet-open) .header-library-invite-sawit-wrap,
+.header-library-invite:has(.abh-movie-search.is-sheet-open) .abh-my-stuff-slot{
   visibility:hidden;
   pointer-events:none;
+}
+.abh-my-stuff-slot{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex:0 0 auto;
+  order:3;
+  position:relative;
+  z-index:12;
+}
+body:has(.abh-my-stuff-slot) main .nav-mystuff{display:none!important;}
+.header-library-invite-rule{
+  width:1px;
+  height:18px;
+  background:#2a3a4a;
+  flex:0 0 auto;
+}
+.abh-my-stuff{position:relative;}
+.abh-my-stuff>summary{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin:0;
+  padding:7px 14px;
+  border:1px solid #3a4a5a;
+  border-radius:999px;
+  background:transparent;
+  color:#e8eff4;
+  font-size:15px;
+  font-weight:700;
+  letter-spacing:.01em;
+  line-height:1;
+  list-style:none;
+  cursor:pointer;
+}
+.abh-my-stuff>summary::-webkit-details-marker{display:none;}
+.abh-my-stuff>summary::after{
+  content:"";
+  width:7px;
+  height:7px;
+  margin-top:-3px;
+  border-right:2px solid currentColor;
+  border-bottom:2px solid currentColor;
+  transform:rotate(45deg);
+}
+.abh-my-stuff>summary:hover,
+.abh-my-stuff>summary:focus-visible,
+.abh-my-stuff[open]>summary{color:#F4C15A;border-color:#3a4a5a;outline:none;}
+.abh-my-stuff-menu{display:none;}
+.abh-my-stuff[open]>.abh-my-stuff-menu{
+  display:flex;
+  flex-direction:column;
+  position:absolute;
+  top:calc(100% + 4px);
+  right:0;
+  min-width:168px;
+  margin:0;
+  padding:4px 0;
+  background:#1a2332;
+  border:1px solid #2a3a4a;
+  border-radius:8px;
+  box-shadow:0 8px 24px rgba(0,0,0,.4);
+  z-index:40;
+}
+.abh-my-stuff-menu a,
+.abh-my-stuff-menu a:link,
+.abh-my-stuff-menu a:visited{
+  display:block;
+  padding:8px 14px;
+  color:#e8eff4!important;
+  font-size:12px;
+  font-weight:500;
+  line-height:1.2;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.abh-my-stuff-menu a:hover,
+.abh-my-stuff-menu a:focus-visible{
+  background:transparent;
+  color:#F4C15A!important;
+  outline:none;
+}
+.abh-my-stuff-menu a[aria-current="page"],
+.abh-my-stuff-menu a[aria-current="page"]:link,
+.abh-my-stuff-menu a[aria-current="page"]:visited,
+.abh-my-stuff-menu a[aria-current="page"]:hover{
+  background:#F4C15A;
+  color:#182533!important;
+  outline:none;
+}
+.abh-my-stuff-rule{height:1px;margin:4px 0;background:#2a3a4a;}
+@keyframes abh-dock-pulse{
+  0%,64%,100%{box-shadow:0 0 0 0 rgba(244,193,90,0);}
+  78%{box-shadow:0 0 16px 2px rgba(244,193,90,.45);}
+}
+.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-open{animation:abh-dock-pulse 5.5s ease-in-out infinite;}
+@media (prefers-reduced-motion:reduce){
+  .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-open{animation:none;}
+}
+@media screen and (max-width:480px){
+  .header-library-invite .abh-conjure-stack-progress-count,
+  .header-library-invite-sawit-count{display:none!important;}
+  .abh-my-stuff-label,
+  .abh-my-stuff>summary::after{display:none;}
+  .abh-my-stuff>summary{padding:6px 8px;}
+  .abh-my-stuff>summary::before{content:"☰";color:currentColor;font-size:16px;line-height:1;}
 }
 .abh-top-bar-conjure{
   grid-area:conjure;
@@ -1327,8 +1491,6 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   .abh-header-auth .header-library-invite-signin{font-size:.8rem;}
   .abh-header-auth .header-library-invite-action,
   .abh-header-auth .header-library-invite-action:visited{padding:7px 11px;font-size:.78rem;}
-  .header-library-invite:not(.is-logged-in) .header-library-invite-stack,
-  .header-library-invite:not(.is-logged-in) .header-library-invite-sawit-wrap{display:none;}
 }
 .abh-header-loop-row > .iot-menu-left-open{
   display:none;
@@ -1477,15 +1639,9 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 .abh-header-search-toggle{display:none;}
 .abh-nextup-dock-compact{display:none;}
 @media screen and (max-width:640px){
-  .abh-top-bar{
-    position:sticky;
-    top:0;
-    z-index:501;
-    background:#0e1a28;
-  }
-  body.admin-bar .abh-top-bar{top:46px;}
-  @media screen and (min-width:783px){
-    body.admin-bar .abh-top-bar{top:32px;}
+  .navigation-outer-wrapper .nav-bar-inner{
+    padding-top:6px!important;
+    padding-bottom:6px!important;
   }
   .abh-top-bar-inner{position:relative;}
   .abh-header-loop-row{
@@ -1503,7 +1659,6 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
     --abh-invite-chip:48px;
   }
   .abh-header-search-toggle{display:none!important;}
-  .navigation-outer-wrapper{display:none!important;}
   .abh-nextup-dock-compact,
   .abh-nextup-dock-pop{display:none!important;}
   .abh-nextup-dock-strip{display:flex!important;}
@@ -1647,6 +1802,19 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   }
   .header-library-invite .abh-stack-ring{display:none;}
   .abh-top-bar-end{gap:6px;min-width:0;}
+}
+@media screen and (max-width:480px){
+  .abh-top-bar-conjure{--abh-invite-chip:36px;}
+  .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-open,
+  .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap{
+    width:36px;
+    height:36px;
+    min-width:36px;
+    min-height:36px;
+    max-width:36px;
+    max-height:36px;
+    flex:0 0 36px;
+  }
 }
 .abh-top-bar{
   position:relative;
@@ -2363,7 +2531,7 @@ jQuery(function ($) {
   // list are all <details> dropdowns. A click anywhere outside an open one folds
   // it away; clicks on its own trigger or rows are left to the browser and their
   // own handlers.
-  var abhDropdownSelector = "details.abh-browse-menu, details.abh-search-mode-menu, details.library-sort-menu, details.library-avail-menu, details.abh-watch-country-menu, details.nav-mystuff";
+  var abhDropdownSelector = "details.abh-browse-menu, details.abh-search-mode-menu, details.library-sort-menu, details.library-avail-menu, details.abh-watch-country-menu, details.nav-mystuff, details.abh-my-stuff";
   $(document).on("click", function (e) {
     if ($(e.target).closest(abhDropdownSelector).length) return;
     $(abhDropdownSelector).filter("[open]").each(function () {

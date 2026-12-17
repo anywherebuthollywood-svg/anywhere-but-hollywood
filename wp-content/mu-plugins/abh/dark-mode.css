@@ -68,11 +68,11 @@ html[data-abh-theme="dark"] .header-wrapper {
   background: var(--abh-bg) !important;
 }
 
-/* The band that carried the old black menu bar is left unpainted, so the gold
-   invite ring sits on the page background with nothing filling the strip
-   either side of the search pill. */
-html[data-abh-theme="dark"] .navigation-outer-wrapper {
-  background: transparent !important;
+/* Solid page color, including once the bar pins. A transparent strip lets
+   posters and the library controls show through the gold search ring. */
+html[data-abh-theme="dark"] .navigation-outer-wrapper,
+html[data-abh-theme="dark"] .navigation-outer-wrapper.is-stuck {
+  background: var(--abh-bg) !important;
   box-shadow: none !important;
 }
 

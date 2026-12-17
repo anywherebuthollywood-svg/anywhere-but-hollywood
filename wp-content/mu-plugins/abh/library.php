@@ -3024,7 +3024,7 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 		if ( $is_scheduled ) {
 			$li_class .= ' is-scheduled';
 		}
-		if ( $date === '' ) {
+		if ( $date === '' && $format === '' ) {
 			foreach ( $parsed as $i => $part ) {
 				if ( isset( $part['key'] ) && $part['key'] === $key && ! empty( $part['text'] ) ) {
 					$html         .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable, $format, $note_cid( $part['text'] ) );
@@ -3052,23 +3052,23 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 				}
 			}
 			$meta_class = 'journal-viewing-meta' . ( $is_scheduled ? ' is-scheduled' : '' );
-			if ( $cal_url !== '' ) {
-				$html .= '<div class="' . esc_attr( $meta_class ) . '">';
-				$html .= '<a class="journal-viewing-date" href="' . esc_url( $cal_url ) . '">' . esc_html( $date ) . '</a>';
+			$html .= '<div class="' . esc_attr( $meta_class ) . '">';
+			if ( $date !== '' ) {
+				if ( $cal_url !== '' ) {
+					$html .= '<a class="journal-viewing-date" href="' . esc_url( $cal_url ) . '">' . esc_html( $date ) . '</a>';
+				} else {
+					$html .= '<span class="journal-viewing-date">' . esc_html( $date ) . '</span>';
+				}
 				if ( $format !== '' ) {
 					$html .= ' <span class="journal-viewing-format">· ' . esc_html( $format ) . '</span>';
 				}
-				if ( $is_scheduled ) {
-					$html .= ' <span class="journal-scheduled-tag">' . esc_html__( 'Scheduled', 'abh' ) . '</span>';
-				}
-				$html .= '</div>';
 			} else {
-				$html .= '<div class="' . esc_attr( $meta_class ) . '">' . esc_html( implode( ' · ', $meta ) );
-				if ( $is_scheduled ) {
-					$html .= ' <span class="journal-scheduled-tag">' . esc_html__( 'Scheduled', 'abh' ) . '</span>';
-				}
-				$html .= '</div>';
+				$html .= esc_html( implode( ' · ', $meta ) );
 			}
+			if ( $is_scheduled ) {
+				$html .= ' <span class="journal-scheduled-tag">' . esc_html__( 'Scheduled', 'abh' ) . '</span>';
+			}
+			$html .= '</div>';
 			if ( $editable ) {
 				$html .= abh_library_journal_pencil_html( 'watch', implode( ' · ', $meta ) );
 			}
@@ -3284,55 +3284,141 @@ function abh_conjure_locked_preview_markup() {
 if ( ! function_exists( 'abh_library_conjure_markup' ) ) {
 function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$stack_count = (int) $stack_count;
+	$guest       = ! is_user_logged_in();
 	$show_shelf  = ! isset( $args['shelf'] ) || ! empty( $args['shelf'] );
 	$anchor      = ! empty( $args['anchor'] ) ? ' id="abh-conjure"' : '';
 	$someday_url = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : home_url( '/library/?unwatched=1' );
 	$avail_default = function_exists( 'abh_conjure_default_avail' ) ? abh_conjure_default_avail() : 'local';
 	$has_svcs    = function_exists( 'abh_member_stream_svc_ids' ) && (bool) abh_member_stream_svc_ids();
 	$services_url = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : add_query_arg( 'services', '1', home_url( '/library/' ) );
-	$need        = function_exists( 'abh_conjure_stack_need' ) ? abh_conjure_stack_need() : 10;
-	$ready       = function_exists( 'abh_conjure_stack_ready' ) ? abh_conjure_stack_ready( $stack_count ) : ( $stack_count >= $need );
-	$prog        = function_exists( 'abh_stack_progression' ) ? abh_stack_progression( $stack_count ) : null;
-	$home_url    = home_url( '/' );
-	$html        = '<section' . $anchor . ' class="abh-conjure is-awaiting' . ( $ready ? '' : ' is-locked' ) . '" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_library' ) ) . '" data-stack="' . esc_attr( (string) $stack_count ) . '" data-need="' . esc_attr( (string) $need ) . '" data-someday="' . esc_url( $someday_url ) . '" data-avail-default="' . esc_attr( $avail_default ) . '" data-has-services="' . ( $has_svcs ? '1' : '0' ) . '" data-services="' . esc_url( $services_url ) . '"' . ( $prog ? ' data-tier="' . esc_attr( $prog['tier_key'] ) . '"' : '' ) . '>';
+	$need          = function_exists( 'abh_conjure_stack_need' ) ? abh_conjure_stack_need() : 10;
+	$stack_ready   = function_exists( 'abh_conjure_stack_ready' ) ? abh_conjure_stack_ready( $stack_count ) : ( $stack_count >= $need );
+	// The wheel is usable before ten films. Featured tags fill it until Someday takes over.
+	$ready         = true;
+	$featured_fill = ! $guest && ! $stack_ready;
+	$cloud_count   = $stack_count;
+	$prog          = function_exists( 'abh_stack_progression' ) ? abh_stack_progression( $stack_count ) : null;
+	$home_url      = home_url( '/' );
+	$list_counts   = ( ! $guest && function_exists( 'abh_library_list_counts' ) ) ? abh_library_list_counts() : array();
+	$saw_count     = isset( $list_counts['watched'] ) ? (int) $list_counts['watched'] : 0;
+	$feat_count    = function_exists( 'abh_conjure_featured_post_ids' ) ? count( abh_conjure_featured_post_ids( 200 ) ) : 0;
+	$unlocks       = function_exists( 'abh_conjure_unlock_thresholds' ) ? abh_conjure_unlock_thresholds() : array();
+	$html          = '<section' . $anchor . ' class="abh-conjure is-awaiting' . ( $featured_fill ? ' is-featured-fill' : '' ) . ( $guest ? ' is-sample' : '' ) . '" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_library' ) ) . '" data-stack="' . esc_attr( (string) $stack_count ) . '" data-need="' . esc_attr( (string) $need ) . '" data-someday="' . esc_url( $someday_url ) . '" data-avail-default="' . esc_attr( $avail_default ) . '" data-has-services="' . ( $has_svcs ? '1' : '0' ) . '" data-services="' . esc_url( $services_url ) . '" data-feat-count="' . esc_attr( (string) $feat_count ) . '" data-saw-count="' . esc_attr( (string) $saw_count ) . '" data-unlocks="' . esc_attr( wp_json_encode( $unlocks ) ) . '"' . ( $prog ? ' data-tier="' . esc_attr( $prog['tier_key'] ) . '"' : '' ) . '>';
 	if ( $show_shelf && function_exists( 'abh_shelf_markup' ) ) {
 		$html .= '<div class="abh-conjure-shelf">';
 		$html .= abh_shelf_markup( 'home' );
 		$html .= '</div>';
 	}
-	$html .= '<details class="abh-conjure-advanced">';
-	$html .= '<summary class="abh-conjure-advanced-toggle">' . esc_html__( 'Advanced', 'abh' ) . '</summary>';
-	$html .= '<div class="abh-conjure-advanced-body">';
-	$html .= function_exists( 'abh_stack_progression_control_open' ) ? abh_stack_progression_control_open( 'streaming', $stack_count ) : '<div>';
-	$html .= '<div class="abh-conjure-scope">';
+	$year_min = 1895;
+	$year_max = (int) gmdate( 'Y' );
+	if ( function_exists( 'abh_conjure_year_span' ) ) {
+		$span     = abh_conjure_year_span();
+		$year_min = (int) $span[0];
+		$year_max = (int) $span[1];
+	}
+	$stack_n         = (int) $stack_count;
+	$src_featured_on = $guest || ! $stack_ready;
+	$src_stack_on    = ! $guest && $stack_ready;
+	$html .= '<aside class="abh-conjure-rail">';
+	$html .= '<div class="abh-conjure-rail-section abh-conjure-includes" role="group" aria-label="' . esc_attr__( 'Draw from', 'abh' ) . '">';
+	$html .= '<p class="abh-conjure-rail-label">' . esc_html__( 'Draw from', 'abh' ) . '</p>';
+	$srcs = array(
+		array(
+			'key'   => 'featured',
+			'label' => __( 'Featured', 'abh' ),
+			'count' => $feat_count,
+			'on'    => $src_featured_on,
+			'off'   => false,
+			'tip'   => '',
+		),
+		array(
+			'key'   => 'stack',
+			'label' => __( 'Someday Stack', 'abh' ),
+			'count' => $stack_n,
+			'on'    => $src_stack_on,
+			'off'   => $guest || $stack_n < 1,
+			'tip'   => __( 'Save a film to your Someday Stack to draw from it', 'abh' ),
+		),
+		array(
+			'key'   => 'seen',
+			'label' => __( 'Saw it', 'abh' ),
+			'count' => $saw_count,
+			'on'    => false,
+			'off'   => $guest || $saw_count < 1,
+			'tip'   => __( "Log a film you've seen to draw from Saw It", 'abh' ),
+		),
+	);
+	foreach ( $srcs as $src ) {
+		$cls = 'abh-conjure-include abh-conjure-' . $src['key'];
+		if ( $src['on'] ) {
+			$cls .= ' is-current';
+		}
+		if ( $src['off'] ) {
+			$cls .= ' is-disabled';
+		}
+		$html .= '<button type="button" class="' . esc_attr( $cls ) . '" data-include="' . esc_attr( $src['key'] ) . '" aria-pressed="' . ( $src['on'] ? 'true' : 'false' ) . '"' . ( $src['off'] ? ' aria-disabled="true" title="' . esc_attr( $src['tip'] ) . '" data-tip="' . esc_attr( $src['tip'] ) . '"' : '' ) . '>';
+		$html .= '<span class="abh-conjure-check" aria-hidden="true"></span>';
+		$html .= '<span class="abh-conjure-include-label">' . esc_html( $src['label'] ) . '</span>';
+		$html .= '<span class="abh-conjure-source-count">' . esc_html( number_format_i18n( (int) $src['count'] ) ) . '</span>';
+		$html .= '</button>';
+	}
+	$html .= '</div>';
+	$html .= '<div class="abh-conjure-rail-divider" aria-hidden="true"></div>';
+	$html .= '<div class="abh-conjure-rail-section abh-conjure-scope">';
+	$html .= '<p class="abh-conjure-rail-label">' . esc_html__( 'Availability', 'abh' ) . '</p>';
 	$html .= '<div class="abh-conjure-scope-avail" role="group" aria-label="' . esc_attr__( 'Viewing availability', 'abh' ) . '">';
 	$avail_bits = array(
-		'mine'  => __( 'My streaming services', 'abh' ),
+		'mine'  => __( 'My services', 'abh' ),
 		'local' => __( 'Streams here', 'abh' ),
 		'intl'  => __( 'Streams abroad', 'abh' ),
 		'disc'  => __( 'Physical media', 'abh' ),
 		'hunt'  => __( 'Buried treasure', 'abh' ),
 	);
+	$avail_on = ( $avail_default === 'mine' && $has_svcs ) ? 'mine' : 'local';
+	$unlock_n = function_exists( 'abh_conjure_source_unlock_count' )
+		? abh_conjure_source_unlock_count(
+			$stack_n,
+			$saw_count,
+			array(
+				'featured' => $src_featured_on,
+				'stack'    => $src_stack_on,
+				'seen'     => false,
+			)
+		)
+		: $stack_n;
 	foreach ( $avail_bits as $key => $label ) {
-		$icon    = function_exists( 'abh_avail_icon_svg' ) ? abh_avail_icon_svg( $key ) : '';
-		$pressed = $key === $avail_default ? 'true' : 'false';
-		$html   .= '<button type="button" class="abh-conjure-scope-btn" data-avail="' . esc_attr( $key ) . '" aria-pressed="' . $pressed . '">';
-		$html .= '<span class="abh-avail-icon abh-avail-icon--' . esc_attr( $key ) . '" aria-hidden="true">' . $icon . '</span>';
+		$need     = isset( $unlocks[ $key ] ) ? (int) $unlocks[ $key ] : 0;
+		$mine_off = ( $key === 'mine' && ! $has_svcs );
+		$gated    = ( $need > 0 && $unlock_n < $need );
+		$locked   = $mine_off || $gated;
+		$pressed  = ( $key === $avail_on && ! $locked );
+		$tip      = '';
+		if ( $mine_off ) {
+			$tip = __( 'Set up your streaming services in Account', 'abh' );
+		} elseif ( $gated && function_exists( 'abh_conjure_unlock_tip' ) ) {
+			$tip = abh_conjure_unlock_tip( $need, $unlock_n );
+		}
+		$html .= '<button type="button" class="abh-conjure-scope-btn' . ( $locked ? ' is-disabled abh-conjure-locked' : '' ) . '" data-avail="' . esc_attr( $key ) . '"' . ( $need ? ' data-unlock="' . esc_attr( (string) $need ) . '"' : '' ) . ' aria-pressed="' . ( $pressed ? 'true' : 'false' ) . '"' . ( $locked ? ' aria-disabled="true"' : '' ) . ( $tip !== '' ? ' title="' . esc_attr( $tip ) . '" data-tip="' . esc_attr( $tip ) . '"' : '' ) . '>';
+		$html .= '<span class="abh-conjure-check" aria-hidden="true"></span>';
 		$html .= '<span>' . esc_html( $label ) . '</span>';
 		$html .= '</button>';
 	}
-	$html .= '</div>';
-	$html .= '<label class="abh-conjure-scope-seen">';
-	$html .= '<input type="checkbox" class="abh-conjure-seen" />';
-	$html .= '<span>' . esc_html__( 'Include already seen', 'abh' ) . '</span>';
-	$html .= '</label>';
 	$html .= '</div>';
 	$html .= '<p class="abh-conjure-services-note" hidden>';
 	$html .= '<a href="' . esc_url( $services_url ) . '">' . esc_html__( 'Add your streaming services', 'abh' ) . '</a> ';
 	$html .= esc_html__( 'to use this filter.', 'abh' );
 	$html .= '</p>';
 	$html .= '</div>';
-	$html .= function_exists( 'abh_stack_progression_control_open' ) ? abh_stack_progression_control_open( 'mood', $stack_count ) : '<div>';
+	$html .= '<div class="abh-conjure-rail-divider" aria-hidden="true"></div>';
+	$html .= '<div class="abh-conjure-rail-section abh-conjure-vibes">';
+	$html .= '<p class="abh-conjure-rail-label">' . esc_html__( 'Vibes', 'abh' ) . '</p>';
+	$html .= '<p class="abh-conjure-vibe-hint">' . esc_html__( 'Save 50+ films to unlock vibe sliders', 'abh' ) . '</p>';
+	$html .= '</div>';
+	$html .= '<div class="abh-conjure-rail-divider" aria-hidden="true"></div>';
+	$html .= '<details class="abh-conjure-advanced" open>';
+	$html .= '<summary class="abh-conjure-advanced-toggle">' . esc_html__( 'Advanced', 'abh' ) . '</summary>';
+	$html .= '<div class="abh-conjure-advanced-body">';
+	$html .= function_exists( 'abh_conjure_control_open' ) ? abh_conjure_control_open( 'mood', $unlock_n ) : '<div>';
 	$html .= '<div class="abh-conjure-sliders">';
 	$html .= '<div class="abh-conjure-axis abh-conjure-tone">';
 	$html .= '<span class="abh-conjure-axis-label is-start">' . esc_html__( 'Serious', 'abh' ) . '</span>';
@@ -3349,14 +3435,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<span class="abh-conjure-axis-label is-end">' . esc_html__( 'Very scary', 'abh' ) . '</span>';
 	$html .= '</div>';
 	$html .= '</div></div>';
-	$year_min = 1895;
-	$year_max = (int) gmdate( 'Y' );
-	if ( function_exists( 'abh_conjure_year_span' ) ) {
-		$span     = abh_conjure_year_span();
-		$year_min = (int) $span[0];
-		$year_max = (int) $span[1];
-	}
-	$html .= function_exists( 'abh_stack_progression_control_open' ) ? abh_stack_progression_control_open( 'years', $stack_count ) : '<div>';
+	$html .= function_exists( 'abh_conjure_control_open' ) ? abh_conjure_control_open( 'years', $unlock_n ) : '<div>';
 	$html .= '<div class="abh-conjure-sliders">';
 	$html .= '<div class="abh-conjure-axis abh-conjure-years" data-year-min="' . esc_attr( (string) $year_min ) . '" data-year-max="' . esc_attr( (string) $year_max ) . '">';
 	$html .= '<span class="abh-conjure-axis-label is-start abh-conjure-year-from-label">' . esc_html( (string) $year_min ) . '</span>';
@@ -3368,50 +3447,52 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '</div></div></div>';
 	$html .= '<button type="button" class="abh-conjure-sliders-reset" hidden aria-label="' . esc_attr__( 'Reset sliders', 'abh' ) . '">' . esc_html__( 'Reset', 'abh' ) . '</button>';
 	$html .= '</div></details>';
+	$html .= '<p class="abh-conjure-pool-count">' . esc_html__( 'Titles in pool', 'abh' ) . '</p>';
+	$html .= '</aside>';
+	$html .= '<div class="abh-conjure-main">';
+	$html .= '<header class="abh-conjure-deskbar">';
+	$html .= '<div class="abh-conjure-status">';
+	$html .= '<p class="abh-conjure-status-primary"></p>';
+	$html .= '</div>';
+	$html .= '<button type="button" class="abh-conjure-filters-toggle">' . esc_html__( 'Filters', 'abh' ) . '</button>';
+	$html .= '</header>';
 	$html .= '<div class="abh-conjure-cloud">';
-	if ( ! $ready ) {
-		$html .= function_exists( 'abh_conjure_locked_preview_markup' ) ? abh_conjure_locked_preview_markup() : '';
-	}
 	$html .= '<div class="abh-conjure-tools">';
-	$can_random = $ready && function_exists( 'abh_stack_progression_allows' ) && abh_stack_progression_allows( 'random', $stack_count );
-	$html .= '<button type="button" class="abh-conjure-random" aria-label="' . esc_attr__( 'Random', 'abh' ) . '" title="' . esc_attr__( 'Random', 'abh' ) . '"' . ( $can_random ? '' : ' hidden' ) . '>';
-	$html .= '<svg class="abh-conjure-dice" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.5" y="10.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6.6" cy="6.6" r="1.1" fill="currentColor"/><circle cx="10.4" cy="6.6" r="1.1" fill="currentColor"/><circle cx="6.6" cy="10.4" r="1.1" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1.1" fill="currentColor"/><circle cx="14.2" cy="14.2" r="1.1" fill="currentColor"/><circle cx="17.8" cy="17.8" r="1.1" fill="currentColor"/></svg>';
+	$html .= '<button type="button" class="abh-conjure-random" aria-label="' . esc_attr__( 'Random', 'abh' ) . '" title="' . esc_attr__( 'Random', 'abh' ) . '">';
+	$html .= '<svg class="abh-conjure-dice" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.5" y="10.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6.6" cy="6.6" r="1.1" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1.1" fill="currentColor"/><circle cx="6.6" cy="10.4" r="1.1" fill="currentColor"/><circle cx="14.2" cy="14.2" r="1.1" fill="currentColor"/><circle cx="17.8" cy="17.8" r="1.1" fill="currentColor"/></svg>';
 	$html .= '</button>';
-	$html .= '<button type="button" class="abh-conjure-clear" aria-label="Clear" title="Clear" hidden>';
+	$html .= '<button type="button" class="abh-conjure-clear" aria-label="' . esc_attr__( 'Clear', 'abh' ) . '" title="' . esc_attr__( 'Clear', 'abh' ) . '">';
 	$html .= '<svg class="abh-conjure-clear-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 	$html .= '</button>';
 	$html .= '</div>';
-	$html .= '<div class="abh-conjure-locked-note"' . ( $ready ? ' hidden' : '' ) . '>';
-	$html .= '<p>' . esc_html__( 'Add at least ten movies to your Someday Stack to unlock Conjure.', 'abh' ) . '</p>';
-	$html .= '<a class="abh-conjure-locked-home" href="' . esc_url( $home_url ) . '">' . esc_html__( 'Back to the homepage', 'abh' ) . '</a>';
-	$html .= '</div>';
+	$html .= '<div class="abh-conjure-locked-note" hidden></div>';
 	$html .= '<div class="abh-conjure-orbit">';
+	$html .= function_exists( 'abh_stack_progression_control_open' ) ? abh_stack_progression_control_open( 'cloud', $cloud_count, 'abh-conjure-cloud-lock' ) : '<div>';
+	$html .= '<div class="abh-conjure-filters" aria-label="Vibe pills">';
+	$html .= '<div class="abh-conjure-row" data-group="moods"><div class="abh-conjure-pills"></div></div>';
+	$html .= '</div></div>';
 	$html .= '<div class="abh-conjure-hub">';
-	// Hub is the wand only. Dice is its own control on the cloud's shoulder.
-	$hub_label = $ready ? __( 'Movie Magic', 'abh' ) : __( 'Conjure locked', 'abh' );
-	$hub_title = $ready ? __( 'Movie Magic', 'abh' ) : __( 'Add ten films to your Someday Stack', 'abh' );
-	$hub_icon  = function_exists( 'abh_conjure_hub_face_markup' ) ? abh_conjure_hub_face_markup( 84 ) : ( function_exists( 'abh_conjure_wand_markup' ) ? abh_conjure_wand_markup( 84 ) : '' );
-	$html .= '<button type="button" class="abh-conjure-btn" aria-label="' . esc_attr( $hub_label ) . '" title="' . esc_attr( $hub_title ) . '" disabled>';
+	$hub_label = __( 'Movie Magic', 'abh' );
+	$hub_icon  = function_exists( 'abh_conjure_hub_face_markup' ) ? abh_conjure_hub_face_markup( 92 ) : '';
+	$html .= '<button type="button" class="abh-conjure-btn" aria-label="' . esc_attr( $hub_label ) . '" title="' . esc_attr( $hub_label ) . '">';
 	$html .= $hub_icon;
 	$html .= '</button>';
 	$html .= '<span class="abh-conjure-hub-flash" aria-hidden="true"></span>';
 	$html .= '<div class="abh-conjure-sparkles" aria-hidden="true"></div>';
 	$html .= '</div>';
-	$html .= function_exists( 'abh_stack_progression_control_open' ) ? abh_stack_progression_control_open( 'cloud', $stack_count, 'abh-conjure-cloud-lock' ) : '<div>';
-	$html .= '<div class="abh-conjure-filters" aria-label="Vibe pills">';
-	$html .= '<div class="abh-conjure-row" data-group="moods"><div class="abh-conjure-pills"></div></div>';
-	$html .= '</div></div>';
 	$html .= '</div>';
 	$html .= '</div>';
-	$html .= '<p class="abh-conjure-lede">';
-	$html .= esc_html__( 'Pulling from', 'abh' ) . ' ';
-	$html .= '<span class="abh-conjure-lede-count">' . esc_html( number_format_i18n( $stack_count ) ) . '</span> ';
-	$html .= '<span class="abh-conjure-lede-noun">' . esc_html( $stack_count === 1 ? __( 'movie', 'abh' ) : __( 'movies', 'abh' ) ) . '</span> ';
-	$html .= esc_html__( 'you saved to your', 'abh' ) . ' ';
-	$html .= '<a href="' . esc_url( $someday_url ) . '">' . esc_html__( 'Someday Stack', 'abh' ) . '</a>';
-	$html .= '<span class="abh-conjure-lede-seen">' . esc_html__( ', plus films you\'ve already seen', 'abh' ) . '</span>.';
-	$html .= '</p>';
+	if ( $guest ) {
+		$html .= '<p class="abh-conjure-sample-note">';
+		$html .= '<button type="button" class="abh-login-gate" data-login-title="' . esc_attr__( 'Personalized recs', 'abh' ) . '" data-login-copy="' . esc_attr__( 'Join free and Conjure pulls from the films you save.', 'abh' ) . '">';
+		$html .= esc_html__( 'Join for personalized recs', 'abh' );
+		$html .= '</button></p>';
+	}
 	$html .= '<div class="abh-conjure-results"></div>';
+	$html .= '<footer class="abh-conjure-desk-actions">';
+	$html .= '<div class="abh-conjure-nav" hidden></div>';
+	$html .= '</footer>';
+	$html .= '</div>';
 	$html .= '</section>';
 	return $html;
 }
@@ -3457,6 +3538,101 @@ function abh_conjure_stack_ready( $count = null ) {
 }
 }
 
+if ( ! function_exists( 'abh_conjure_unlock_thresholds' ) ) {
+/**
+ * Conjure modal unlocks. Count is the currently selected Draw-from source.
+ *
+ * @return array<string,int>
+ */
+function abh_conjure_unlock_thresholds() {
+	return array(
+		'intl'  => 10,
+		'years' => 10,
+		'disc'  => 25,
+		'hunt'  => 25,
+		'mood'  => 50,
+		'nav'   => 5,
+	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_source_unlock_count' ) ) {
+/**
+ * @param int|null               $stack   Someday count.
+ * @param int|null               $saw     Saw it count.
+ * @param array<string,bool>|null $include Featured / stack / seen.
+ * @return int
+ */
+function abh_conjure_source_unlock_count( $stack = null, $saw = null, $include = null ) {
+	if ( $stack === null ) {
+		$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
+	}
+	if ( $saw === null ) {
+		$counts = function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts() : array();
+		$saw    = isset( $counts['watched'] ) ? (int) $counts['watched'] : 0;
+	}
+	if ( ! is_array( $include ) ) {
+		$include = array(
+			'featured' => ! isset( $_POST['featured'] ) || (string) wp_unslash( $_POST['featured'] ) !== '0',
+			'stack'    => ! isset( $_POST['someday'] ) || (string) wp_unslash( $_POST['someday'] ) !== '0',
+			'seen'     => ! empty( $_POST['seen'] ),
+		);
+	}
+	$n = 0;
+	if ( ! empty( $include['stack'] ) ) {
+		$n += (int) $stack;
+	}
+	if ( ! empty( $include['seen'] ) ) {
+		$n += (int) $saw;
+	}
+	if ( ! empty( $include['featured'] ) && $n < 1 ) {
+		$n += (int) $stack;
+	}
+	return $n;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_unlock_allows' ) ) {
+function abh_conjure_unlock_allows( $feature, $count = null ) {
+	$map  = function_exists( 'abh_conjure_unlock_thresholds' ) ? abh_conjure_unlock_thresholds() : array();
+	$need = isset( $map[ $feature ] ) ? (int) $map[ $feature ] : 0;
+	if ( $need < 1 ) {
+		return true;
+	}
+	if ( $count === null ) {
+		$count = function_exists( 'abh_conjure_source_unlock_count' ) ? abh_conjure_source_unlock_count() : 0;
+	}
+	return (int) $count >= $need;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_unlock_tip' ) ) {
+function abh_conjure_unlock_tip( $need, $count ) {
+	$left = max( 0, (int) $need - (int) $count );
+	if ( $left < 1 ) {
+		return '';
+	}
+	return sprintf(
+		/* translators: %s: films still needed */
+		_n( 'Save %s more film to unlock', 'Save %s more films to unlock', $left, 'abh' ),
+		number_format_i18n( $left )
+	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_control_open' ) ) {
+function abh_conjure_control_open( $feature, $count ) {
+	$map    = function_exists( 'abh_conjure_unlock_thresholds' ) ? abh_conjure_unlock_thresholds() : array();
+	$need   = isset( $map[ $feature ] ) ? (int) $map[ $feature ] : 0;
+	$locked = (int) $count < $need;
+	$tip    = $locked && function_exists( 'abh_conjure_unlock_tip' ) ? abh_conjure_unlock_tip( $need, $count ) : '';
+	$cls    = 'abh-conjure-control' . ( $locked ? ' locked-control' : '' );
+	$html   = '<div class="' . esc_attr( $cls ) . '" data-feature="' . esc_attr( $feature ) . '" data-unlock="' . esc_attr( (string) $need ) . '" data-conjure-unlock="1"' . ( $locked ? ' aria-disabled="true"' : '' ) . ( $tip !== '' ? ' title="' . esc_attr( $tip ) . '" data-tip="' . esc_attr( $tip ) . '"' : '' ) . '>';
+	$html  .= '<div class="abh-lock-overlay" aria-hidden="true"><span class="abh-lock-label">' . esc_html( $tip ) . '</span></div>';
+	return $html;
+}
+}
+
 if ( ! defined( 'ABH_STACK_RING_MAX' ) ) {
 	define( 'ABH_STACK_RING_MAX', 300 );
 }
@@ -3471,7 +3647,7 @@ if ( ! function_exists( 'abh_stack_progression_unlock_at' ) ) {
 function abh_stack_progression_unlock_at( $feature ) {
 	$map = array(
 		'conjure'   => function_exists( 'abh_conjure_stack_need' ) ? abh_conjure_stack_need() : 10,
-		'cloud'     => function_exists( 'abh_conjure_stack_need' ) ? abh_conjure_stack_need() : 10,
+		'cloud'     => 0,
 		'random'    => 25,
 		'streaming' => 50,
 		'mood'      => 50,
@@ -3502,10 +3678,10 @@ function abh_stack_progression_tiers() {
 			'name'        => __( 'Curious', 'abh' ),
 			'key'         => 'curious',
 			'unlock'      => 'conjure',
-			'title'       => __( 'Conjure unlocked', 'abh' ),
-			'toast_title' => __( '✦ Conjure unlocked', 'abh' ),
-			'toast_desc'  => __( 'Pick a vibe and generate', 'abh' ),
-			'teaser'      => __( 'unlock Conjure', 'abh' ),
+			'title'       => __( 'Someday Stack', 'abh' ),
+			'toast_title' => __( '✦ Now from your Someday Stack', 'abh' ),
+			'toast_desc'  => __( 'Featured films step aside', 'abh' ),
+			'teaser'      => __( 'your Someday Stack', 'abh' ),
 		),
 		array(
 			'at'          => abh_stack_progression_unlock_at( 'random' ),
@@ -4386,6 +4562,7 @@ add_action(
   function paintLocks(count) {
     var groups = document.querySelectorAll(".abh-conjure-control[data-unlock]");
     Array.prototype.forEach.call(groups, function (group) {
+      if (group.getAttribute("data-conjure-unlock") === "1") return;
       var at = parseInt(group.getAttribute("data-unlock") || "0", 10) || 0;
       var locked = count < at;
       group.classList.toggle("locked-control", locked);
@@ -4436,18 +4613,17 @@ add_action(
     var dock = document.getElementById("abh-conjure-dock");
     if (dock) {
       var tip = dock.querySelector(".abh-conjure-dock-tooltip");
-      var text = tooltipText(count);
+      var text = cfg.readyTip || "Movie Magic";
       if (tip) tip.textContent = text;
       var open = dock.querySelector(".abh-conjure-dock-open");
       if (open) {
         open.setAttribute("title", text);
         var tease = teaserText(count);
-        if (count >= need) open.setAttribute("aria-label", (cfg.readyTip || "Movie Magic") + (tease ? ". " + tease : ""));
-        else open.setAttribute("aria-label", text);
+        open.setAttribute("aria-label", text + (tease ? ". " + tease : ""));
       }
       dock.setAttribute("data-tier", tier.key || "");
-      dock.classList.toggle("is-ready", count >= need);
-      dock.classList.toggle("is-locked", count < need);
+      dock.classList.add("is-ready");
+      dock.classList.remove("is-locked");
       dock.setAttribute("aria-label", open ? open.getAttribute("aria-label") : text);
       if (gained) bumpCount(dock);
     }
@@ -4527,7 +4703,7 @@ function abh_conjure_stack_progress_copy( $count, $need = null ) {
 		return array(
 			'hint' => sprintf(
 				/* translators: %s: films still needed to unlock Conjure */
-				__( '%s more to unlock Conjure', 'abh' ),
+				__( '%s more to your Someday Stack', 'abh' ),
 				number_format_i18n( $left )
 			),
 			'cue' => '',
@@ -6368,6 +6544,45 @@ function abh_library_calendar_sort_day_rows( $day_rows ) {
 }
 }
 
+if ( ! function_exists( 'abh_library_calendar_title_sort_key' ) ) {
+function abh_library_calendar_title_sort_key( $row ) {
+	$title = isset( $row['title'] ) ? trim( (string) $row['title'] ) : '';
+	$lower = strtolower( $title );
+	if ( strpos( $lower, 'the ' ) === 0 ) {
+		$title = substr( $title, 4 );
+	} elseif ( strpos( $lower, 'an ' ) === 0 ) {
+		$title = substr( $title, 3 );
+	} elseif ( strpos( $lower, 'a ' ) === 0 ) {
+		$title = substr( $title, 2 );
+	}
+	return strtolower( trim( $title ) );
+}
+}
+
+if ( ! function_exists( 'abh_library_calendar_sort_title_rows' ) ) {
+function abh_library_calendar_sort_title_rows( $rows ) {
+	if ( ! is_array( $rows ) ) {
+		return array();
+	}
+	usort(
+		$rows,
+		static function ( $a, $b ) {
+			$cmp = strcasecmp(
+				abh_library_calendar_title_sort_key( $a ),
+				abh_library_calendar_title_sort_key( $b )
+			);
+			if ( $cmp !== 0 ) {
+				return $cmp;
+			}
+			$ay = isset( $a['year'] ) ? (string) $a['year'] : '';
+			$by = isset( $b['year'] ) ? (string) $b['year'] : '';
+			return strcasecmp( $ay, $by );
+		}
+	);
+	return $rows;
+}
+}
+
 if ( ! function_exists( 'abh_library_viewing_chip_html' ) ) {
 function abh_library_viewing_chip_html( $row ) {
 	$label  = abh_library_viewing_label( $row );
@@ -6379,7 +6594,18 @@ function abh_library_viewing_chip_html( $row ) {
 	}
 	$format = trim( (string) ( isset( $row['format'] ) ? $row['format'] : '' ) );
 	$scheduled = function_exists( 'abh_library_viewing_is_scheduled_row' ) && abh_library_viewing_is_scheduled_row( $row );
-	$html   = '<span class="abh-log-cal-item' . ( $scheduled ? ' is-scheduled' : '' ) . '">';
+	$entry_id  = isset( $row['library_id'] ) ? (int) $row['library_id'] : ( isset( $row['id'] ) ? (int) $row['id'] : 0 );
+	$chip_attrs = '';
+	if ( $entry_id > 0 ) {
+		$chip_attrs .= ' data-entry-id="' . esc_attr( (string) $entry_id ) . '"';
+	}
+	if ( $title !== '' ) {
+		$chip_attrs .= ' data-title="' . esc_attr( $title ) . '"';
+	}
+	if ( $year !== '' ) {
+		$chip_attrs .= ' data-year="' . esc_attr( $year ) . '"';
+	}
+	$html      = '<span class="abh-log-cal-item' . ( $scheduled ? ' is-scheduled' : '' ) . '"' . $chip_attrs . '>';
 	if ( $scheduled ) {
 		$html .= '<span class="abh-log-cal-scheduled">' . esc_html__( 'Scheduled', 'abh' ) . '</span>';
 	}
@@ -6441,13 +6667,29 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		} elseif ( $date === $month_year ) {
 			$year_only[] = $row;
 		} elseif ( $date === '' ) {
-			$undated[] = $row;
+			$lid = isset( $row['library_id'] ) ? (int) $row['library_id'] : 0;
+			if ( $lid > 0 && isset( $undated[ $lid ] ) ) {
+				continue;
+			}
+			$row['format'] = '';
+			if ( $lid > 0 ) {
+				$undated[ $lid ] = $row;
+			} else {
+				$undated[] = $row;
+			}
 		}
 	}
 	if ( function_exists( 'abh_library_calendar_sort_day_rows' ) ) {
 		foreach ( $by_day as $day_key => $day_rows ) {
 			$by_day[ $day_key ] = abh_library_calendar_sort_day_rows( $day_rows );
 		}
+	}
+	if ( function_exists( 'abh_library_calendar_sort_title_rows' ) ) {
+		$month_only = abh_library_calendar_sort_title_rows( $month_only );
+		$year_only  = abh_library_calendar_sort_title_rows( $year_only );
+		$undated    = abh_library_calendar_sort_title_rows( array_values( $undated ) );
+	} else {
+		$undated = array_values( $undated );
 	}
 	try {
 		$start = new DateTimeImmutable( $month . '-01', wp_timezone() );
@@ -6578,9 +6820,21 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 			}
 			$payload_by_day[ $date ][] = $row;
 		} else {
+			if ( $date === '' ) {
+				$lid = isset( $row['library_id'] ) ? (int) $row['library_id'] : 0;
+				if ( $lid > 0 && isset( $payload_loose[ 'u' . $lid ] ) ) {
+					continue;
+				}
+				$row['format'] = '';
+				if ( $lid > 0 ) {
+					$payload_loose[ 'u' . $lid ] = $row;
+					continue;
+				}
+			}
 			$payload_loose[] = $row;
 		}
 	}
+	$payload_loose = array_values( $payload_loose );
 	if ( function_exists( 'abh_library_calendar_sort_day_rows' ) ) {
 		foreach ( $payload_by_day as $day_key => $day_rows ) {
 			$payload_by_day[ $day_key ] = abh_library_calendar_sort_day_rows( $day_rows );
@@ -6591,13 +6845,22 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		foreach ( $day_rows as $row ) {
 			$payload[] = array(
 				'watched_at' => isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
+				'title'      => isset( $row['title'] ) ? (string) $row['title'] : '',
+				'year'       => isset( $row['year'] ) ? (string) $row['year'] : '',
+				'library_id' => isset( $row['library_id'] ) ? (int) $row['library_id'] : 0,
 				'chip'       => abh_library_viewing_chip_html( $row ),
 			);
 		}
 	}
+	if ( function_exists( 'abh_library_calendar_sort_title_rows' ) ) {
+		$payload_loose = abh_library_calendar_sort_title_rows( $payload_loose );
+	}
 	foreach ( $payload_loose as $row ) {
 		$payload[] = array(
 			'watched_at' => isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
+			'title'      => isset( $row['title'] ) ? (string) $row['title'] : '',
+			'year'       => isset( $row['year'] ) ? (string) $row['year'] : '',
+			'library_id' => isset( $row['library_id'] ) ? (int) $row['library_id'] : 0,
 			'chip'       => abh_library_viewing_chip_html( $row ),
 		);
 	}
@@ -7028,9 +7291,19 @@ add_action(
 		$css .= '.abh-conjure-scope-btn .abh-avail-icon{width:14px;height:14px;color:currentColor;flex:0 0 14px;}';
 		$css .= '.abh-conjure-scope-btn .abh-avail-icon svg{width:14px;height:14px;}';
 		$css .= '.abh-conjure-scope-btn .abh-avail-icon--hunt::before{width:14px;height:14px;}';
-		$css .= '.abh-conjure-scope-seen{display:inline-flex;align-items:center;gap:6px;margin:0;color:#8aa0ae;font-size:.72rem;font-weight:600;line-height:1;cursor:pointer;user-select:none;}';
-		$css .= '.abh-conjure-scope-seen input{margin:0;accent-color:#F4C15A;}';
-		$css .= '.abh-conjure-scope-seen:hover{color:#e8eff4;}';
+		$css .= '.abh-conjure-includes{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;width:max-content;max-width:100%;margin:0 auto 10px;padding:3px;border:1px solid #3d5563;border-radius:999px;background:#162129;box-sizing:border-box;}';
+		$css .= '.abh-conjure-include{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;height:32px;margin:0;padding:0 12px;border:0;border-radius:999px;background:transparent;color:#9aafbb;font-family:inherit;font-size:.78rem;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:none;}';
+		$css .= '.abh-conjure-include.is-current,.abh-conjure-include[aria-pressed="true"]{background:#F4C15A;color:#182533;}';
+		$css .= '.abh-conjure-include:hover,.abh-conjure-include:focus,.abh-conjure-include:focus-visible{outline:none;}';
+		$css .= '.abh-conjure-include:not(.is-current):hover,.abh-conjure-include:not(.is-current):focus-visible{color:#F4C15A;}';
+		$css .= '.abh-conjure.is-sample .abh-conjure-includes{display:none!important;}';
+		$css .= '.abh-conjure-lede-fill,.abh-conjure-lede-featured,.abh-conjure-lede-seen-only,.abh-conjure-lede-featured-seen{display:none;}';
+		$css .= '.abh-conjure.is-featured-fill .abh-conjure-lede-stack,.abh-conjure.is-seen-only .abh-conjure-lede-stack,.abh-conjure.is-featured-seen .abh-conjure-lede-stack{display:none;}';
+		$css .= '.abh-conjure.is-featured-fill .abh-conjure-lede-fill{display:inline;}';
+		$css .= '.abh-conjure.is-seen-only .abh-conjure-lede-seen-only{display:inline;}';
+		$css .= '.abh-conjure.is-featured-seen .abh-conjure-lede-featured-seen{display:inline;}';
+		$css .= '.abh-conjure.is-including-featured .abh-conjure-lede-featured{display:inline;}';
+		$css .= '.abh-conjure.is-including-seen .abh-conjure-lede-seen{display:inline;}';
 		$css .= '.abh-conjure-services-note{width:100%;margin:2px 0 10px;padding:0 8px;box-sizing:border-box;text-align:center;color:#8aa0ae;font-size:.72rem;font-weight:600;line-height:1.4;}';
 		$css .= '.abh-conjure-services-note[hidden]{display:none!important;}';
 		$css .= '.abh-conjure-services-note a,.abh-conjure-empty a{color:#F4C15A;font-weight:700;text-decoration:none;}';
@@ -7095,14 +7368,23 @@ add_action(
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:none;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:opacity .28s ease;pointer-events:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-filters{display:none;}';
-		$css .= '.abh-conjure.is-revealed .abh-conjure-cloud{min-height:92px;margin:0 0 calc(-92px / 3 - 12px);}';
-		$css .= '.abh-conjure.is-revealed .abh-conjure-orbit{position:relative;min-height:92px;height:92px!important;width:100%!important;overflow:visible;padding-top:0;margin-bottom:0;z-index:9;float:none;pointer-events:none;}';
-		$css .= '.abh-conjure.is-revealed .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% - 24px));display:flex;justify-content:center;width:auto;margin:0;float:none;z-index:5;pointer-events:auto;}';
+		$css .= '.abh-conjure.is-revealed{position:relative;}';
+		$css .= '.abh-conjure.is-revealed > .abh-conjure-advanced{display:flex;align-items:flex-start;width:100%;margin:0 0 8px;padding-right:min(40rem,calc(100% - 8.25rem));box-sizing:border-box;}';
+		$css .= '.abh-conjure.is-revealed > .abh-conjure-includes{position:absolute;top:0;right:0;z-index:12;width:min(38rem,calc(100% - 8.25rem));max-width:none;margin:0;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-include{flex:1 1 0;}';
+		$css .= '.abh-conjure-rail .abh-conjure-includes{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:2px;width:100%;max-width:none;height:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent;}';
+		$css .= '.abh-conjure-rail .abh-conjure-include,.abh-conjure.is-revealed .abh-conjure-rail .abh-conjure-include{display:flex;flex:0 0 auto;float:none;position:relative;align-items:center;justify-content:flex-start;gap:7px;width:100%;height:auto;min-height:28px;margin:0;padding:4px 0;border:0;border-radius:0;background:transparent;color:#8aa0ae;font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;}';
+		$css .= '.abh-conjure-rail .abh-conjure-include[aria-pressed="true"]{background:transparent;color:#F4C15A;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-advanced-toggle{min-height:38px;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-cloud{min-height:92px;margin:0;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-orbit{position:relative;min-height:92px;height:92px!important;width:100%!important;overflow:visible;padding-top:0;margin:0 0 8px;z-index:4;float:none;pointer-events:none;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;justify-content:center;width:auto;margin:0;float:none;z-index:5;pointer-events:auto;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-btn{float:none!important;margin:0;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-sparkles{display:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-tools{display:none;}';
-		$css .= '.abh-conjure.is-revealed .abh-conjure-advanced,.abh-conjure.is-revealed .abh-conjure-scope{display:none;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-advanced{display:flex;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-results{margin-top:0;padding-top:12px;position:relative;z-index:8;}';
+		$css .= '@media (max-width:720px){.abh-conjure.is-revealed > .abh-conjure-advanced{padding-right:0;}.abh-conjure.is-revealed > .abh-conjure-includes{position:static;width:100%;max-width:100%;margin:0 0 10px;}}';
 		$css .= '@keyframes abh-spark{0%{opacity:1;transform:translate(0,0) scale(.3);}70%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1);}}';
 		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}38%{opacity:1;filter:blur(0)}100%{transform:rotate(340deg);opacity:0;filter:blur(7px)}}';
 		$css .= '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}';
@@ -7559,6 +7841,7 @@ add_action(
 		$css .= '.abh-log-cal-item.is-scheduled{background:rgba(244,193,90,.14);color:#B67818;box-shadow:inset 0 0 0 1px rgba(182,120,24,.35);}';
 		$css .= '.abh-log-cal-scheduled{display:block;margin:0 0 .12rem;font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#B67818;line-height:1.1;}';
 		$css .= '.abh-log-cal-name{color:inherit;text-decoration:none;}';
+		$css .= '.abh-log-cal-item[data-entry-id]{cursor:pointer;}';
 		$css .= '.abh-log-cal-item:hover,.abh-log-cal-item:focus-within{background:#eef3f6;}';
 		$css .= '.abh-log-cal-item.is-scheduled:hover,.abh-log-cal-item.is-scheduled:focus-within{background:rgba(244,193,90,.22);}';
 		$css .= '.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-name:hover,.abh-log-cal-name:focus{color:#D48B1F;}';
@@ -7665,7 +7948,7 @@ add_action(
 		$css .= '.library-sort .library-sort-menu li{display:inline-flex;margin:0;padding:0;background:transparent!important;list-style:none;}';
 		// Closed <details> hide their contents. On a wide screen the summary is
 		// hidden and the sort pills stay in the row, so the closed menu stays painted.
-		$css .= '@media (min-width:769px){.library-sort .library-sort-menu::details-content{content-visibility:visible;display:contents;}.library-sort .library-sort-menu:not([open]) ul{display:flex!important;}}';
+		$css .= '@media (min-width:769px){.library-sort .library-sort-menu::details-content{content-visibility:visible;display:contents;}.library-sort .library-sort-menu:not([open]) ul{display:flex!important;}.library-sort .library-sort-menu ul{z-index:auto!important;}}';
 		$css .= '.controls-bar .library-sort .library-sort-opt,.controls-bar .library-sort a.library-sort-opt:link,.controls-bar .library-sort a.library-sort-opt:visited{display:inline-flex!important;align-items:center;justify-content:center;height:32px;margin:0;padding:0 14px!important;border-radius:999px;background:transparent!important;color:#9aafbb!important;font-size:.78rem!important;font-weight:700!important;line-height:1;text-decoration:none!important;white-space:nowrap;}';
 		$css .= '.controls-bar .library-sort .library-sort-opt:hover,.controls-bar .library-sort .library-sort-opt:focus{color:#F4C15A!important;outline:none;}';
 		$css .= '.controls-bar .library-sort .library-sort-opt.is-current,.controls-bar .library-sort .library-sort-opt[aria-current="true"],.controls-bar .library-sort a.library-sort-opt.is-current:link,.controls-bar .library-sort a.library-sort-opt.is-current:visited,.controls-bar .library-sort a.library-sort-opt[aria-current="true"]:link,.controls-bar .library-sort a.library-sort-opt[aria-current="true"]:visited,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:link,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt.is-current:visited,html[data-abh-theme="dark"] .entry-content .controls-bar .library-sort a.library-sort-opt[aria-current="true"]{color:#182533!important;background:#F4C15A!important;}';
@@ -9868,6 +10151,24 @@ document.addEventListener("DOMContentLoaded", function () {
         if (month === nowMonth) todayA.classList.add("is-current");
         else todayA.classList.remove("is-current");
       }
+      function calTitleKey(row) {
+        var t = String(row && row.title ? row.title : "").trim();
+        var low = t.toLowerCase();
+        if (low.indexOf("the ") === 0) t = t.slice(4);
+        else if (low.indexOf("an ") === 0) t = t.slice(3);
+        else if (low.indexOf("a ") === 0) t = t.slice(2);
+        return t.trim().toLowerCase();
+      }
+      function calSortTitleRows(rows) {
+        return rows.slice().sort(function (a, b) {
+          var c = calTitleKey(a).localeCompare(calTitleKey(b), undefined, { sensitivity: "base" });
+          if (c) return c;
+          return String((a && a.year) || "").localeCompare(String((b && b.year) || ""));
+        });
+      }
+      function calChips(rows) {
+        return calSortTitleRows(rows).map(function (row) { return row && row.chip ? row.chip : ""; }).join("");
+      }
       var byDay = {};
       var monthOnly = [];
       var yearOnly = [];
@@ -9881,9 +10182,13 @@ document.addEventListener("DOMContentLoaded", function () {
           var day = date.slice(8, 10);
           if (!byDay[day]) byDay[day] = [];
           byDay[day].push(chip);
-        } else if (date === month) monthOnly.push(chip);
-        else if (date === yearStr) yearOnly.push(chip);
-        else if (date === "") undated.push(chip);
+        } else if (date === month) monthOnly.push(row);
+        else if (date === yearStr) yearOnly.push(row);
+        else if (date === "") {
+          var lid = row && row.library_id ? String(row.library_id) : "";
+          if (lid && undated.some(function (other) { return String(other.library_id || "") === lid; })) return;
+          undated.push(row);
+        }
       });
       if (daysEl) {
         var html = "";
@@ -9910,9 +10215,9 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (extras) {
         var ex = "";
-        if (monthOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime this month</h3>' + monthOnly.join("") + "</div>";
-        if (yearOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="year"><h3>Sometime in ' + yearStr + "</h3>" + yearOnly.join("") + "</div>";
-        if (undated.length) ex += '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date (' + undated.length + ")</h3>" + undated.join("") + "</div>";
+        if (monthOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime this month</h3>' + calChips(monthOnly) + "</div>";
+        if (yearOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="year"><h3>Sometime in ' + yearStr + "</h3>" + calChips(yearOnly) + "</div>";
+        if (undated.length) ex += '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date (' + undated.length + ")</h3>" + calChips(undated) + "</div>";
         extras.innerHTML = ex;
       }
       replaceUrl(month);
@@ -10061,6 +10366,49 @@ document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") calHidePop();
     });
+    var journalHoverTimer = 0;
+    function calFineHover() {
+      return !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+    }
+    function calJournalModalOpen() {
+      var modal = document.getElementById("abh-library-journal-modal");
+      return !!(modal && !modal.hidden);
+    }
+    function calOpenChipJournal(item) {
+      if (!item) return;
+      var entryId = item.getAttribute("data-entry-id") || "";
+      if (!entryId || typeof window.abhOpenLibraryJournal !== "function") return;
+      if (calJournalModalOpen()) return;
+      window.abhOpenLibraryJournal(entryId, {
+        title: item.getAttribute("data-title") || "",
+        year: item.getAttribute("data-year") || ""
+      });
+    }
+    function calCancelChipJournal() {
+      if (journalHoverTimer) {
+        window.clearTimeout(journalHoverTimer);
+        journalHoverTimer = 0;
+      }
+    }
+    document.addEventListener("mouseover", function (event) {
+      if (!calFineHover() || !event.target || typeof event.target.closest !== "function") return;
+      var item = event.target.closest(".abh-log-cal-item[data-entry-id]");
+      if (!item) return;
+      if (event.relatedTarget && item.contains(event.relatedTarget)) return;
+      calCancelChipJournal();
+      journalHoverTimer = window.setTimeout(function () {
+        journalHoverTimer = 0;
+        calOpenChipJournal(item);
+      }, 420);
+    });
+    document.addEventListener("mouseout", function (event) {
+      if (!event.target || typeof event.target.closest !== "function") return;
+      var item = event.target.closest(".abh-log-cal-item[data-entry-id]");
+      if (!item) return;
+      if (event.relatedTarget && item.contains(event.relatedTarget)) return;
+      calCancelChipJournal();
+    });
+    document.addEventListener("pointerdown", calCancelChipJournal);
     function calAnchorInView(cell) {
       var r = cell.getBoundingClientRect();
       return r.bottom > 0 && r.top < window.innerHeight;
