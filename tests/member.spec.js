@@ -45,6 +45,7 @@ function memberContext(browser, testInfo) {
 async function openWriteup(page, index = 0) {
   await page.goto('/');
   const cell = page.locator('.abh-front-featured .abh-home-recent-cell').nth(index);
+  await expect(cell).toBeVisible({ timeout: 15_000 });
   const name = ((await cell.getAttribute('aria-label')) || '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
   const href = await cell.locator('a[href*="/movie/"]').first().getAttribute('href');
   await clickFeaturedPoster(cell);
@@ -54,7 +55,7 @@ async function openWriteup(page, index = 0) {
     if (!href) {
       throw err;
     }
-    await page.goto(href);
+    await page.goto(href, { waitUntil: 'domcontentloaded', timeout: 30_000 });
   }
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page's inline script binds the library controls on DOMContentLoaded,
