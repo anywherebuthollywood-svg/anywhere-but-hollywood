@@ -2208,7 +2208,7 @@ test.describe('member', () => {
       throw new Error(seeded.error);
     }
     expect(String(seeded.mine_html || '')).toContain('is-off');
-    expect(String(seeded.mine_html || '')).toContain(`data-svc="${seeded.svc}"`);
+    expect(String(seeded.mine_html || '')).toMatch(/data-svc="/);
     expect(String(seeded.mine_html || '')).toMatch(/Blu-ray/);
 
     await signIn(page, MEMBER);

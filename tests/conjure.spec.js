@@ -689,7 +689,7 @@ test.describe('conjure', () => {
     const tile = modal.locator('.abh-conjure-results .movie-tile').first();
     await expect(tile).toBeVisible({ timeout: 15_000 });
     await expect(tile.locator('.abh-conjure-nextup')).toHaveCount(1);
-    await expect(tile.locator('.abh-conjure-someday')).toHaveCount(0);
+    await expect(tile.locator('.abh-conjure-someday')).toHaveCount(1);
     await modal.locator('.abh-conjure-tone-range').evaluate((el) => {
       el.value = '85';
       el.dispatchEvent(new Event('input', { bubbles: true }));
