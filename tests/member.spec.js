@@ -3092,7 +3092,7 @@ test.describe('member', () => {
     await expect(rail).toBeVisible();
     await expect(rail).toHaveCSS('border-radius', '16px');
     await expect(rail).toHaveCSS('background-color', 'rgb(27, 42, 52)');
-    await expect(rail).toHaveCSS('border-top-color', 'rgba(201, 140, 40, 0.5)');
+    await expect(rail).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
     await expect(page.locator('.abh-shelf.is-home .abh-picks-modal-close')).toHaveCount(0);
     await page.locator('.abh-shelf.is-home.is-picks').evaluate((el) => el.focus({ preventScroll: true }));
     await expect(page.locator('.abh-shelf.is-home.is-picks')).toHaveCSS('outline-style', 'none');
@@ -3102,7 +3102,7 @@ test.describe('member', () => {
     const modalRail = page.locator('#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-home-rail');
     await expect(modalRail).toHaveCSS('border-radius', '16px');
     await expect(modalRail).toHaveCSS('background-color', 'rgb(27, 42, 52)');
-    await expect(modalRail).toHaveCSS('border-top-color', 'rgba(201, 140, 40, 0.5)');
+    await expect(modalRail).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
   });
 
   test('Picks modal loop nav lines up with the page and clears the close button', async ({ page }) => {
