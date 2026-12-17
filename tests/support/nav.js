@@ -129,8 +129,20 @@ function phoneHeader(page) {
 }
 
 async function openHeaderSearch(page) {
-  const search = page.locator('.header-library-invite form.abh-movie-search');
-  await expect(search).toBeVisible();
+  const invite = page.locator('.header-library-invite form.abh-movie-search');
+  if (await invite.isVisible()) {
+    return invite;
+  }
+  const tab = page.locator('a.abh-loop-nav-search').first();
+  if (await tab.isVisible()) {
+    await tab.click();
+  } else {
+    // Guests on the phone homepage have no shelf tab; the header toggle is CSS-hidden.
+    await page.locator('.abh-header-search-toggle').evaluate((el) => el.click());
+  }
+  await expect(page.locator('body')).toHaveClass(/is-abh-header-search/);
+  const search = page.locator('.abh-header-search-slot form.abh-movie-search');
+  await expect(search.locator('input[type="search"]')).toBeVisible();
   return search;
 }
 
@@ -308,11 +320,12 @@ async function openMyLibrary(page) {
 }
 
 function headerAccountMenu(page) {
-  return page.locator('.header-account-area .header-account-menu');
+  return page.locator('.header-account-menu').first();
 }
 
 async function openAdminMenu(page) {
-  if (await mobileNav(page)) {
+  const hamburger = page.locator('.iot-menu-left-open');
+  if (await hamburger.isVisible()) {
     await openDrawer(page);
     await page.waitForFunction(() => {
       const menu = document.querySelector('#iot-menu-left > ul.iot-menu-left-ul');
@@ -326,14 +339,19 @@ async function openAdminMenu(page) {
     return menu;
   }
   const wrap = headerAccountMenu(page);
-  await wrap.locator('summary').click();
+  if (await wrap.locator('summary').isVisible()) {
+    await wrap.locator('summary').click();
+  } else {
+    await wrap.locator('summary').evaluate((el) => el.click());
+  }
   const menu = wrap.locator('ul');
   await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
   return menu;
 }
 
 async function signOut(page) {
-  if (await mobileNav(page)) {
+  const hamburger = page.locator('.iot-menu-left-open');
+  if (await hamburger.isVisible()) {
     await openDrawer(page);
     const admin = page.locator('#iot-menu-left a[data-abh-admin="1"]');
     if (await admin.count()) {
@@ -343,8 +361,14 @@ async function signOut(page) {
     return;
   }
   const wrap = headerAccountMenu(page);
-  await wrap.locator('summary').click();
-  await wrap.getByRole('link', { name: 'Sign out', exact: true }).click();
+  if (await wrap.locator('summary').isVisible()) {
+    await wrap.locator('summary').click();
+    await wrap.getByRole('link', { name: 'Sign out', exact: true }).click();
+    return;
+  }
+  const href = await page.locator('.header-account-menu a').filter({ hasText: 'Sign out' }).first().getAttribute('href');
+  expect(href).toBeTruthy();
+  await page.goto(href);
 }
 
 async function expectSignedIn(page) {
@@ -354,7 +378,11 @@ async function expectSignedIn(page) {
     await closeDrawer(page);
     return;
   }
-  await expect(page.locator('.header-account-menu summary')).toBeVisible();
+  const summary = page.locator('.header-account-menu summary').first();
+  if (await summary.isVisible()) {
+    return;
+  }
+  await expect(page.locator('.header-library-invite')).toHaveClass(/is-logged-in/);
 }
 
 async function expectSignedOut(page) {

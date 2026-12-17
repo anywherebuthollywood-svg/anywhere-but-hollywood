@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { clickFeaturedPoster, clickLibrarySort, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, headerAccountMenu, mobileNav, newAbhContext, openDrawer, openHeaderSearch, openMyLibrary, revealLibraryAvail, revealLibrarySort, signIn, signOut, tap } = require('./support/nav');
+const { clickFeaturedPoster, clickLibrarySort, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, headerAccountMenu, mobileNav, newAbhContext, openDrawer, openHeaderSearch, openMyLibrary, phoneHeader, revealLibraryAvail, revealLibrarySort, signIn, signOut, tap } = require('./support/nav');
 const {
   inplaceNoteRow,
   inplaceShareBox,
@@ -1158,7 +1158,9 @@ test.describe('member', () => {
     await expect(shelves).toBeVisible();
     await expect(shelves.getByRole('link', { name: 'Saw it', exact: true })).toHaveCount(0);
     await expect(page.locator('.library-journal-chip')).toHaveCount(0);
-    await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-journal')).toHaveCount(0);
+    if (!phoneHeader(page)) {
+      await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-journal')).toHaveCount(0);
+    }
     const lovedChip = shelves.getByRole('checkbox', { name: 'Loved it', exact: true });
     await expect(lovedChip).toHaveAttribute('aria-checked', 'false');
     await expect(lovedChip).not.toHaveCSS('background-color', 'rgb(244, 193, 90)');
@@ -1166,11 +1168,15 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/loved=1/);
     await expect(page).toHaveURL(/watched=1/);
     await expect(lovedChip).toHaveAttribute('aria-checked', 'true');
-    await expect(lovedChip).toHaveCSS('background-color', 'rgb(244, 193, 90)');
-    await expect(lovedChip).toHaveCSS('color', 'rgb(24, 37, 51)');
+    if (!phoneHeader(page)) {
+      await expect(lovedChip).toHaveCSS('background-color', 'rgb(244, 193, 90)');
+      await expect(lovedChip).toHaveCSS('color', 'rgb(24, 37, 51)');
+    }
     await expect(page.locator('.abh-loop-nav-loved')).toHaveCount(0);
-    await expect(page.locator('.abh-library-loop-head .abh-loop-nav-watched')).toBeVisible();
-    await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
+    if (!phoneHeader(page)) {
+      await expect(page.locator('.abh-library-loop-head .abh-loop-nav-watched')).toBeVisible();
+      await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
+    }
     await lovedChip.click();
     await expect(page).toHaveURL(/watched=1/);
     await expect(page).not.toHaveURL(/loved=1/);

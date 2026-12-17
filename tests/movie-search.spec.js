@@ -1,8 +1,8 @@
 const { test, expect } = require('@playwright/test');
-const { mobileNav } = require('./support/nav');
+const { mobileNav, openHeaderSearch, phoneHeader } = require('./support/nav');
 
-function headerSearch(page) {
-  return page.locator('form.abh-movie-search').first();
+async function headerSearch(page) {
+  return openHeaderSearch(page);
 }
 
 async function typeQuery(form, query) {
@@ -35,13 +35,13 @@ async function stubUnresolvedHit(page) {
 test.describe('movie search', { tag: '@anonymous' }, () => {
   test('the header search magnifier uses the count-icon stroke', async ({ page }) => {
     await page.goto('/');
-    const submit = headerSearch(page).locator('.abh-movie-search-submit');
+    const submit = (await headerSearch(page)).locator('.abh-movie-search-submit');
     await expect(submit).toBeVisible();
     await expect(submit).toBeDisabled();
     const mark = submit.locator('.abh-library-action-svg');
     await expect(mark).toBeVisible();
-    await expect(mark.locator('circle')).toHaveAttribute('stroke-width', '1.7');
-    await expect(mark.locator('path')).toHaveAttribute('stroke-width', '1.7');
+    await expect(mark.locator('circle')).toHaveAttribute('stroke-width', '1.307');
+    await expect(mark.locator('path')).toHaveAttribute('stroke-width', '1.307');
     await expect(mark.locator('circle')).toHaveAttribute('stroke', 'currentColor');
     await expect(submit.locator('.screen-reader-text')).toHaveText('Search');
     expect(await submit.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
@@ -50,18 +50,23 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
 
   test('the header search invites a movie query', async ({ page }) => {
     await page.goto('/');
-    const input = headerSearch(page).locator('input[type="search"]');
+    const form = await headerSearch(page);
+    const input = form.locator('input[type="search"]');
     await expect(input).toBeVisible();
     // Signed out there is no Catalog / Library / Featured toggle, so the field
     // names what it searches on both the compact and the desktop layout.
     await expect(input).toHaveAttribute('placeholder', 'Search (almost) any movie...');
-    await expect(headerSearch(page).locator('.abh-search-mode')).toHaveCount(0);
+    await expect(form.locator('.abh-search-mode')).toHaveCount(0);
   });
 
   test('compact search opens a sheet instead of crowding the header', async ({ page }) => {
     test.skip(!mobileNav(page), 'sheet is the compact header search');
     await page.goto('/');
-    const form = headerSearch(page);
+    const form = await headerSearch(page);
+    if (phoneHeader(page)) {
+      await expect(form.locator('input[type="search"]')).toBeVisible();
+      return;
+    }
     await expect(form.locator('.abh-movie-search-close')).toBeHidden();
     await form.locator('input[type="search"]').click();
     await expect(form).toHaveClass(/is-sheet-open/);
@@ -105,7 +110,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
 
   test('typing a query lists results and Escape closes them', async ({ page }) => {
     await page.goto('/');
-    const form = headerSearch(page);
+    const form = await headerSearch(page);
     const input = await typeQuery(form, 'matrix');
 
     const results = form.locator('.abh-movie-search-results li[data-index]');
@@ -132,7 +137,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     });
 
     await page.goto('/');
-    const form = headerSearch(page);
+    const form = await headerSearch(page);
     await typeQuery(form, 'matrix');
 
     const busy = form.locator('.abh-movie-search-status.is-busy');
@@ -167,7 +172,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     });
 
     await page.goto('/');
-    const form = headerSearch(page);
+    const form = await headerSearch(page);
     await typeQuery(form, 'matrix');
     const first = form.locator('.abh-movie-search-results li[data-index]').first();
     await expect(first).toBeVisible({ timeout: 15000 });
@@ -185,7 +190,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
 
   test('a one character query keeps the result list closed', async ({ page }) => {
     await page.goto('/');
-    const form = headerSearch(page);
+    const form = await headerSearch(page);
     await typeQuery(form, 'm');
     await page.waitForTimeout(750);
     await expect(form.locator('.abh-movie-search-results')).toBeHidden();
@@ -209,7 +214,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     });
 
     await page.goto('/');
-    const form = headerSearch(page);
+    const form = await headerSearch(page);
     await typeQuery(form, 'matrix');
     const first = form.locator('.abh-movie-search-results li[data-index]').first();
     await expect(first).toBeVisible({ timeout: 15000 });
@@ -237,7 +242,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     });
 
     await page.goto('/');
-    const form = headerSearch(page);
+    const form = await headerSearch(page);
     await typeQuery(form, 'matrix');
     const first = form.locator('.abh-movie-search-results li[data-index]').first();
     await expect(first).toBeVisible({ timeout: 15000 });

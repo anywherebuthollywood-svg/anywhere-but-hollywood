@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { clickFeaturedPoster, mobileNav, signIn } = require('./support/nav');
+const { clickFeaturedPoster, mobileNav, openHeaderSearch, phoneHeader, signIn } = require('./support/nav');
 const { watchMovieReload } = require('./support/journal');
 const { execFileSync } = require('node:child_process');
 
@@ -74,10 +74,11 @@ test.describe('header library search', () => {
   });
 
   test('the search scope dropdown closes on an outside click', async ({ page }) => {
+    test.skip(phoneHeader(page), 'phones close search from the overlay, not an outside field click');
     await signIn(page, MEMBER);
     await page.goto('/library/');
 
-    const form = page.locator('.header-library-invite form.abh-movie-search');
+    const form = await openHeaderSearch(page);
     const outside = form.locator('input[type="search"]');
     if (mobileNav(page)) {
       // The compact header keeps the scope menu inside the open search sheet.
@@ -97,6 +98,7 @@ test.describe('header library search', () => {
   });
 
   test('Someday Stack mode suggests unwatched entries and opens the film', async ({ page }) => {
+    test.skip(phoneHeader(page), 'phone overlay hides the search-mode sheet');
     await signIn(page, MEMBER);
     const seeded = await openWriteup(page, 0);
     await addToSomeday(page);
@@ -112,8 +114,7 @@ test.describe('header library search', () => {
       await page.waitForLoadState('load').catch(() => {});
       await page.goto('/library/');
     });
-    const box = page.locator('.header-library-invite form.abh-movie-search');
-    await box.locator('input[type="search"]').click();
+    const box = await openHeaderSearch(page);
     await box.locator('.abh-search-mode-menu summary').click();
     const somedayOpt = box.locator('.abh-search-mode-opt[data-mode="someday"]');
     await somedayOpt.click();

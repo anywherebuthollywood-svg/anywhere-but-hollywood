@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { PASSWORD, dismissAdminEmailConfirm, expectNoStaffEditLinks, expectSignedOut, mobileNav, openAdminMenu, openDrawer, openFirstWriteup, signIn: signInAs, tap } = require('./support/nav');
+const { PASSWORD, dismissAdminEmailConfirm, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, mobileNav, openAdminMenu, openDrawer, openFirstWriteup, signIn: signInAs, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const ADMIN = 'abhplayadmin';
@@ -31,12 +31,11 @@ async function signIn(page) {
   await signInAs(page, ADMIN, PASSWORD, { clearCookies: true });
   await dismissAdminEmailConfirm(page);
   await page.goto('/');
+  await expectSignedIn(page);
   if (await mobileNav(page)) {
     await openDrawer(page);
     await expect(page.locator('#iot-menu-left a[data-abh-admin="1"]')).toBeVisible();
-    return;
   }
-  await expect(page.locator('.header-account-menu summary')).toBeVisible();
 }
 
 // The list table draws its bulk actions twice, once above the list and once

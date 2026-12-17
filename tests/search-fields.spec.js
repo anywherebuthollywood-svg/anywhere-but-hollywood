@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { signIn } = require('./support/nav');
+const { openHeaderSearch, phoneHeader, signIn } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const MEMBER = 'abhplay1';
@@ -185,11 +185,11 @@ test.describe('search fields', () => {
   });
 
   test('the library dropdown finds an entry by its disc edition', async ({ page }) => {
+    test.skip(phoneHeader(page), 'phone overlay hides the search-mode sheet');
     await signIn(page, MEMBER);
     await page.goto('/library/');
 
-    const box = page.locator('.header-library-invite form.abh-movie-search');
-    await box.locator('input[type="search"]').click();
+    const box = await openHeaderSearch(page);
     await box.locator('.abh-search-mode-menu summary').click();
     const someday = box.locator('.abh-search-mode-opt[data-mode="someday"]');
     await someday.click();

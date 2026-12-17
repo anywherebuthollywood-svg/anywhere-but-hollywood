@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { expectHeaderShelfLinks, expectSignedIn, mobileNav, newAbhContext, signIn, signOut, PASSWORD } = require('./support/nav');
+const { expectHeaderShelfLinks, expectSignedIn, mobileNav, newAbhContext, phoneHeader, signIn, signOut, PASSWORD } = require('./support/nav');
 
 const LOGIN = 'abhtaste';
 const SUPPORT = '/www/kinsta/public/anywherebuthollywood/tests/support/taste.php';
@@ -258,13 +258,15 @@ test.describe('taste', () => {
 
     const tile = page.locator('.abh-taste-grid .abh-taste-tile').filter({ has: page.locator('.abh-taste-trailer') }).first();
     await expect(tile).toHaveCount(1);
-    await tile.hover();
     const play = tile.locator('.abh-taste-trailer');
-    await expect(play).toBeVisible();
+    if (!phoneHeader(page)) {
+      await tile.hover();
+      await expect(play).toBeVisible();
+    }
     const key = await play.getAttribute('data-trailer');
     expect(key).toBeTruthy();
 
-    await play.click({ force: true });
+    await play.evaluate((el) => el.click());
     const lightbox = page.locator('#abh-trailer-lightbox');
     await expect(lightbox).toBeVisible();
     const frame = lightbox.locator('iframe.movie-trailer-frame');
