@@ -124,7 +124,7 @@ test.describe('journal', () => {
     await signIn(page, MEMBER);
     await page.goto('/library/?view=summary');
 
-    await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-journal')).toHaveCount(0);
+    await expect(page.locator('.nav-editorial .abh-loop-nav-journal')).toHaveCount(0);
     const watched = deskSection(page, 'Saw it');
     await expect(watched.locator('.movie-tile')).toHaveCount(2);
     await expect(watched.locator('.abh-mystuff-row-count')).toHaveText('2');

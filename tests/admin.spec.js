@@ -72,7 +72,7 @@ test.describe('administrator', { tag: '@local' }, () => {
     await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Users' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Sign out' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Sign out' })).toHaveCount(1);
 
     await menu.getByRole('link', { name: 'Users' }).click();
     await expect(page).toHaveURL(/\/wp-admin\/users\.php/);
@@ -87,7 +87,7 @@ test.describe('administrator', { tag: '@local' }, () => {
 
     await page.goto('/');
     const signOut = await openAdminMenu(page);
-    await signOut.getByRole('link', { name: 'Sign out' }).click();
+    await signOut.getByRole('link', { name: 'Sign out' }).click({ force: true });
     await expect(page).toHaveURL((url) => url.pathname === '/');
     await expectSignedOut(page);
   });

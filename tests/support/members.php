@@ -326,8 +326,20 @@ if ( $action === 'library-seed' ) {
 			if ( $format !== '' ) {
 				$data['formats'] = array( $format );
 			}
+			$data['viewings'] = array(
+				array(
+					'watched_at' => $at,
+					'format'     => $format,
+				),
+			);
 		} elseif ( $watched && count( $made ) >= $undated ) {
 			$data['watched_at'] = $dates[ count( $made ) % count( $dates ) ];
+			$data['viewings']   = array(
+				array(
+					'watched_at' => $data['watched_at'],
+					'format'     => '',
+				),
+			);
 		}
 		$saved = abh_library_save( $user_id, $data );
 		if ( is_wp_error( $saved ) ) {

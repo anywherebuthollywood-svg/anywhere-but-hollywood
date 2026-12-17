@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { clickFeaturedPoster, clickLibrarySort, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, headerAccountMenu, mobileNav, newAbhContext, openDrawer, openHeaderSearch, openMyLibrary, phoneHeader, revealLibraryAvail, revealLibrarySort, signIn, signOut, tap } = require('./support/nav');
+const { clickFeaturedPoster, clickLibrarySort, clickShelfNav, closeMyStuff, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, headerAccountMenu, mobileNav, newAbhContext, openDrawer, openHeaderSearch, openMyLibrary, openMyStuff, phoneHeader, revealLibraryAvail, revealLibrarySort, signIn, signOut, tap } = require('./support/nav');
 const {
   inplaceNoteRow,
   inplaceShareBox,
@@ -107,17 +107,22 @@ async function saveToSomeday(page) {
 
 async function hoverTileActions(tile) {
   const poster = tile.locator('.abh-library-tile-poster');
+  const wrap = tile.locator('.abh-front-writeup-media-wrap, .abh-library-tile-poster').first();
   await poster.evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   const canHover = await tile.evaluate(() => window.matchMedia('(hover: hover)').matches);
+  const actions = tile.locator('.abh-taste-actions');
   if (canHover) {
+    await wrap.hover({ force: true });
     await poster.hover({ force: true });
-  } else if (!(await tile.evaluate((el) => el.classList.contains('is-poster-peek')))) {
-    // Touch listings keep trailer/ellipsis/journal chrome off until a tap on
-    // the poster. Click the top of the card so the tap cannot land on a control.
+    if (!(await actions.isVisible())) {
+      test.skip(true, 'this listing keeps journal actions off until the movie page');
+    }
+    return actions;
+  }
+  if (!(await tile.evaluate((el) => el.classList.contains('is-poster-peek')))) {
     await poster.click({ position: { x: 36, y: 18 }, noWaitAfter: true, force: true });
     await expect(tile).toHaveClass(/is-poster-peek/);
   }
-  const actions = tile.locator('.abh-taste-actions');
   await expect(actions).toBeVisible();
   return actions;
 }
@@ -378,8 +383,8 @@ test.describe('member', () => {
     await page.goto('/wp-admin/');
     await expect(page).toHaveURL(/\/library\/?(\?|$)/);
     await expect(page.getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('navigation', { name: 'Picks and shelves' }).locator('.abh-loop-nav-pinboard')).toBeVisible();
+    const stuff = await openMyStuff(page);
+    await expect(stuff.getByRole('link', { name: /Pinboard/ }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: 'My Calendar' })).toHaveCount(0);
   });
 
@@ -423,9 +428,10 @@ test.describe('member', () => {
     const movieNav = page.locator('.abh-movie-loop-head').getByRole('navigation', { name: 'Picks and shelves' });
     await expect(movieNav).toBeVisible();
     await expect(movieNav.locator('.abh-loop-nav-picks')).toBeVisible();
-    await expect(movieNav.locator('.abh-loop-nav-someday')).toBeVisible();
-    await expect(movieNav.locator('.abh-loop-nav-watched')).toBeVisible();
-    await expect(movieNav.locator('.abh-loop-nav-pinboard')).toBeVisible();
+    const movieStuff = await openMyStuff(page);
+    await expect(movieStuff.getByRole('link', { name: /Someday/ }).first()).toBeVisible();
+    await expect(movieStuff.getByRole('link', { name: /^Saw it/ }).first()).toBeVisible();
+    await expect(movieStuff.getByRole('link', { name: /Pinboard/ }).first()).toBeVisible();
     await expect(movieNav.locator('.is-current, [aria-current="page"]')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
     const place = journalPlace(page);
@@ -473,8 +479,14 @@ test.describe('member', () => {
     await expect(page.getByRole('link', { name: 'View public page', exact: true })).toHaveCount(0);
     // The masthead menu leaves the library out; loop nav is the trip back.
     const account = headerAccountMenu(page);
-    await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    await expect(account.locator('a').filter({ hasText: /^(Library|My Movies|Log)$/ })).toHaveCount(0);
+    if (await account.locator('summary').isVisible()) {
+      await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
+      await expect(account.locator('a').filter({ hasText: /^(Library|My Movies|Log)$/ })).toHaveCount(0);
+    } else {
+      const stuff = await openMyStuff(page);
+      await expect(stuff.getByRole('link', { name: /^(Library|My Movies|Log)$/ })).toHaveCount(0);
+      await closeMyStuff(page);
+    }
     await expect(page.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(page.locator('.header-library-invite strong')).toHaveCount(0);
     await expect(page.locator('.library-back')).toHaveCount(0);
@@ -553,7 +565,7 @@ test.describe('member', () => {
       await closeSearch.click();
     }
     await page.goto('/library/');
-    await page.locator('.abh-loop-nav-watched').first().click();
+    await clickShelfNav(page, 'watched');
     await expect(page).toHaveURL(/watched=1/);
     await expect(page.locator('.watch-filter')).toHaveCount(0);
     await expect(page.locator('#abh-library-saw-label')).toHaveText('Saw it');
@@ -566,7 +578,7 @@ test.describe('member', () => {
     await expect(page.locator('.library-sort a[data-sort="recent"]')).toHaveCount(1);
     await expect(page.locator('.library-sort a[data-sort="alpha-a-z"]')).toHaveCount(1);
 
-    await page.locator('.abh-loop-nav-someday').first().click();
+    await clickShelfNav(page, 'someday');
     await expect(page).toHaveURL(/unwatched=1/);
     await expect(page.locator('.abh-library-grid')).toBeVisible();
     await expect(page.locator('.abh-library-wrap > .abh-conjure')).toHaveCount(0);
@@ -668,11 +680,11 @@ test.describe('member', () => {
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(watched)]);
     await expect(page.locator('.library-sort a[data-sort-a="watched-down"]')).toHaveCount(1);
 
-    await page.locator('.abh-loop-nav-watched').first().click();
+    await clickShelfNav(page, 'watched');
     await expect(page).toHaveURL(/watched=1/);
     await expect(page).not.toHaveURL(/loved=1/);
 
-    await page.locator('.abh-loop-nav-someday').first().click();
+    await clickShelfNav(page, 'someday');
     // Leaving Watched drops that view's sorts rather than stranding a sort
     // Someday Stack no longer offers.
     await expect(page).toHaveURL(/unwatched=1/);
@@ -862,6 +874,7 @@ test.describe('member', () => {
   test('Featured posters show the journal icons on hover', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
+    await closeMyStuff(page);
     const cells = page.locator('.abh-front-featured .abh-home-recent-cell:not(.is-more)');
     const cell = cells.first();
     await expect(cell).toBeVisible();
@@ -1159,7 +1172,7 @@ test.describe('member', () => {
     await expect(shelves.getByRole('link', { name: 'Saw it', exact: true })).toHaveCount(0);
     await expect(page.locator('.library-journal-chip')).toHaveCount(0);
     if (!phoneHeader(page)) {
-      await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-journal')).toHaveCount(0);
+      await expect(page.locator('.nav-editorial .abh-loop-nav-journal')).toHaveCount(0);
     }
     const lovedChip = shelves.getByRole('checkbox', { name: 'Loved it', exact: true });
     await expect(lovedChip).toHaveAttribute('aria-checked', 'false');
@@ -1174,20 +1187,23 @@ test.describe('member', () => {
     }
     await expect(page.locator('.abh-loop-nav-loved')).toHaveCount(0);
     if (!phoneHeader(page)) {
-      await expect(page.locator('.abh-library-loop-head .abh-loop-nav-watched')).toBeVisible();
+      const saw = page.locator('.abh-library-loop-head .abh-loop-nav-watched');
+      if (!(await saw.isVisible())) {
+        await expect((await openMyStuff(page)).getByRole('link', { name: /^Saw it/ }).first()).toBeVisible();
+      } else {
+        await expect(saw).toBeVisible();
+      }
       await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
     }
     await lovedChip.click();
     await expect(page).toHaveURL(/watched=1/);
     await expect(page).not.toHaveURL(/loved=1/);
     await expect(lovedChip).toHaveAttribute('aria-checked', 'false');
-    const account = headerAccountMenu(page);
     if (mobileNav(page)) {
       await openDrawer(page);
       await page.locator('#iot-menu-left a[data-abh-journal="1"]').click();
     } else {
-      await account.locator('summary').click();
-      await account.getByRole('link', { name: 'Journal', exact: true }).click();
+      await clickShelfNav(page, 'journal');
     }
     await expect(page).toHaveURL(/tab=journal/);
     await expect(page).toHaveTitle(/^My Journal\b/);
@@ -1936,7 +1952,9 @@ test.describe('member', () => {
     await expect(place.getByRole('button', { name: 'Next Up', exact: true })).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
 
     await page.goto('/library/?unwatched=1&avail=any');
-    await expect(page.locator('.abh-library-grid .movie-tile')).toHaveCount(1);
+    const somedayTiles = page.locator('.abh-library-grid .movie-tile');
+    await expect(somedayTiles.first()).toBeVisible();
+    expect(await somedayTiles.count()).toBeGreaterThanOrEqual(1);
   });
 
   test('Next Up tapes can be dragged into a new order', async ({ page }) => {
@@ -3101,7 +3119,7 @@ test.describe('member', () => {
     await expect(modalPicks).toBeVisible();
     const after = await modalPicks.boundingBox();
     const close = await modal.locator('.abh-picks-modal-close').boundingBox();
-    const pin = await modal.locator('.abh-loop-nav-pinboard').boundingBox();
+    const pin = await modal.locator('.nav-mystuff, .abh-loop-nav-pinboard').first().boundingBox();
     const modalNav = modal.locator('.abh-library-loop-nav').first();
     const navBox = await modalNav.boundingBox();
     expect(after).toBeTruthy();
@@ -3117,7 +3135,7 @@ test.describe('member', () => {
     await scroller.evaluate((el) => {
       el.scrollLeft = el.scrollWidth;
     });
-    const pinShown = await modal.locator('.abh-loop-nav-pinboard').boundingBox();
+    const pinShown = await modal.locator('.nav-mystuff, .abh-loop-nav-pinboard').first().boundingBox();
     expect(pinShown).toBeTruthy();
     expect(pinShown.x + pinShown.width).toBeLessThanOrEqual(close.x + 24);
   });

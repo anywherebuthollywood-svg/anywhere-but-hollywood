@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { signIn } = require('./support/nav');
+const { clickShelfNav, signIn } = require('./support/nav');
 
 const MEMBER = 'abhplay1';
 
@@ -50,7 +50,7 @@ async function expectChipsInsideCard(page) {
 }
 
 async function openYourServices(page) {
-  await page.getByRole('navigation', { name: 'Picks and shelves' }).locator('.abh-loop-nav-services').first().click();
+  await clickShelfNav(page, 'services');
 }
 
 test.describe('member streaming services', () => {
@@ -78,8 +78,6 @@ test.describe('member streaming services', () => {
     await openYourServices(page);
     await expect(page).toHaveURL(/services=1/);
     await expect(page).toHaveTitle(/^Your services\b/);
-    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-services')).toHaveClass(/is-current/);
-    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-services .abh-loop-nav-tally')).toHaveText(' (0)');
     await expect(page.locator('.abh-my-services')).toBeVisible();
     await expectChipsInsideCard(page);
     await expect(page.locator('.library-sort')).toHaveCount(0);

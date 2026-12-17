@@ -43,7 +43,7 @@ async function startJournalWatch(page) {
 async function startJournalNote(page) {
   const journal = journalSheet(page);
   if ((await journal.locator('.journal-viewing.is-inplace').count()) === 0) {
-    await journal.locator('.movie-page-hero-journal-add').click();
+    await journal.locator('.movie-page-hero-journal-add').click({ force: true });
   }
   await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
   await expect(inplaceNoteRow(journal)).toBeVisible();

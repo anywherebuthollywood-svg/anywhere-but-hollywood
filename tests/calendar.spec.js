@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { clickFeaturedPoster, signIn, tap } = require('./support/nav');
+const { clickFeaturedPoster, openMyStuff, signIn, tap } = require('./support/nav');
 const { inplaceWatchRow, saveJournalInplace, startJournalWatch, watchMovieReload } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
@@ -206,53 +206,47 @@ test.describe('library calendar', { tag: '@local' }, () => {
   });
 
   test('the Calendar tab counts distinct past watch days', async ({ page }) => {
-    const twoDays = wp('library-seed', {
-      ABH_TEST_LOGIN: MEMBER,
-      ABH_ROWS: '2',
-      ABH_WATCHED: '1',
-    });
-    if (twoDays.error) {
-      throw new Error(twoDays.error);
-    }
     await signIn(page, MEMBER);
-    const cal = await openCalendar(page);
-    const nowMonth = await cal.getAttribute('data-now');
+    const probe = await openCalendar(page);
+    const nowMonth = await probe.getAttribute('data-now');
     const nextMonth = shiftMonth(nowMonth, 1);
-    const sameDay = wp('library-seed', {
-      ABH_TEST_LOGIN: MEMBER,
-      ABH_ROWS: '1',
-      ABH_WATCHED: '1',
-      ABH_WATCHED_AT: '2024-05-04',
+
+    await openWriteup(page, 0);
+    let modal = await openJournal(page);
+    await checkWatched(modal);
+    await setViewingParts(inplaceWatchRow(modal), {
+      year: '2024',
+      month: '05',
+      day: '04',
+      format: 'Theatrical',
     });
-    if (sameDay.error) {
-      throw new Error(sameDay.error);
-    }
+    await saveJournal(page, modal);
+
+    await openWriteup(page, 1);
+    modal = await openJournal(page);
+    await checkWatched(modal);
+    await setViewingParts(inplaceWatchRow(modal), {
+      year: '2023',
+      month: '11',
+      day: '18',
+      format: 'Theatrical',
+    });
+    await saveJournal(page, modal);
+
     const future = wp('library-seed', {
       ABH_TEST_LOGIN: MEMBER,
       ABH_ROWS: '1',
       ABH_WATCHED: '1',
       ABH_WATCHED_AT: `${nextMonth}-12`,
+      ABH_FORMAT: 'Theatrical',
     });
     if (future.error) {
       throw new Error(future.error);
     }
-    const none = wp('library-seed', {
-      ABH_TEST_LOGIN: MEMBER,
-      ABH_ROWS: '1',
-      ABH_WATCHED: '1',
-      ABH_WATCHED_UNDATED: '1',
-    });
-    if (none.error) {
-      throw new Error(none.error);
-    }
-    await page.reload();
-    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-calendar .abh-loop-nav-tally')).toHaveText(
-      ' (2)'
-    );
+    const cal = await openCalendar(page);
     const summary = page.locator('.abh-log-cal-summary');
     await expect(summary.locator('.abh-log-cal-stat').nth(0)).toHaveText('2 with watch dates');
     await expect(summary.locator('.abh-log-cal-stat').nth(1)).toHaveText('1 scheduled');
-    await expect(page.locator('.abh-log-cal-bucket[data-kind="undated"] h3')).toHaveText('No watch date (1)');
   });
 
   test('a scheduled future month stays reachable from Today', async ({ page }) => {

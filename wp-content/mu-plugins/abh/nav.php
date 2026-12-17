@@ -236,8 +236,23 @@ function abh_header_my_stuff_markup() {
 		$on    = ( $shelf === $item[0] );
 		$html .= '<a href="' . esc_url( $href( $item[1] ) ) . '"' . $gate . ( $on ? ' aria-current="page"' : '' ) . '>' . esc_html( $item[2] ) . '</a>';
 	}
+	if ( ! $guest ) {
+		$journal_url = function_exists( 'abh_library_journal_url' ) ? abh_library_journal_url() : '';
+		if ( $journal_url !== '' ) {
+			$on_journal = function_exists( 'abh_library_is_journal_view' ) && abh_library_is_journal_view();
+			$html      .= '<a href="' . esc_url( $journal_url ) . '"' . ( $on_journal ? ' aria-current="page"' : '' ) . '>' . esc_html__( 'Journal', 'abh' ) . '</a>';
+		}
+	}
 	$html .= '<span class="abh-my-stuff-rule" aria-hidden="true"></span>';
-	$html .= '<a href="' . esc_url( $href( $account ) ) . '"' . ( $guest ? $gate : '' ) . '>' . esc_html__( 'Account', 'abh' ) . '</a>';
+	$html .= '<a href="' . esc_url( $href( $account ) ) . '"' . ( $guest ? $gate : '' ) . '>' . esc_html( $guest ? __( 'Join free', 'abh' ) : __( 'Profile', 'abh' ) ) . '</a>';
+	if ( ! $guest && function_exists( 'abh_user_can_use_wp_admin' ) && abh_user_can_use_wp_admin() && function_exists( 'abh_nav_admin_links' ) ) {
+		foreach ( abh_nav_admin_links() as $link ) {
+			$html .= '<a href="' . esc_url( $link['url'] ) . '">' . esc_html( $link['label'] ) . '</a>';
+		}
+	}
+	if ( ! $guest ) {
+		$html .= '<a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Sign out', 'abh' ) . '</a>';
+	}
 	$html .= '</span></details></span>';
 	return $html;
 }
