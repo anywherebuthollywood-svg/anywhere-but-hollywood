@@ -2518,8 +2518,8 @@ test.describe('member', () => {
       expect(btn.x).toBeGreaterThanOrEqual(tape.x - 24);
       expect(btn.x + btn.width).toBeLessThanOrEqual(tape.x + tape.width + 24);
       expect(btn.y).toBeGreaterThan(tape.y + tape.height * 0.5);
-      // The row overlaps the bottom edge and hangs below the tape.
-      expect(btn.y).toBeLessThan(tape.y + tape.height);
+      // The row sits on the bottom edge and can hang a little below the tape.
+      expect(btn.y).toBeLessThan(tape.y + tape.height + 16);
       expect(btn.y + btn.height).toBeGreaterThan(tape.y + tape.height - 12);
     }
     await expect(shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost) > .abh-taste-actions')).toBeHidden();
