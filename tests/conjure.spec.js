@@ -1390,6 +1390,12 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="hunt"]')).toHaveClass(/abh-conjure-locked/);
     await expect(modal.getByText("Tags from films we've featured.")).toBeVisible();
     await expect(modal.locator('.abh-conjure-filters .abh-conjure-pill').first()).toBeVisible({ timeout: 20000 });
+    await expect(modal.locator('.abh-conjure-random')).toBeVisible();
+    await modal.locator('.abh-conjure-random').click();
+    await expect(modal.locator('.abh-conjure-filters .abh-conjure-pill.is-active').first()).toBeVisible();
+    await modal.getByRole('button', { name: 'Featured', exact: true }).click();
+    await expect(modal.locator('.abh-conjure-featured')).toHaveAttribute('aria-pressed', 'false');
+    await expect(modal.locator('.abh-conjure-filters .abh-conjure-pill')).toHaveCount(0, { timeout: 15_000 });
     await expect(modal.locator('.abh-conjure-locked-note')).toBeHidden();
     await expect(modal.locator('.abh-conjure-locked-preview')).toHaveCount(0);
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
@@ -1431,7 +1437,7 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="disc"]')).toHaveAttribute('data-tip', /Save 15 more films to unlock/);
     await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
     await expect(modal.locator('.abh-conjure-btn')).toHaveAttribute('aria-label', 'Movie Magic');
-    await expect(modal.locator('.abh-conjure-random')).toBeHidden();
+    await expect(modal.locator('.abh-conjure-random')).toBeVisible();
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await page.evaluate(() => window.abhSyncConjureStack(50));
     await expectStackHints(progress, {

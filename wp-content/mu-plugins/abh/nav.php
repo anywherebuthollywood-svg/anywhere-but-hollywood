@@ -23,6 +23,43 @@ function abh_header_shows_browse_nav() {
 	return false;
 }
 
+function abh_header_discovery_current() {
+	if ( ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() ) || is_front_page() ) {
+		return 'picks';
+	}
+	if ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() ) {
+		return 'featured';
+	}
+	if ( function_exists( 'abh_article_post_type' ) && ( is_singular( abh_article_post_type() ) || is_post_type_archive( abh_article_post_type() ) ) ) {
+		return 'articles';
+	}
+	return '';
+}
+
+function abh_header_loop_in_page() {
+	$on_articles = function_exists( 'abh_article_post_type' )
+		&& ( is_singular( abh_article_post_type() ) || is_post_type_archive( abh_article_post_type() ) );
+	return ( function_exists( 'abh_library_shows_loop_title' ) && abh_library_shows_loop_title() )
+		|| ( function_exists( 'abh_movie_shows_loop_nav' ) && abh_movie_shows_loop_nav() )
+		|| ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() )
+		|| $on_articles;
+}
+
+/**
+ * Picks / Featured / Articles under the search row, same chrome as the homepage.
+ * Pages that already print that row in the page body skip it here.
+ */
+function abh_header_prints_discovery_tabs() {
+	if ( is_admin() || is_page( 'register' ) || is_page( 2112 ) ) {
+		return false;
+	}
+	$on_front = ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() ) || is_front_page();
+	if ( $on_front || abh_header_loop_in_page() ) {
+		return false;
+	}
+	return true;
+}
+
 /**
  * Header chip sizes before Magazinely / footer CSS. Without this, the Conjure
  * ring SVG (viewBox only) can paint at the browser default ~300×150 and stretch
@@ -220,6 +257,12 @@ function abh_header_my_stuff_markup() {
 		}
 	}
 	$shelf = function_exists( 'abh_library_current_shelf' ) ? abh_library_current_shelf() : '';
+	$on_account = ! $guest
+		&& function_exists( 'abh_profile_is_request' )
+		&& abh_profile_is_request()
+		&& function_exists( 'abh_profile_is_owner' )
+		&& function_exists( 'abh_profile_queried_user' )
+		&& abh_profile_is_owner( abh_profile_queried_user() );
 	$items = array(
 		array( 'someday', $someday, __( 'Someday Stack', 'abh' ) ),
 		array( 'saw', $saw, __( 'Saw it', 'abh' ) ),
@@ -237,7 +280,7 @@ function abh_header_my_stuff_markup() {
 		$html .= '<a href="' . esc_url( $href( $item[1] ) ) . '"' . $gate . ( $on ? ' aria-current="page"' : '' ) . '>' . esc_html( $item[2] ) . '</a>';
 	}
 	$html .= '<span class="abh-my-stuff-rule" aria-hidden="true"></span>';
-	$html .= '<a href="' . esc_url( $href( $account ) ) . '"' . ( $guest ? $gate : '' ) . '>' . esc_html__( 'Account', 'abh' ) . '</a>';
+	$html .= '<a href="' . esc_url( $href( $account ) ) . '"' . ( $guest ? $gate : '' ) . ( $on_account ? ' aria-current="page"' : '' ) . '>' . esc_html__( 'Account', 'abh' ) . '</a>';
 	$html .= '</span></details></span>';
 	return $html;
 }
@@ -270,6 +313,12 @@ function abh_render_header_library_invite() {
 			<?php endif; ?>
 			<?php echo abh_header_my_stuff_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 		</div>
+		<?php
+		if ( function_exists( 'abh_header_prints_discovery_tabs' ) && abh_header_prints_discovery_tabs() && function_exists( 'abh_discovery_tabs_markup' ) ) {
+			$current = function_exists( 'abh_header_discovery_current' ) ? abh_header_discovery_current() : '';
+			echo abh_discovery_tabs_markup( $current ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+		?>
 	</div>
 	<?php
 }
@@ -688,23 +737,6 @@ function abh_render_header_top_bar() {
 		echo $conjure; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
 	}
-	$on_front      = ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() ) || is_front_page();
-	$on_articles   = function_exists( 'abh_article_post_type' )
-		&& ( is_singular( abh_article_post_type() ) || is_post_type_archive( abh_article_post_type() ) );
-	$loop_in_title = ( function_exists( 'abh_library_shows_loop_title' ) && abh_library_shows_loop_title() )
-		|| ( function_exists( 'abh_movie_shows_loop_nav' ) && abh_movie_shows_loop_nav() )
-		|| ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() )
-		|| $on_articles;
-	$loop          = ( is_user_logged_in() && ! $on_front && ! $loop_in_title && function_exists( 'abh_loop_nav_markup' ) )
-		? abh_loop_nav_markup(
-			array(
-				'class' => 'abh-header-loop-nav',
-			)
-		)
-		: '';
-	if ( $loop !== '' ) {
-		echo $loop; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	}
 	echo '<div class="abh-top-bar-end">';
 	if ( ! is_user_logged_in() ) {
 		$abh_library    = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
@@ -913,6 +945,42 @@ body.admin-bar #iot-menu-left {
   grid-column:1;
   min-width:0;
 }
+.header-library-invite-dock > .abh-discovery-tabs{
+  grid-column:1;
+  display:flex;
+  align-items:center;
+  gap:24px;
+  margin:2px 0 0;
+  padding:4px 8px 8px;
+  border-bottom:1px solid #1a2332;
+}
+.header-library-invite-dock > .abh-discovery-tabs .abh-discovery-tabs__tab,
+.header-library-invite-dock > .abh-discovery-tabs .abh-discovery-tabs__tab:link,
+.header-library-invite-dock > .abh-discovery-tabs .abh-discovery-tabs__tab:visited{
+  color:#9aa8b3!important;
+  font-size:13px;
+  font-weight:500;
+  line-height:1.2;
+  text-decoration:none;
+  padding-bottom:4px;
+  border-bottom:1.5px solid transparent;
+}
+.header-library-invite-dock > .abh-discovery-tabs .abh-discovery-tabs__tab:hover,
+.header-library-invite-dock > .abh-discovery-tabs .abh-discovery-tabs__tab:focus-visible{
+  color:#F4C15A!important;
+  outline:none;
+}
+.header-library-invite-dock > .abh-discovery-tabs .abh-discovery-tabs__tab.is-active,
+.header-library-invite-dock > .abh-discovery-tabs .abh-discovery-tabs__tab[aria-current="page"]{
+  color:#F4C15A!important;
+  border-bottom-color:#F4C15A;
+}
+.header-library-invite-dock > .abh-discovery-tabs .abh-discovery-tabs__count{
+  color:inherit;
+  opacity:.72;
+  font-size:11px;
+  font-weight:500;
+}
 .header-library-invite-stack{
   flex:0 0 auto;
   display:flex;
@@ -948,7 +1016,7 @@ body.admin-bar #iot-menu-left {
   position:relative;
   z-index:12;
 }
-body:has(.abh-my-stuff-slot) main .nav-mystuff{display:none!important;}
+body:has(.abh-my-stuff-slot) .nav-mystuff{display:none!important;}
 .header-library-invite-rule{
   width:1px;
   height:18px;

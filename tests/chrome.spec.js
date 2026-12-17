@@ -131,8 +131,14 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await discover.locator('a[href*="/articles"]').click();
     await expect(page).toHaveURL(/\/articles\/?$/);
     await expect(page.locator('.abh-header-loop-row .abh-header-loop-nav')).toHaveCount(0);
+    await expect(page.locator('.header-library-invite-dock .abh-discovery-tabs')).toHaveCount(0);
+    await expect(page.locator('#main .abh-discovery-tabs a[href*="/articles"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.abh-articles-archive-title')).toHaveText('Articles');
     await expect(page.locator('.articles-grid .article-card').first()).toBeVisible();
+    await expect(page.locator('.abh-my-catalog')).toHaveCount(0);
+    await expect(page.locator('.abh-home-recent-stack')).toHaveCount(0);
+    await expect(page.locator('.abh-home-recent-saw')).toHaveCount(0);
+    await expect(page.locator('#secondary')).toBeHidden();
     await page.locator('.articles-grid .article-card').first().click();
     await expect(page).toHaveURL(/\/articles\/[^/]+\/?$/);
     await expect(page.locator('.article-body')).toContainText('Dummy copy for layout');
@@ -141,7 +147,11 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await signIn(page, MEMBER);
     await page.goto('/articles/');
     await expect(page.locator('.abh-header-loop-row .abh-header-loop-nav')).toHaveCount(0);
-    await expect(page.locator('.abh-library-loop-head .nav-editorial .abh-loop-nav-articles').first()).toHaveClass(/is-current/);
+    await expect(page.locator('.abh-library-loop-head .nav-editorial')).toHaveCount(0);
+    await expect(page.locator('.header-library-invite-dock .abh-discovery-tabs')).toHaveCount(0);
+    const articleTabs = page.locator('#main .abh-discovery-tabs');
+    await expect(articleTabs).toBeVisible();
+    await expect(articleTabs.locator('a[href*="/articles"]')).toHaveAttribute('aria-current', 'page');
   });
 
   test('guest Conjure offers featured tags, then asks them to join', async ({ page }) => {
@@ -158,6 +168,18 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(conjure).toHaveClass(/is-sample/);
     await expect(conjure).not.toHaveClass(/is-locked/);
     await expect(modal.locator('.abh-conjure-locked-preview')).toBeHidden();
+    const featuredSrc = modal.locator('.abh-conjure-include.abh-conjure-featured');
+    await expect(featuredSrc).toBeVisible();
+    await expect(featuredSrc).toHaveAttribute('aria-pressed', 'true');
+    await featuredSrc.click({ force: true });
+    await expect(featuredSrc).toHaveAttribute('aria-pressed', 'true');
+    await expect(modal.locator('.abh-conjure-include.abh-conjure-stack')).toHaveAttribute('aria-disabled', 'true');
+    await expect(modal.locator('.abh-conjure-include.abh-conjure-seen')).toHaveAttribute('aria-disabled', 'true');
+    const streamsHere = modal.locator('.abh-conjure-scope-btn[data-avail="local"]');
+    await expect(streamsHere).toHaveAttribute('aria-pressed', 'true');
+    await streamsHere.click({ force: true });
+    await expect(streamsHere).toHaveAttribute('aria-pressed', 'true');
+    await expect(modal.locator('.abh-conjure-tone-range')).toBeDisabled();
     await expect(modal.getByText("Tags from films we've featured.")).toBeVisible();
     await expect(modal.locator('.abh-conjure-filters .abh-conjure-pill').first()).toBeVisible();
     expect(await modal.locator('.abh-conjure-filters .abh-conjure-pill').count()).toBeGreaterThan(3);

@@ -1173,6 +1173,7 @@ function abh_loop_nav_markup( $args = array() ) {
 	if ( $picks_mode === 'auto' ) {
 		$picks_mode = $on_front ? 'hide' : 'link';
 	}
+	$show_mystuff = ! array_key_exists( 'mystuff', $args ) || ! empty( $args['mystuff'] );
 	$guest = ! is_user_logged_in();
 	$join  = $guest
 		? ( function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url() )
@@ -1328,28 +1329,30 @@ function abh_loop_nav_markup( $args = array() ) {
 		}
 	}
 	$personal_on = $is( 'someday' ) || $is( 'saw' ) || $is( 'services' ) || $is( 'calendar' ) || $is( 'pinboard' ) || $is_journal || $on_collection || $on_missing || $on_profile;
-	$summary     = esc_html__( 'My Stuff', 'abh' );
-	if ( $due_count > 0 ) {
-		$summary .= '<span class="nav-mystuff-alert">' . esc_html( $due_count > 9 ? '9+' : (string) $due_count ) . '</span>';
+	if ( $show_mystuff ) {
+		$summary = esc_html__( 'My Stuff', 'abh' );
+		if ( $due_count > 0 ) {
+			$summary .= '<span class="nav-mystuff-alert">' . esc_html( $due_count > 9 ? '9+' : (string) $due_count ) . '</span>';
+		}
+		$html .= '<details class="nav-mystuff' . ( $personal_on ? ' is-current' : '' ) . ( $due_count > 0 ? ' has-due' : '' ) . '">';
+		$html .= '<summary class="nav-mystuff-toggle">' . $summary . '</summary>';
+		$html .= '<span class="nav-mystuff-panel">';
+		$html .= $who;
+		$html .= '<span class="nav-personal">';
+		$html .= $item( 'abh-loop-nav-someday', $someday, __( 'Someday Stack', 'abh' ), $is( 'someday' ), '', true, __( 'Someday', 'abh' ), $someday_n, 'is-gold' );
+		$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ), '', true, '', $saw_n, 'is-muted' );
+		$svc   = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
+		$svc_n = ( ! $guest && function_exists( 'abh_member_stream_svc_ids' ) ) ? count( abh_member_stream_svc_ids() ) : 0;
+		$html .= $item( 'abh-loop-nav-services', $svc, __( 'Streaming services', 'abh' ), $is( 'services' ), '', true, __( 'Services', 'abh' ), $svc_n );
+		$cal_n = isset( $counts['calendar'] ) ? (int) $counts['calendar'] : 0;
+		$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true, '', $cal_n );
+		$html .= $item( 'abh-loop-nav-pinboard', $pin, __( 'Pinboard', 'abh' ), $is( 'pinboard' ), '', true );
+		$html .= '</span>';
+		$html .= $account;
+		$html .= $admin_html;
+		$html .= $signout;
+		$html .= '</span></details>';
 	}
-	$html .= '<details class="nav-mystuff' . ( $personal_on ? ' is-current' : '' ) . ( $due_count > 0 ? ' has-due' : '' ) . '">';
-	$html .= '<summary class="nav-mystuff-toggle">' . $summary . '</summary>';
-	$html .= '<span class="nav-mystuff-panel">';
-	$html .= $who;
-	$html .= '<span class="nav-personal">';
-	$html .= $item( 'abh-loop-nav-someday', $someday, __( 'Someday Stack', 'abh' ), $is( 'someday' ), '', true, __( 'Someday', 'abh' ), $someday_n, 'is-gold' );
-	$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ), '', true, '', $saw_n, 'is-muted' );
-	$svc   = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
-	$svc_n = ( ! $guest && function_exists( 'abh_member_stream_svc_ids' ) ) ? count( abh_member_stream_svc_ids() ) : 0;
-	$html .= $item( 'abh-loop-nav-services', $svc, __( 'Streaming services', 'abh' ), $is( 'services' ), '', true, __( 'Services', 'abh' ), $svc_n );
-	$cal_n = isset( $counts['calendar'] ) ? (int) $counts['calendar'] : 0;
-	$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true, '', $cal_n );
-	$html .= $item( 'abh-loop-nav-pinboard', $pin, __( 'Pinboard', 'abh' ), $is( 'pinboard' ), '', true );
-	$html .= '</span>';
-	$html .= $account;
-	$html .= $admin_html;
-	$html .= $signout;
-	$html .= '</span></details>';
 	$html .= '</nav>';
 	return $html;
 }
@@ -3337,7 +3340,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 			'count' => $stack_n,
 			'on'    => $src_stack_on,
 			'off'   => $guest || $stack_n < 1,
-			'tip'   => __( 'Save a film to your Someday Stack to draw from it', 'abh' ),
+			'tip'   => __( 'Save films to your Someday Stack to draw from it', 'abh' ),
 		),
 		array(
 			'key'   => 'seen',
@@ -3345,7 +3348,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 			'count' => $saw_count,
 			'on'    => false,
 			'off'   => $guest || $saw_count < 1,
-			'tip'   => __( "Log a film you've seen to draw from Saw It", 'abh' ),
+			'tip'   => __( "Log films you've seen to draw from Saw It", 'abh' ),
 		),
 	);
 	foreach ( $srcs as $src ) {
@@ -3356,7 +3359,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 		if ( $src['off'] ) {
 			$cls .= ' is-disabled';
 		}
-		$html .= '<button type="button" class="' . esc_attr( $cls ) . '" data-include="' . esc_attr( $src['key'] ) . '" aria-pressed="' . ( $src['on'] ? 'true' : 'false' ) . '"' . ( $src['off'] ? ' aria-disabled="true" title="' . esc_attr( $src['tip'] ) . '" data-tip="' . esc_attr( $src['tip'] ) . '"' : '' ) . '>';
+		$html .= '<button type="button" class="' . esc_attr( $cls ) . '" data-include="' . esc_attr( $src['key'] ) . '" aria-pressed="' . ( $src['on'] ? 'true' : 'false' ) . '"' . ( $src['off'] ? ' aria-disabled="true" data-tip="' . esc_attr( $src['tip'] ) . '"' : '' ) . '>';
 		$html .= '<span class="abh-conjure-check" aria-hidden="true"></span>';
 		$html .= '<span class="abh-conjure-include-label">' . esc_html( $src['label'] ) . '</span>';
 		$html .= '<span class="abh-conjure-source-count">' . esc_html( number_format_i18n( (int) $src['count'] ) ) . '</span>';
@@ -3398,7 +3401,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 		} elseif ( $gated && function_exists( 'abh_conjure_unlock_tip' ) ) {
 			$tip = abh_conjure_unlock_tip( $need, $unlock_n );
 		}
-		$html .= '<button type="button" class="abh-conjure-scope-btn' . ( $locked ? ' is-disabled abh-conjure-locked' : '' ) . '" data-avail="' . esc_attr( $key ) . '"' . ( $need ? ' data-unlock="' . esc_attr( (string) $need ) . '"' : '' ) . ' aria-pressed="' . ( $pressed ? 'true' : 'false' ) . '"' . ( $locked ? ' aria-disabled="true"' : '' ) . ( $tip !== '' ? ' title="' . esc_attr( $tip ) . '" data-tip="' . esc_attr( $tip ) . '"' : '' ) . '>';
+		$html .= '<button type="button" class="abh-conjure-scope-btn' . ( $locked ? ' is-disabled abh-conjure-locked' : '' ) . '" data-avail="' . esc_attr( $key ) . '"' . ( $need ? ' data-unlock="' . esc_attr( (string) $need ) . '"' : '' ) . ' aria-pressed="' . ( $pressed ? 'true' : 'false' ) . '"' . ( $locked ? ' aria-disabled="true"' : '' ) . ( $tip !== '' ? ' data-tip="' . esc_attr( $tip ) . '"' : '' ) . '>';
 		$html .= '<span class="abh-conjure-check" aria-hidden="true"></span>';
 		$html .= '<span>' . esc_html( $label ) . '</span>';
 		$html .= '</button>';
@@ -3423,14 +3426,14 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<div class="abh-conjure-axis abh-conjure-tone">';
 	$html .= '<span class="abh-conjure-axis-label is-start">' . esc_html__( 'Serious', 'abh' ) . '</span>';
 	$html .= '<span class="abh-conjure-axis-rail">';
-	$html .= '<input type="range" class="abh-conjure-axis-range abh-conjure-tone-range" min="0" max="100" value="50" step="1" aria-label="' . esc_attr__( 'Serious to funny', 'abh' ) . '" />';
+	$html .= '<input type="range" class="abh-conjure-axis-range abh-conjure-tone-range" min="0" max="100" value="50" step="1" aria-label="' . esc_attr__( 'Serious to funny', 'abh' ) . '"' . ( $guest ? ' disabled' : '' ) . ' />';
 	$html .= '</span>';
 	$html .= '<span class="abh-conjure-axis-label is-end">' . esc_html__( 'Funny', 'abh' ) . '</span>';
 	$html .= '</div>';
 	$html .= '<div class="abh-conjure-axis abh-conjure-scare">';
 	$html .= '<span class="abh-conjure-axis-label is-start">' . esc_html__( 'Not scary at all', 'abh' ) . '</span>';
 	$html .= '<span class="abh-conjure-axis-rail">';
-	$html .= '<input type="range" class="abh-conjure-axis-range abh-conjure-scare-range" min="0" max="100" value="50" step="1" aria-label="' . esc_attr__( 'Not scary to very scary', 'abh' ) . '" />';
+	$html .= '<input type="range" class="abh-conjure-axis-range abh-conjure-scare-range" min="0" max="100" value="50" step="1" aria-label="' . esc_attr__( 'Not scary to very scary', 'abh' ) . '"' . ( $guest ? ' disabled' : '' ) . ' />';
 	$html .= '</span>';
 	$html .= '<span class="abh-conjure-axis-label is-end">' . esc_html__( 'Very scary', 'abh' ) . '</span>';
 	$html .= '</div>';
@@ -3440,8 +3443,8 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<div class="abh-conjure-axis abh-conjure-years" data-year-min="' . esc_attr( (string) $year_min ) . '" data-year-max="' . esc_attr( (string) $year_max ) . '">';
 	$html .= '<span class="abh-conjure-axis-label is-start abh-conjure-year-from-label">' . esc_html( (string) $year_min ) . '</span>';
 	$html .= '<span class="abh-conjure-axis-rail abh-conjure-years-rail">';
-	$html .= '<input type="range" class="abh-conjure-axis-range abh-conjure-year-from" min="' . esc_attr( (string) $year_min ) . '" max="' . esc_attr( (string) $year_max ) . '" value="' . esc_attr( (string) $year_min ) . '" step="1" aria-label="' . esc_attr__( 'From year', 'abh' ) . '" />';
-	$html .= '<input type="range" class="abh-conjure-axis-range abh-conjure-year-to" min="' . esc_attr( (string) $year_min ) . '" max="' . esc_attr( (string) $year_max ) . '" value="' . esc_attr( (string) $year_max ) . '" step="1" aria-label="' . esc_attr__( 'To year', 'abh' ) . '" />';
+	$html .= '<input type="range" class="abh-conjure-axis-range abh-conjure-year-from" min="' . esc_attr( (string) $year_min ) . '" max="' . esc_attr( (string) $year_max ) . '" value="' . esc_attr( (string) $year_min ) . '" step="1" aria-label="' . esc_attr__( 'From year', 'abh' ) . '"' . ( $guest ? ' disabled' : '' ) . ' />';
+	$html .= '<input type="range" class="abh-conjure-axis-range abh-conjure-year-to" min="' . esc_attr( (string) $year_min ) . '" max="' . esc_attr( (string) $year_max ) . '" value="' . esc_attr( (string) $year_max ) . '" step="1" aria-label="' . esc_attr__( 'To year', 'abh' ) . '"' . ( $guest ? ' disabled' : '' ) . ' />';
 	$html .= '</span>';
 	$html .= '<span class="abh-conjure-axis-label is-end abh-conjure-year-to-label">' . esc_html( (string) $year_max ) . '</span>';
 	$html .= '</div></div></div>';
@@ -3627,7 +3630,7 @@ function abh_conjure_control_open( $feature, $count ) {
 	$locked = (int) $count < $need;
 	$tip    = $locked && function_exists( 'abh_conjure_unlock_tip' ) ? abh_conjure_unlock_tip( $need, $count ) : '';
 	$cls    = 'abh-conjure-control' . ( $locked ? ' locked-control' : '' );
-	$html   = '<div class="' . esc_attr( $cls ) . '" data-feature="' . esc_attr( $feature ) . '" data-unlock="' . esc_attr( (string) $need ) . '" data-conjure-unlock="1"' . ( $locked ? ' aria-disabled="true"' : '' ) . ( $tip !== '' ? ' title="' . esc_attr( $tip ) . '" data-tip="' . esc_attr( $tip ) . '"' : '' ) . '>';
+	$html   = '<div class="' . esc_attr( $cls ) . '" data-feature="' . esc_attr( $feature ) . '" data-unlock="' . esc_attr( (string) $need ) . '" data-conjure-unlock="1"' . ( $locked ? ' aria-disabled="true"' : '' ) . ( $tip !== '' ? ' data-tip="' . esc_attr( $tip ) . '"' : '' ) . '>';
 	$html  .= '<div class="abh-lock-overlay" aria-hidden="true"><span class="abh-lock-label">' . esc_html( $tip ) . '</span></div>';
 	return $html;
 }
@@ -7296,7 +7299,6 @@ add_action(
 		$css .= '.abh-conjure-include.is-current,.abh-conjure-include[aria-pressed="true"]{background:#F4C15A;color:#182533;}';
 		$css .= '.abh-conjure-include:hover,.abh-conjure-include:focus,.abh-conjure-include:focus-visible{outline:none;}';
 		$css .= '.abh-conjure-include:not(.is-current):hover,.abh-conjure-include:not(.is-current):focus-visible{color:#F4C15A;}';
-		$css .= '.abh-conjure.is-sample .abh-conjure-includes{display:none!important;}';
 		$css .= '.abh-conjure-lede-fill,.abh-conjure-lede-featured,.abh-conjure-lede-seen-only,.abh-conjure-lede-featured-seen{display:none;}';
 		$css .= '.abh-conjure.is-featured-fill .abh-conjure-lede-stack,.abh-conjure.is-seen-only .abh-conjure-lede-stack,.abh-conjure.is-featured-seen .abh-conjure-lede-stack{display:none;}';
 		$css .= '.abh-conjure.is-featured-fill .abh-conjure-lede-fill{display:inline;}';

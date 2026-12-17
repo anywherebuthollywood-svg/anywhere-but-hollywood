@@ -729,6 +729,11 @@ test.describe('member', () => {
     const first = await owner.goto('/members/abhplay1/');
     expect(first.status()).toBe(200);
     await expect(owner.locator('h1.abh-profile-name')).toHaveText('Play Member');
+    await expect(owner.locator('.abh-my-stuff')).toBeVisible();
+    await expect(owner.locator('.abh-top-bar .nav-mystuff')).toHaveCount(0);
+    await expect(owner.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
+    await expect(owner.locator('.header-library-invite-dock .abh-discovery-tabs')).toBeVisible();
+    await expect(owner.locator('.header-library-invite-dock .abh-discovery-tabs__tab').first()).toHaveText(/Picks/);
     await expect(owner.locator('.abh-profile-settings')).toHaveCount(0);
     await expect(owner.locator('.abh-profile-shelf')).toHaveCount(0);
     await expect(owner.getByRole('link', { name: 'Edit pinboard' })).toBeVisible();

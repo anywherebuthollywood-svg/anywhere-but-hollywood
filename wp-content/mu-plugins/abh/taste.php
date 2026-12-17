@@ -7571,7 +7571,7 @@ add_action(
 		}
 		echo $row_css; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		?>
-<style id="abh-picks-modal-css" data-abh-picks-skin="7">
+<style id="abh-picks-modal-css" data-abh-picks-skin="11">
 #abh-picks-modal{--abh-picks-chrome:116px;--abh-picks-gutter:16px;--abh-picks-gutter-right:16px;position:fixed;inset:0;z-index:100090;display:flex;align-items:flex-start;justify-content:flex-start;padding:var(--abh-picks-chrome) var(--abh-picks-gutter-right) 24px var(--abh-picks-gutter);background:rgba(6,12,16,.84);overflow:auto;box-sizing:border-box;}
 #abh-picks-modal[hidden]{display:none!important;}
 #abh-picks-modal .abh-picks-modal-card{position:relative;overflow:visible;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;width:100%;height:auto;max-height:none;min-height:0;margin:0;padding:0 0 48px;border:0;border-radius:0;background:transparent;box-shadow:none;}
@@ -7607,7 +7607,8 @@ add_action(
 #abh-picks-photo-lightbox .abh-lightbox-next:hover,
 #abh-picks-photo-lightbox .abh-lightbox-prev:focus-visible,
 #abh-picks-photo-lightbox .abh-lightbox-next:focus-visible{background:#F4C15A!important;color:#1a2a35!important;transform:translateY(-50%);outline:none;}
-#abh-picks-modal .abh-picks-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:visible;}
+#abh-picks-modal .abh-picks-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;overflow:visible;}
+body.abh-front-page #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{display:none;}
 #abh-picks-modal .abh-taste{margin:0;width:100%;}
 #abh-picks-modal .abh-shelf.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:0px;--abh-picks-overhang:36px;--abh-picks-btn:52px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:10px;width:100%;margin:0;padding:0;background:none;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:calc(100% + 24px);max-width:none;margin:0 -12px;padding:2px 52px 0 14px;box-sizing:border-box;background:transparent;position:relative;z-index:5;pointer-events:none;}
@@ -8429,7 +8430,15 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
     var shelf = document.querySelector("main .abh-shelf.is-home.is-picks");
     var spacer = document.querySelector(".abh-picks-home-slot");
     var primary = document.querySelector("#primary") || document.querySelector("main");
-    var box = loopHeadBox(pageLoopHead());
+    var discover = document.querySelector("#main > .abh-discovery-tabs");
+    var box = null;
+    if (primary && primary.id === "primary" && document.body.classList.contains("abh-front-page")) {
+      var prFront = primary.getBoundingClientRect();
+      var padFront = parseFloat(window.getComputedStyle(primary).paddingTop) || 0;
+      var tabH = discover ? Math.round(discover.getBoundingClientRect().height) : 34;
+      box = { top: prFront.top + padFront + tabH, left: prFront.left + 12, width: prFront.width - 24 };
+    }
+    if (!box) box = loopHeadBox(pageLoopHead());
     if (!box && shelf && !modal.contains(shelf)) {
       box = loopHeadBox(shelf.querySelector(".abh-library-loop-head")) || shelf.getBoundingClientRect();
     } else if (!box && spacer) {
