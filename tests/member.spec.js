@@ -2912,7 +2912,7 @@ test.describe('member', () => {
     const badge = page.locator('.header-library-invite a.abh-conjure-stack-progress');
     await expect(badge).toBeVisible();
     await expect(recent.locator('.abh-my-catalog__col-label')).toHaveText('Someday Stack');
-    await expect(recent.locator('.abh-my-catalog__count')).toHaveAttribute('href', /unwatched=1/);
+    await expect(recent.locator('.abh-my-catalog__col-label')).toHaveAttribute('href', /unwatched=1/);
     await expect(recent.locator('.abh-home-recent-row')).toBeVisible();
     const films = recent.locator('.abh-home-recent-cell:not(.is-more):not(.is-empty)');
     await expect(films.first()).toHaveAttribute('aria-label', new RegExp(seededTitles[11]));
@@ -2933,7 +2933,8 @@ test.describe('member', () => {
     const searchBox = await page.locator('.header-library-invite-search').boundingBox();
     expect(badgeBox.x).toBeLessThan(searchBox.x);
     expect(badgeBox.y).toBeLessThan(catalogBox.y);
-    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+    await expect(page.locator('.abh-home-pinboard')).toBeVisible();
+    await expect(page.locator('.abh-home-pinboard')).not.toHaveClass(/is-sample/);
     await expect(page.locator('.abh-home-services')).toHaveCount(0);
     await expect(shelf.locator('#abh-front-picks-label')).toHaveText('Picks');
     await expect(page.locator('.abh-discovery-tabs a[aria-current="page"]')).toHaveText('Picks');
@@ -2962,7 +2963,7 @@ test.describe('member', () => {
     const saw = catalog.locator('.abh-home-recent-saw');
     await expect(recent.locator('.abh-my-catalog__col-label')).toHaveText('Someday Stack');
     await expect(saw.locator('.abh-my-catalog__col-label')).toHaveText('Saw it');
-    await expect(saw.locator('.abh-my-catalog__count')).toHaveAttribute('href', /watched=1/);
+    await expect(saw.locator('.abh-my-catalog__col-label')).toHaveAttribute('href', /watched=1/);
     const films = saw.locator('.abh-home-recent-cell:not(.is-more):not(.is-empty)');
     await expect(films.first()).toHaveAttribute('aria-label', new RegExp(seededTitles[11]));
     const shelf = homeShelf(page);
@@ -3027,11 +3028,12 @@ test.describe('member', () => {
   });
 
   test('clicking blank space on homepage rows opens the linked page', async ({ page }) => {
+    wp('library-seed', { ABH_ROWS: 20, ABH_WATCHED: 1, ABH_SOMEDAY: 20 });
     await signIn(page, MEMBER);
     await page.goto('/');
     const featured = page.locator('.abh-front-featured');
-    const someday = page.locator('.abh-my-catalog .abh-home-recent-stack .abh-my-catalog__count');
-    const saw = page.locator('.abh-my-catalog .abh-home-recent-saw .abh-my-catalog__count');
+    const someday = page.locator('.abh-my-catalog .abh-home-recent-stack .abh-home-recent-cell.is-more');
+    const saw = page.locator('.abh-my-catalog .abh-home-recent-saw .abh-home-recent-cell.is-more');
     const services = page.locator('.abh-my-catalog__links a', { hasText: 'Streaming' });
     await expect(featured.locator('.abh-home-row-hit')).toHaveAttribute('href', /\/featured\/?/);
     await expect(someday).toHaveAttribute('href', /unwatched=1/);
@@ -3040,7 +3042,7 @@ test.describe('member', () => {
     await saw.evaluate((el) => el.click());
     await expect(page).toHaveURL(/watched=1/);
     await page.goto('/');
-    await page.locator('.abh-my-catalog .abh-home-recent-stack .abh-my-catalog__count').evaluate((el) => el.click());
+    await page.locator('.abh-my-catalog .abh-home-recent-stack .abh-home-recent-cell.is-more').evaluate((el) => el.click());
     await expect(page).toHaveURL(/unwatched=1/);
     await page.goto('/');
     await page.locator('.abh-my-catalog__links a', { hasText: 'Streaming' }).evaluate((el) => el.click());
@@ -3058,7 +3060,10 @@ test.describe('member', () => {
     expect(seeded.placed).toBe(3);
     await signIn(page, MEMBER);
     await page.goto('/');
-    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+    const board = page.locator('.abh-home-pinboard');
+    await expect(board).toBeVisible();
+    await expect(board).not.toHaveClass(/is-sample/);
+    await expect(board.locator('.abh-profile-pin')).toHaveCount(3);
     const pin = page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' });
     const writeups = page.locator('.abh-front-featured');
     await expect(pin).toHaveAttribute('href', /tab=pinboard/);

@@ -1436,7 +1436,7 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="hunt"]')).toHaveClass(/abh-conjure-locked/);
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="disc"]')).toHaveAttribute('data-tip', /Save 15 more films to unlock/);
     await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
-    await expect(modal.locator('.abh-conjure-btn')).toHaveAttribute('aria-label', 'Movie Magic');
+    await expect(modal.locator('.abh-conjure-btn')).toHaveAttribute('aria-label', 'Hocus Focus');
     await expect(modal.locator('.abh-conjure-random')).toBeVisible();
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await page.evaluate(() => window.abhSyncConjureStack(50));

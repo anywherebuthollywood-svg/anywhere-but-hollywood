@@ -3457,7 +3457,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<div class="abh-conjure-status">';
 	$html .= '<p class="abh-conjure-status-primary"></p>';
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-conjure-filters-toggle">' . esc_html__( 'Filters', 'abh' ) . '</button>';
+	$html .= '<button type="button" class="abh-conjure-filters-toggle" aria-pressed="false">' . esc_html__( 'Filters', 'abh' ) . '</button>';
 	$html .= '</header>';
 	$html .= '<div class="abh-conjure-cloud">';
 	$html .= '<div class="abh-conjure-tools">';
@@ -3475,7 +3475,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<div class="abh-conjure-row" data-group="moods"><div class="abh-conjure-pills"></div></div>';
 	$html .= '</div></div>';
 	$html .= '<div class="abh-conjure-hub">';
-	$hub_label = __( 'Movie Magic', 'abh' );
+	$hub_label = __( 'Hocus Focus', 'abh' );
 	$hub_icon  = function_exists( 'abh_conjure_hub_face_markup' ) ? abh_conjure_hub_face_markup( 92 ) : '';
 	$html .= '<button type="button" class="abh-conjure-btn" aria-label="' . esc_attr( $hub_label ) . '" title="' . esc_attr( $hub_label ) . '">';
 	$html .= $hub_icon;
@@ -3786,11 +3786,11 @@ function abh_stack_progression( $count = 0 ) {
 		$teaser_html = esc_html( $teaser );
 	}
 	if ( $unlocks['conjure'] ) {
-		$tooltip = __( 'Movie Magic', 'abh' );
+		$tooltip = __( 'Hocus Focus', 'abh' );
 	} else {
 		$tooltip = sprintf(
 			/* translators: %s: films still needed to unlock Conjure */
-			__( 'Add %s more to unlock Movie Magic', 'abh' ),
+			__( 'Add %s more to unlock Hocus Focus', 'abh' ),
 			number_format_i18n( max( 1, $remaining ) )
 		);
 	}
@@ -3951,8 +3951,8 @@ function abh_stack_progression_js_config() {
 		'tiers'       => $tiers,
 		'milestones'  => $milestones,
 		'allUnlocked' => __( 'All features unlocked', 'abh' ),
-		'readyTip'    => __( 'Movie Magic', 'abh' ),
-		'lockedTip'   => __( 'Add %s more to unlock Movie Magic', 'abh' ),
+		'readyTip'    => __( 'Hocus Focus', 'abh' ),
+		'lockedTip'   => __( 'Add %s more to unlock Hocus Focus', 'abh' ),
 		'moreFilms'   => __( 'Add %s more to Someday Stack', 'abh' ),
 	);
 }
@@ -4497,9 +4497,9 @@ add_action(
     return formatN(next.at - count) + " more to " + next.teaser;
   }
   function tooltipText(count) {
-    if (count >= need) return cfg.readyTip || "Movie Magic";
+    if (count >= need) return cfg.readyTip || "Hocus Focus";
     var left = Math.max(1, need - count);
-    var tpl = cfg.lockedTip || "Add %s more to unlock Movie Magic";
+    var tpl = cfg.lockedTip || "Add %s more to unlock Hocus Focus";
     return tpl.replace("%s", formatN(left));
   }
   function lockLabel(needAt, count) {
@@ -4616,7 +4616,7 @@ add_action(
     var dock = document.getElementById("abh-conjure-dock");
     if (dock) {
       var tip = dock.querySelector(".abh-conjure-dock-tooltip");
-      var text = cfg.readyTip || "Movie Magic";
+      var text = cfg.readyTip || "Hocus Focus";
       if (tip) tip.textContent = text;
       var open = dock.querySelector(".abh-conjure-dock-open");
       if (open) {
@@ -7350,6 +7350,7 @@ add_action(
 		$css .= '.abh-conjure-locked-note[hidden]{display:none!important;}';
 		$css .= '.abh-conjure-btn .abh-conjure-wand,.abh-conjure-btn .abh-conjure-dice{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;color:#13202A;}';
 		$css .= '.abh-conjure-btn .abh-conjure-wand img:not(.abh-iris-strip){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;}';
+		$css .= '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}';
 		$css .= '.abh-conjure-btn .abh-conjure-wand-cast{opacity:0;}';
 		$css .= '.abh-conjure-random,.abh-conjure-clear{appearance:none;position:absolute;float:none!important;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0;padding:0;border:1.5px solid #2d4452;border-radius:50%;background:transparent;color:#8aa0ae;font-family:inherit;cursor:pointer;transition:border-color .15s,color .15s,transform .15s;}';
 		$css .= '.abh-conjure-random{left:0;top:0;transform:none;}';
@@ -7364,9 +7365,8 @@ add_action(
 		$css .= '.abh-conjure-sparkles{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible;}';
 		$css .= '.abh-conjure-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px 0 0 -2px;border-radius:50%;background:#F4C15A;box-shadow:0 0 8px 2px rgba(244,193,90,.85);opacity:0;animation:abh-spark .75s ease-out forwards;}';
 		$css .= '.abh-conjure-spark.is-star{width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:0;background:transparent;box-shadow:none;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);background:#F4EFE2;}';
-		// Cast: iris CCW, word ring clockwise; pills then fade so sparkles can rise from center.
+		// Cast: word ring clockwise; pills then fade so sparkles can rise from center.
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:abh-orbit-cast .95s cubic-bezier(.15,.75,.25,1) forwards;transform-origin:center center;pointer-events:none;will-change:transform,opacity,filter;}';
-		$css .= '.abh-conjure.is-casting .abh-conjure-aperture{animation:abh-iris-cast .95s cubic-bezier(.15,.75,.25,1) forwards;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:none;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:opacity .28s ease;pointer-events:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-filters{display:none;}';

@@ -31,10 +31,12 @@ test('homepage lists movie writeups', { tag: '@anonymous' }, async ({ page }) =>
   await expect(movies.first().locator('.abh-icon-btn')).toHaveCount(4);
 });
 
-test('homepage keeps streaming and pinboard behind My library for guests', { tag: '@anonymous' }, async ({ page }) => {
+test('homepage keeps streaming and pinboard behind join for guests', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.abh-home-services')).toHaveCount(0);
-  await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+  const board = page.locator('.abh-home-pinboard');
+  await expect(board).toBeVisible();
+  await expect(board).toHaveClass(/is-sample/);
   const pin = page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' });
   const stream = page.locator('.abh-my-catalog__links a', { hasText: 'Streaming' });
   await expect(pin).toHaveClass(/abh-login-gate/);
