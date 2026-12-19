@@ -37,24 +37,26 @@ test('homepage keeps streaming and pinboard behind join for guests', { tag: '@an
   const board = page.locator('.abh-home-pinboard');
   await expect(board).toBeVisible();
   await expect(board).toHaveClass(/is-sample/);
-  const pin = page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' });
-  const stream = page.locator('.abh-my-catalog__links a', { hasText: 'Streaming' });
-  await expect(pin).toHaveClass(/abh-login-gate/);
-  await expect(stream).toHaveClass(/abh-login-gate/);
+  await expect(page.locator('.abh-my-catalog__links')).toHaveCount(0);
+  const pin = board.locator('.abh-login-gate').first();
+  await expect(pin).toBeVisible();
   await pin.click();
   const prompt = page.locator('#abh-login-prompt');
   await expect(prompt).toBeVisible();
   await expect(prompt.locator('#abh-login-title')).toHaveText('Join free');
 });
 
-test('homepage Someday and Saw posters ask guests to join', { tag: '@anonymous' }, async ({ page }) => {
+test('homepage Someday, Saw, and Calendar posters ask guests to join', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
   const prompt = page.locator('#abh-login-prompt');
-  for (const row of ['.abh-home-recent-stack', '.abh-home-recent-saw']) {
+  for (const row of ['.abh-home-recent-stack', '.abh-home-recent-saw', '.abh-home-recent-cal']) {
     const section = page.locator(`.abh-my-catalog ${row}`);
     await expect(section).toHaveClass(/is-sample/);
     const poster = section.locator('.abh-home-recent-cell:not(.is-empty)').first();
     await expect(poster).toHaveClass(/abh-login-gate/);
+    if (row === '.abh-home-recent-cal') {
+      await expect(poster.locator('.abh-home-recent-date')).toBeVisible();
+    }
     await poster.scrollIntoViewIfNeeded();
     await poster.click({ force: true, position: { x: 12, y: 24 } });
     await expect(prompt).toBeVisible();

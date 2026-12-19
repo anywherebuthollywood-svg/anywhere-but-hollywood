@@ -1893,6 +1893,52 @@ function abh_library_replace_viewings( $library_id, $viewings ) {
 	return $viewings;
 }
 
+/**
+ * Stamp a year-only watch date onto an undated Saw it row, keeping other logs.
+ *
+ * @param int    $user_id  Member.
+ * @param int    $entry_id Library row id.
+ * @param string $year     Four-digit year.
+ * @return array|WP_Error Saved library row.
+ */
+function abh_library_assign_watch_year( $user_id, $entry_id, $year ) {
+	$user_id  = (int) $user_id;
+	$entry_id = (int) $entry_id;
+	$year     = function_exists( 'abh_library_sanitize_watched_at' ) ? abh_library_sanitize_watched_at( $year ) : preg_replace( '/[^0-9]/', '', (string) $year );
+	if ( $user_id < 1 || $entry_id < 1 || ! is_string( $year ) || ! preg_match( '/^\d{4}$/', $year ) ) {
+		return new WP_Error( 'abh_bad_request', 'Pick a year.' );
+	}
+	$row = abh_library_get( $entry_id, $user_id );
+	if ( ! $row ) {
+		return new WP_Error( 'abh_not_found', 'Journal entry not found.' );
+	}
+	$viewings = function_exists( 'abh_library_viewings_for_row' ) ? abh_library_viewings_for_row( $entry_id ) : array();
+	$hit      = false;
+	foreach ( $viewings as $i => $viewing ) {
+		$at = isset( $viewing['watched_at'] ) ? (string) $viewing['watched_at'] : '';
+		if ( $at === '' ) {
+			$viewings[ $i ]['watched_at'] = $year;
+			$hit                          = true;
+			break;
+		}
+	}
+	if ( ! $hit ) {
+		$viewings[] = array(
+			'watched_at' => $year,
+			'format'     => '',
+			'note'       => '',
+		);
+	}
+	return abh_library_save(
+		$user_id,
+		array(
+			'tmdb_id'  => isset( $row['tmdb_id'] ) ? $row['tmdb_id'] : '',
+			'watched'  => 1,
+			'viewings' => $viewings,
+		)
+	);
+}
+
 function abh_library_delete_viewings_for_row( $library_id ) {
 	global $wpdb;
 	$library_id = (int) $library_id;

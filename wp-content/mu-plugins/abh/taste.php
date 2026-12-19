@@ -485,6 +485,10 @@ function abh_taste_topics( $positives, $texts ) {
  */
 function abh_taste_profile( $user_id ) {
 	$user_id  = (int) $user_id;
+	static $profiles = array();
+	if ( $user_id > 0 && isset( $profiles[ $user_id ] ) ) {
+		return $profiles[ $user_id ];
+	}
 	$weights  = abh_taste_weights();
 	$rows     = abh_taste_library_rows( $user_id );
 	$comments = abh_taste_comment_rows( $user_id );
@@ -813,6 +817,9 @@ function abh_taste_profile( $user_id ) {
 		'signature' => md5( abh_taste_signature( $rows, $comments, $viewings ) . '#' . implode( ',', $passed_ids ) . '#' . implode( ',', $visit_ids ) . '#' . implode( ',', $revisit_ids ) . '#' . implode( ',', $click_ids ) . '#' . implode( ',', $trailer_ids ) ),
 	);
 	$out['genre_shares'] = $positives ? abh_taste_genre_shares( $out ) : array();
+	if ( $user_id > 0 ) {
+		$profiles[ $user_id ] = $out;
+	}
 	return $out;
 }
 
@@ -1208,6 +1215,11 @@ function abh_taste_undo_clear( $user_id ) {
 }
 
 function abh_taste_library_owned( $user_id ) {
+	static $owned_by_user = array();
+	$user_id              = (int) $user_id;
+	if ( $user_id > 0 && isset( $owned_by_user[ $user_id ] ) ) {
+		return $owned_by_user[ $user_id ];
+	}
 	$posts         = array();
 	$tmdbs         = array();
 	$queued_posts  = array();
@@ -1238,12 +1250,16 @@ function abh_taste_library_owned( $user_id ) {
 			}
 		}
 	}
-	return array(
+	$owned = array(
 		'posts'        => $posts,
 		'tmdbs'        => $tmdbs,
 		'queued_posts' => $queued_posts,
 		'queued_tmdbs' => $queued_tmdbs,
 	);
+	if ( $user_id > 0 ) {
+		$owned_by_user[ $user_id ] = $owned;
+	}
+	return $owned;
 }
 
 function abh_taste_film_key( $item ) {

@@ -743,14 +743,20 @@ function abh_shelf_picks_restore_items( $user_id ) {
 	if ( count( $state['items'] ) < 2 ) {
 		return array();
 	}
+	$prime = array();
+	foreach ( $state['items'] as $item ) {
+		$id = isset( $item['movie_post_id'] ) ? (int) $item['movie_post_id'] : ( isset( $item['id'] ) ? (int) $item['id'] : 0 );
+		if ( $id > 0 ) {
+			$prime[] = $id;
+		}
+	}
+	if ( $prime && function_exists( '_prime_post_caches' ) ) {
+		_prime_post_caches( array_values( array_unique( $prime ) ), false, true );
+	}
 	$items = array();
 	$have  = array();
 	foreach ( $state['items'] as $item ) {
-		if ( is_array( $item ) ) {
-			$item['reason']  = '';
-			$item['reasons'] = array();
-		}
-		$payload = abh_shelf_pick_try_payload( $item, $have );
+		$payload = abh_shelf_pick_try_payload( $item, $have, false );
 		if ( ! $payload ) {
 			continue;
 		}
@@ -779,7 +785,7 @@ function abh_shelf_guest_home_ttl() {
 }
 
 function abh_shelf_guest_home_cache_key() {
-	return 'abh_guest_home_pack_v10_' . abh_shelf_guest_home_day();
+	return 'abh_guest_home_pack_v11_' . abh_shelf_guest_home_day();
 }
 
 function abh_shelf_guest_order_ids( array $ids, $salt = 'home' ) {
@@ -1069,12 +1075,21 @@ function abh_shelf_guest_home_pack( $fresh = false ) {
 		}
 	}
 	$saw_items = abh_shelf_guest_payloads_from_ids( abh_shelf_guest_order_ids( $pool, 'saw' ), $strip_want, $saw_have );
-	$board          = abh_shelf_guest_pinboard_pack( array_merge( $picks, $someday_items, $saw_items ) );
+	$cal_have  = $saw_have;
+	foreach ( $saw_items as $item ) {
+		$cid = isset( $item['movie_post_id'] ) ? (int) $item['movie_post_id'] : 0;
+		if ( $cid > 0 ) {
+			$cal_have[ $cid ] = true;
+		}
+	}
+	$cal_items = abh_shelf_guest_payloads_from_ids( abh_shelf_guest_order_ids( $pool, 'calendar' ), $strip_want, $cal_have );
+	$board          = abh_shelf_guest_pinboard_pack( array_merge( $picks, $someday_items, $saw_items, $cal_items ) );
 	$pack           = array(
 		'day'     => abh_shelf_guest_home_day(),
 		'items'   => $picks,
 		'someday' => array_values( array_filter( array_map( 'abh_shelf_guest_cell_row', $someday_items ) ) ),
 		'saw'     => array_values( array_filter( array_map( 'abh_shelf_guest_cell_row', $saw_items ) ) ),
+		'calendar' => array_values( array_filter( array_map( 'abh_shelf_guest_cell_row', $cal_items ) ) ),
 		'pins'    => isset( $board['pins'] ) ? $board['pins'] : array(),
 		'board_h' => isset( $board['board_h'] ) ? (float) $board['board_h'] : 38.049,
 	);
@@ -1109,6 +1124,11 @@ function abh_shelf_picks_items( $fresh = false, $want = 0 ) {
 		return abh_shelf_guest_picks_items( $fresh, $want );
 	}
 	$user_id = get_current_user_id();
+	static $memo = array();
+	$memo_key    = $user_id . ':' . ( $fresh ? '1' : '0' ) . ':' . (int) $want;
+	if ( ! $fresh && isset( $memo[ $memo_key ] ) ) {
+		return $memo[ $memo_key ];
+	}
 	$raw     = array();
 	if ( $fresh && function_exists( 'abh_taste_clear_desk' ) ) {
 		abh_taste_clear_desk( $user_id );
@@ -1127,19 +1147,14 @@ function abh_shelf_picks_items( $fresh = false, $want = 0 ) {
 			}
 			$out = abh_home_picks_omit( $restored, $state['cursor'], 0, '', $owned, $hidden, true );
 			if ( count( $out['items'] ) >= 2 ) {
-				$mixed  = abh_home_picks_mix_us( $out['items'], $out['cursor'], $user_id );
-				$pin    = 0;
-				$tmdb   = '';
-				if ( isset( $out['items'][ $out['cursor'] ] ) ) {
-					list( $pin, $tmdb ) = abh_home_picks_ids( $out['items'][ $out['cursor'] ] );
+				$cursor = abh_home_picks_cursor_open( count( $out['items'] ), (int) $out['cursor'] );
+				if ( count( $out['items'] ) !== count( $restored ) || $cursor !== (int) $state['cursor'] ) {
+					abh_home_picks_write( $user_id, $out['items'], $cursor );
+					$memo[ $memo_key ] = abh_home_picks_read( $user_id );
+				} else {
+					$memo[ $memo_key ] = $out['items'];
 				}
-				$cursor = abh_home_picks_index( $mixed, $out['cursor'], $pin, $tmdb );
-				$out    = abh_home_picks_omit( $mixed, $cursor, 0, '', $owned, $hidden, true );
-				$mixed  = $out['items'];
-				$cursor = abh_home_picks_index( $mixed, $out['cursor'], $pin, $tmdb );
-				$cursor = abh_home_picks_cursor_open( count( $mixed ), $cursor );
-				abh_home_picks_write( $user_id, $mixed, $cursor );
-				return abh_home_picks_read( $user_id );
+				return $memo[ $memo_key ];
 			}
 		}
 	}
@@ -1204,6 +1219,7 @@ function abh_shelf_picks_items( $fresh = false, $want = 0 ) {
 		$items = abh_home_picks_mix_us( $items, $cursor, $user_id );
 		abh_home_picks_write( $user_id, $items, $cursor );
 	}
+	$memo[ $memo_key ] = $items;
 	return $items;
 }
 
@@ -1326,9 +1342,6 @@ function abh_shelf_pick_payload( $item, $post_id, $tmdb, $title, $poster, $link 
 	$trailer = isset( $item['trailer'] ) ? preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $item['trailer'] ) : '';
 	if ( $trailer === '' && $post_id > 0 ) {
 		$trailer = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) get_post_meta( $post_id, 'cf_trailer_key', true ) );
-	}
-	if ( $trailer === '' && $post_id > 0 && function_exists( 'abh_movie_ensure_trailer_key' ) ) {
-		$trailer = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) abh_movie_ensure_trailer_key( $post_id ) );
 	}
 	return array(
 		'entry_id'      => 0,
@@ -5509,6 +5522,9 @@ CSS;
         }
         if (Object.prototype.hasOwnProperty.call(data.data, "saw_html") && typeof window.abhPaintHomeRecentSaw === "function") {
           window.abhPaintHomeRecentSaw(data.data.saw_html);
+        }
+        if (Object.prototype.hasOwnProperty.call(data.data, "calendar_html") && typeof window.abhPaintHomeRecentCal === "function") {
+          window.abhPaintHomeRecentCal(data.data.calendar_html);
         }
         if (Object.prototype.hasOwnProperty.call(data.data, "pinboard_html") && typeof window.abhPaintHomePinboard === "function") {
           window.abhPaintHomePinboard(data.data.pinboard_html);

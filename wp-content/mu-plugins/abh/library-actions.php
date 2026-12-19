@@ -1099,6 +1099,33 @@ add_action(
 );
 
 add_action(
+	'wp_ajax_abh_library_calendar_year',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		$entry_id = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
+		$year     = isset( $_POST['year'] ) ? sanitize_text_field( wp_unslash( $_POST['year'] ) ) : '';
+		if ( ! function_exists( 'abh_library_assign_watch_year' ) ) {
+			wp_send_json_error( array( 'message' => 'Calendar save is unavailable.' ), 500 );
+		}
+		$saved = abh_library_assign_watch_year( get_current_user_id(), $entry_id, $year );
+		if ( is_wp_error( $saved ) ) {
+			wp_send_json_error( array( 'message' => $saved->get_error_message() ), 400 );
+		}
+		wp_send_json_success(
+			array(
+				'entry_id'   => $entry_id,
+				'watched_at' => function_exists( 'abh_library_sanitize_watched_at' )
+					? abh_library_sanitize_watched_at( $year )
+					: $year,
+			)
+		);
+	}
+);
+
+add_action(
 	'wp_ajax_abh_library_toggle_love',
 	function () {
 		check_ajax_referer( 'abh_library', 'nonce' );
@@ -3660,6 +3687,51 @@ function abh_conjure_pills_for_post( $post_id ) {
 }
 }
 
+if ( ! function_exists( 'abh_conjure_fill_result_pills' ) ) {
+function abh_conjure_fill_result_pills( $item, $post_id, $want_pill = array() ) {
+	if ( ! is_array( $item ) ) {
+		return $item;
+	}
+	$parts = isset( $item['relevance_parts'] ) && is_array( $item['relevance_parts'] ) ? $item['relevance_parts'] : array();
+	if ( $parts ) {
+		return $item;
+	}
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 || ! function_exists( 'abh_conjure_pills_for_post' ) ) {
+		return $item;
+	}
+	$own    = abh_conjure_pills_for_post( $post_id );
+	$picked = array();
+	if ( is_array( $want_pill ) && $want_pill ) {
+		foreach ( $own as $pill ) {
+			$id = isset( $pill['id'] ) ? (string) $pill['id'] : '';
+			if ( $id !== '' && isset( $want_pill[ $id ] ) ) {
+				$picked[] = array(
+					'label' => (string) $pill['label'],
+					'id'    => $id,
+					'pct'   => 0,
+				);
+			}
+		}
+	}
+	if ( ! $picked ) {
+		foreach ( array_slice( $own, 0, 4 ) as $pill ) {
+			$id = isset( $pill['id'] ) ? (string) $pill['id'] : '';
+			if ( $id === '' ) {
+				continue;
+			}
+			$picked[] = array(
+				'label' => (string) $pill['label'],
+				'id'    => $id,
+				'pct'   => 0,
+			);
+		}
+	}
+	$item['relevance_parts'] = $picked;
+	return $item;
+}
+}
+
 if ( ! function_exists( 'abh_conjure_movie_pills_markup' ) ) {
 function abh_conjure_movie_pills_markup( $post_id = 0 ) {
 	$post_id = (int) $post_id;
@@ -4319,31 +4391,8 @@ add_action(
 				$item['relevance_hits']   = (int) $rel['hits'];
 				$item['relevance_checks'] = (int) $rel['checks'];
 				$item['relevance_parts']  = isset( $rel['parts'] ) ? $rel['parts'] : array();
-				// Dice pads can miss the selected vibes; still surface the film's
-				// own pills so the card is not bare and refill-from-tag works.
-				if ( $from_random && empty( $item['relevance_parts'] ) && function_exists( 'abh_conjure_pills_for_post' ) ) {
-					$own    = abh_conjure_pills_for_post( $pid );
-					$picked = array();
-					foreach ( $own as $pill ) {
-						$id = isset( $pill['id'] ) ? (string) $pill['id'] : '';
-						if ( $id !== '' && isset( $want_pill[ $id ] ) ) {
-							$picked[] = array(
-								'label' => (string) $pill['label'],
-								'id'    => $id,
-								'pct'   => 0,
-							);
-						}
-					}
-					if ( ! $picked ) {
-						foreach ( array_slice( $own, 0, 3 ) as $pill ) {
-							$picked[] = array(
-								'label' => (string) $pill['label'],
-								'id'    => (string) $pill['id'],
-								'pct'   => 0,
-							);
-						}
-					}
-					$item['relevance_parts'] = $picked;
+				if ( function_exists( 'abh_conjure_fill_result_pills' ) ) {
+					$item = abh_conjure_fill_result_pills( $item, $pid, $want_pill );
 				}
 				$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
 				$item['avail_html'] = function_exists( 'abh_avail_icons_markup' )
@@ -4533,6 +4582,12 @@ function abh_conjure_guest_cast_items( $moods, $limit = 4, $ids = null ) {
 	$pool = $want ? $hits : $rest;
 	shuffle( $pool );
 	$pool = array_slice( $pool, 0, $limit );
+	if ( function_exists( 'abh_conjure_fill_result_pills' ) ) {
+		foreach ( $pool as $i => $item ) {
+			$pid        = isset( $item['movie_post_id'] ) ? (int) $item['movie_post_id'] : 0;
+			$pool[ $i ] = abh_conjure_fill_result_pills( $item, $pid, $want );
+		}
+	}
 	if ( function_exists( 'abh_avail_icons_markup' ) ) {
 		foreach ( $pool as $i => $item ) {
 			$pid  = isset( $item['movie_post_id'] ) ? (int) $item['movie_post_id'] : 0;
@@ -7798,8 +7853,9 @@ document.addEventListener("DOMContentLoaded", function () {
         '<button type="button" class="abh-journal-chip-dismiss" hidden aria-label="Remove date">✕</button>' +
       '</div>' +
       '<div class="abh-journal-chip abh-journal-format-chip">' +
-        '<button type="button" class="abh-journal-chip-main">' + chipFormatIcon() + '<span class="abh-journal-chip-label">Format</span></button>' +
+        '<button type="button" class="abh-journal-chip-main" aria-haspopup="listbox" aria-expanded="false">' + chipFormatIcon() + '<span class="abh-journal-chip-label">Format</span></button>' +
         '<button type="button" class="abh-journal-chip-dismiss" hidden aria-label="Remove format">✕</button>' +
+        '<div class="abh-journal-format-menu" hidden role="listbox" aria-label="Format"></div>' +
       '</div>';
     return bar;
   }
@@ -7811,12 +7867,17 @@ document.addEventListener("DOMContentLoaded", function () {
     var out = [];
     if (!select) return out;
     Array.prototype.forEach.call(select.options, function (opt) {
-      if (opt.value && opt.value !== "Other") out.push(opt.value);
+      if (opt.value) out.push(opt.value);
     });
     var i = out.indexOf("Streaming");
     if (i > 0) {
       out.splice(i, 1);
       out.unshift("Streaming");
+    }
+    var other = out.indexOf("Other");
+    if (other >= 0) {
+      out.splice(other, 1);
+      out.push("Other");
     }
     return out;
   }
@@ -7846,7 +7907,10 @@ document.addEventListener("DOMContentLoaded", function () {
       var fmtLabel = formatChip.querySelector(".abh-journal-chip-label");
       if (fmtLabel) fmtLabel.textContent = fmtOn ? fmt : "Format";
       var fmtMain = formatChip.querySelector(".abh-journal-chip-main");
-      if (fmtMain) fmtMain.setAttribute("aria-pressed", fmtOn ? "true" : "false");
+      if (fmtMain) {
+        fmtMain.setAttribute("aria-pressed", fmtOn ? "true" : "false");
+        if (!formatChip.classList.contains("is-open")) fmtMain.setAttribute("aria-expanded", "false");
+      }
       var fmtX = formatChip.querySelector(".abh-journal-chip-dismiss");
       if (fmtX) fmtX.hidden = !fmtOn;
     }
@@ -7961,18 +8025,47 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!value) dropEmptyInplaceWatch();
     syncInplaceChipState(inplaceState && inplaceState.card);
   }
-  function cycleInplaceFormat() {
+  function inplaceFormatMenu() {
+    var card = inplaceState && inplaceState.card;
+    return card ? card.querySelector(".abh-journal-format-menu") : null;
+  }
+  function closeInplaceFormatMenu() {
+    var card = inplaceState && inplaceState.card;
+    var chip = card ? card.querySelector(".abh-journal-format-chip") : null;
+    var menu = chip ? chip.querySelector(".abh-journal-format-menu") : null;
+    var main = chip ? chip.querySelector(".abh-journal-chip-main") : null;
+    if (chip) chip.classList.remove("is-open");
+    if (menu) menu.hidden = true;
+    if (main) main.setAttribute("aria-expanded", "false");
+    var scroll = card ? card.closest(".abh-library-journal-scroll") : null;
+    if (scroll) scroll.classList.remove("is-format-menu-open");
+  }
+  function openInplaceFormatMenu() {
     var watch = ensureInplaceWatchRow();
-    var select = watch ? watch.querySelector(".abh-library-viewing-format-input") : null;
+    var card = inplaceState && inplaceState.card;
+    var chip = card ? card.querySelector(".abh-journal-format-chip") : null;
+    var menu = chip ? chip.querySelector(".abh-journal-format-menu") : null;
+    var main = chip ? chip.querySelector(".abh-journal-chip-main") : null;
+    if (!chip || !menu) return;
     var choices = inplaceFormatChoices(watch);
-    if (!select || !choices.length) return;
-    if (!select.value) {
-      select.value = choices[0];
-    } else {
-      var idx = choices.indexOf(select.value);
-      select.value = choices[(idx + 1) % choices.length];
-    }
-    syncInplaceChipState(inplaceState && inplaceState.card);
+    var current = "";
+    var select = watch ? watch.querySelector(".abh-library-viewing-format-input") : null;
+    if (select) current = select.value || "";
+    menu.innerHTML = choices.map(function (choice) {
+      var on = choice === current ? " is-current" : "";
+      return '<button type="button" class="abh-journal-format-opt' + on + '" role="option" data-format="' + choice.replace(/"/g, "&quot;") + '"' + (on ? ' aria-selected="true"' : "") + ">" + choice + "</button>";
+    }).join("");
+    chip.classList.add("is-open");
+    menu.hidden = false;
+    if (main) main.setAttribute("aria-expanded", "true");
+    var scroll = card.closest(".abh-library-journal-scroll");
+    if (scroll) scroll.classList.add("is-format-menu-open");
+  }
+  function toggleInplaceFormatMenu() {
+    var card = inplaceState && inplaceState.card;
+    var chip = card ? card.querySelector(".abh-journal-format-chip") : null;
+    if (chip && chip.classList.contains("is-open")) closeInplaceFormatMenu();
+    else openInplaceFormatMenu();
   }
   function cancelInplaceNoteOnly() {
     if (!inplaceState || !inplaceState.noteRow) return;
@@ -8803,6 +8896,12 @@ document.addEventListener("DOMContentLoaded", function () {
   document.addEventListener("keydown", viewNoteKeydown);
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || !inplaceState) return;
+    var menu = inplaceFormatMenu();
+    if (menu && !menu.hidden) {
+      e.preventDefault();
+      closeInplaceFormatMenu();
+      return;
+    }
     e.preventDefault();
     cancelJournalInplace();
   });
@@ -8932,24 +9031,35 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     if (e.target.closest(".abh-journal-date-chip .abh-journal-chip-dismiss")) {
       e.preventDefault();
+      closeInplaceFormatMenu();
       clearInplaceDate();
       return;
     }
     if (e.target.closest(".abh-journal-date-chip")) {
       e.preventDefault();
+      closeInplaceFormatMenu();
       openInplaceDateFields();
       return;
     }
     if (e.target.closest(".abh-journal-format-chip .abh-journal-chip-dismiss")) {
       e.preventDefault();
+      closeInplaceFormatMenu();
       setInplaceFormat("");
+      return;
+    }
+    var formatOpt = e.target.closest(".abh-journal-format-opt");
+    if (formatOpt) {
+      e.preventDefault();
+      setInplaceFormat(formatOpt.getAttribute("data-format") || "");
+      closeInplaceFormatMenu();
       return;
     }
     if (e.target.closest(".abh-journal-format-chip")) {
       e.preventDefault();
-      cycleInplaceFormat();
+      toggleInplaceFormatMenu();
       return;
     }
+    closeInplaceFormatMenu();
     if (e.target.closest(".abh-library-inplace-save")) {
       e.preventDefault();
       saveJournalInplace();
@@ -10073,7 +10183,15 @@ function abhConjureBind(wrap, opts) {
       rowEl.appendChild(nextBtn);
       nav.appendChild(countEl);
       nav.appendChild(rowEl);
-      results.parentNode.insertBefore(nav, results.nextSibling);
+      var actions = wrap.querySelector(".abh-conjure-desk-actions");
+      var slot = actions ? actions.querySelector(".abh-conjure-nav") : null;
+      if (slot && slot.parentNode) {
+        slot.parentNode.replaceChild(nav, slot);
+      } else if (actions) {
+        actions.appendChild(nav);
+      } else {
+        results.parentNode.insertBefore(nav, results.nextSibling);
+      }
       var mq = window.matchMedia ? window.matchMedia("(max-width:768px)") : null;
       var timer = null;
       function tiles() { return results.querySelectorAll(".movie-tile:not(.is-leaving)"); }
@@ -12892,7 +13010,11 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure-pill.is-active{border-color:#F4C15A;color:#F4C15A;background:rgba(244,193,90,.08);}
 #abh-conjure-modal .abh-conjure-vibe-hint{display:none;margin:6px 0 0;color:#556677;font-size:9px;line-height:1.3;}
 #abh-conjure-modal .abh-conjure.is-vibes-locked .abh-conjure-vibe-hint{display:block;}
-#abh-conjure-modal .abh-conjure.is-vibes-locked .abh-conjure-pill{opacity:.4;pointer-events:none;}
+#abh-conjure-modal .abh-conjure.is-vibes-locked .abh-conjure-filters .abh-conjure-pill{opacity:.4;pointer-events:none;}
+#abh-conjure-modal .abh-conjure-tile-pills{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin:10px 0 0;max-width:100%;flex:0 0 auto;position:relative;z-index:2;overflow:visible;}
+#abh-conjure-modal .abh-conjure-tile-pills .abh-conjure-pill,
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-tile-pills .abh-conjure-pill,
+#abh-conjure-modal .abh-conjure.is-casting .abh-conjure-tile-pills .abh-conjure-pill{appearance:none;-webkit-appearance:none;position:static!important;left:auto!important;top:auto!important;transform:none!important;display:inline-flex!important;visibility:visible!important;opacity:1!important;float:none!important;width:auto!important;height:auto!important;max-width:100%;margin:0;padding:6px 10px!important;border:1.5px solid #F4C15A;border-radius:999px;background:rgba(244,193,90,.12);color:#F4C15A;font-size:.68rem!important;font-weight:600;line-height:1.25!important;white-space:nowrap;overflow:visible;flex:0 0 auto;pointer-events:auto;cursor:pointer;}
 #abh-conjure-modal .abh-conjure-pool-count{margin:auto 0 0;padding-top:8px;border-top:1px solid #1a2332;color:#556677;font-size:10px;}
 #abh-conjure-modal .abh-conjure-main{position:relative;z-index:1;flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
 #abh-conjure-modal .abh-conjure-deskbar{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:10px 44px 10px 16px;border-bottom:1px solid #1a2332;}
@@ -13161,11 +13283,11 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure-nav{display:none;}
 @media screen and (max-width:768px){
 #abh-conjure-modal{padding:8px;align-items:stretch;}
-#abh-conjure-modal .abh-conjure-results{display:flex;flex-direction:row;flex-wrap:nowrap;grid-template-columns:none;align-items:flex-start;justify-content:flex-start;gap:0;box-sizing:border-box;width:100%;padding:12px 0 8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;}
+#abh-conjure-modal .abh-conjure-results{display:flex;flex-direction:row;flex-wrap:nowrap;grid-template-columns:none;align-items:flex-start;justify-content:flex-start;gap:0;box-sizing:border-box;width:100%;flex:1 1 auto;min-height:0;padding:8px 0 8px;overflow-x:auto;overflow-y:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;}
 #abh-conjure-modal .abh-conjure-results::-webkit-scrollbar{display:none;}
-#abh-conjure-modal .abh-conjure-results .movie-tile{flex:0 0 100%;width:100%;max-width:none;min-width:0;overflow:hidden;scroll-snap-align:center;scroll-snap-stop:always;}
+#abh-conjure-modal .abh-conjure-results .movie-tile{flex:0 0 100%;width:100%;max-width:none;min-width:0;height:auto;overflow:visible;scroll-snap-align:center;scroll-snap-stop:always;}
 #abh-conjure-modal .abh-conjure-results > :not(.movie-tile){flex:0 0 100%;max-width:100%;box-sizing:border-box;}
-#abh-conjure-modal .abh-conjure-results .abh-library-tile-poster,#abh-conjure-modal .abh-conjure-results .abh-library-tile-meta{width:100%;max-width:236px;margin-left:auto;margin-right:auto;}
+#abh-conjure-modal .abh-conjure-results .abh-library-tile-poster,#abh-conjure-modal .abh-conjure-results .abh-library-tile-meta{width:100%;max-width:min(220px,calc((100dvh - 22rem) * 2 / 3));margin-left:auto;margin-right:auto;}
 #abh-conjure-modal .abh-conjure-results .abh-library-tile-meta{text-align:center;}
 #abh-conjure-modal .abh-conjure-results .abh-watch-providers,
 #abh-conjure-modal .abh-conjure-results .abh-member-stream-logos{max-width:100%;overflow:hidden;}
@@ -13195,8 +13317,9 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-main{order:-1;flex:0 0 auto;overflow:visible;min-height:0;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-cloud,
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-results,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-nav,
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-desk-actions{display:none!important;}
-#abh-conjure-modal .abh-conjure-filters-toggle{display:inline-flex;}
+#abh-conjure-modal .abh-conjure-filters-toggle{display:inline-flex;margin-left:auto;flex:0 0 auto;}
 #abh-conjure-modal .abh-conjure-filters-toggle[aria-pressed="true"]{border-color:#F4C15A;color:#F4C15A;background:rgba(244,193,90,.12);}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-rail-label{color:#c5d4dc;font-size:11px;letter-spacing:.06em;margin:0 0 10px;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-rail .abh-conjure-include,
@@ -13212,7 +13335,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-vibes,
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-vibes + .abh-conjure-rail-divider{display:none;}
 #abh-conjure-modal .abh-conjure-deskbar{padding-right:48px;}
-#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-deskbar{padding-right:16px;}
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-status{display:none!important;}
 #abh-conjure-modal:has(.abh-conjure.is-rail-open) .abh-conjure-modal-close{display:none!important;}
 #abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-advanced{padding-right:0;}
 #abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-includes{position:static;width:100%;margin:0 0 10px;}
@@ -13270,6 +13393,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure.is-rail-open:not(.is-revealed) .abh-conjure-cloud,
 #abh-conjure-modal .abh-conjure.is-rail-open.is-casting .abh-conjure-cloud,
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-results,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-nav,
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-desk-actions{display:none!important;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-rail{display:flex!important;flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;z-index:25;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-years-rail{position:relative;height:32px;min-height:32px;}
@@ -13285,7 +13409,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 body.abh-conjure-modal-open{overflow:hidden;}
 </style>
 <?php echo abh_conjure_dock_markup(); ?>
-<div id="abh-conjure-modal" hidden data-abh-conjure-skin="17">
+<div id="abh-conjure-modal" hidden data-abh-conjure-skin="21">
   <div class="abh-conjure-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-label="<?php echo esc_attr__( 'Hocus Focus', 'abh' ); ?>">
     <button type="button" class="abh-conjure-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
     <div class="abh-conjure-modal-stage">
@@ -14039,6 +14163,9 @@ body.abh-conjure-modal-open{overflow:hidden;}
       }
       if (data && Object.prototype.hasOwnProperty.call(data, "saw_html") && typeof window.abhPaintHomeRecentSaw === "function") {
         window.abhPaintHomeRecentSaw(data.saw_html);
+      }
+      if (data && Object.prototype.hasOwnProperty.call(data, "calendar_html") && typeof window.abhPaintHomeRecentCal === "function") {
+        window.abhPaintHomeRecentCal(data.calendar_html);
       }
       if (data && Object.prototype.hasOwnProperty.call(data, "pinboard_html") && typeof window.abhPaintHomePinboard === "function") {
         window.abhPaintHomePinboard(data.pinboard_html);

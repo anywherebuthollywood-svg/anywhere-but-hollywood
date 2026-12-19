@@ -101,6 +101,13 @@ function watchMovieReload(page) {
   });
 }
 
+async function pickJournalFormat(sheet, format = 'Streaming') {
+  const journal = sheet;
+  await journal.getByRole('button', { name: 'Format' }).click();
+  await journal.locator('.abh-journal-format-opt', { hasText: format }).click();
+  await expect(inplaceWatchRow(journal).locator('select.abh-library-viewing-format-input')).toHaveValue(format);
+}
+
 async function saveJournalInplace(page, sheet) {
   const journal = sheet || journalSheet(page);
   const save = journal.locator('.abh-library-inplace-save');
@@ -127,6 +134,7 @@ module.exports = {
   inplaceShareBox,
   startJournalWatch,
   startJournalNote,
+  pickJournalFormat,
   saveJournalInplace,
   waitForJournalSave,
 };

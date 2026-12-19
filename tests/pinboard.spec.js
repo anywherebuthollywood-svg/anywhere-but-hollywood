@@ -513,7 +513,7 @@ test.describe('pinboard', () => {
     await page.goto('/');
     await expect(page.locator('.abh-home-pinboard')).toBeVisible();
     await expect(page.locator('.abh-home-pinboard')).not.toHaveClass(/is-sample/);
-    await page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' }).click();
+    await page.locator('.abh-home-pinboard > h2 .abh-front-section-link').click();
     await expect(page).toHaveURL(/tab=pinboard/);
     await expect(page.locator('.abh-library-pins.is-page .abh-profile-collage-wrap')).toBeVisible();
   });

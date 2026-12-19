@@ -301,9 +301,26 @@ if ( $action === 'library-seed' ) {
 	$format  = abh_test_env_text( 'ABH_FORMAT' );
 	$dates   = array( '2024-05-04', '2023-11-18', '2022-07-09', '2021-03-27' );
 	$made    = array();
-	foreach ( abh_test_movie_rows( max( 4, $want * 3 ) ) as $row ) {
+	$have    = array();
+	if ( function_exists( 'abh_library_table' ) && function_exists( 'abh_library_table_ready' ) && abh_library_table_ready() ) {
+		global $wpdb;
+		$have = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT tmdb_id FROM ' . abh_library_table() . ' WHERE user_id = %d',
+				$user_id
+			)
+		);
+	}
+	$skip = array();
+	foreach ( (array) $have as $tmdb_have ) {
+		$skip[ (string) $tmdb_have ] = true;
+	}
+	foreach ( abh_test_movie_rows( max( 40, $want * 8 ) ) as $row ) {
 		if ( count( $made ) >= $want ) {
 			break;
+		}
+		if ( isset( $skip[ (string) $row->post_name ] ) ) {
+			continue;
 		}
 		$data = array(
 			'tmdb_id' => (string) $row->post_name,

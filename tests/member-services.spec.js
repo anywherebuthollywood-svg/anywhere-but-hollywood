@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { signIn } = require('./support/nav');
+const { openMyStuff, signIn } = require('./support/nav');
 
 const MEMBER = 'abhplay1';
 
@@ -218,10 +218,8 @@ test.describe('member streaming services', () => {
     await signIn(page, MEMBER);
     await page.goto('/');
     await expect(page.locator('.abh-home-services')).toHaveCount(0);
-    const tab = page.locator('.abh-my-catalog__links a', { hasText: 'Streaming' });
-    await expect(tab).toHaveAttribute('href', /services=1/);
     wp('stream-svcs-set', { ABH_SVCS: `${first.id},${second.id}` });
-    await tab.click();
+    await openMyStuff(page, 'Streaming');
     await expect(page).toHaveURL(/services=1/);
     await expect(page.locator('.abh-my-services')).toBeVisible();
   });

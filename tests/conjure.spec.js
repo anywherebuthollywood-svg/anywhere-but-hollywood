@@ -426,9 +426,59 @@ test.describe('conjure', () => {
     await clickHub(modal);
     await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/, { timeout: 15_000 });
     await expect(modal.locator('.abh-conjure-results .abh-library-tile-title').first()).toHaveText(pinFilm.title);
+    const vibe = modal.locator('.abh-conjure-results .movie-tile').first().locator('.abh-conjure-tile-pills .abh-conjure-pill').first();
+    await expect(vibe).toBeVisible();
+    const vibeBox = await vibe.boundingBox();
+    expect(vibeBox).toBeTruthy();
+    expect(vibeBox.height).toBeGreaterThan(12);
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await expect(modal).toBeHidden();
     await signOut(page);
+  });
+
+  test.describe('iPhone result vibes', () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+
+    test('conjure results keep vibe labels readable', async ({ page }) => {
+      await signIn(page, LOGIN, PASSWORD);
+      await expectSignedIn(page);
+      await page.goto('/');
+      await openConjureFromHeader(page);
+      const modal = page.locator('#abh-conjure-modal');
+      await expect(modal).toBeVisible();
+      await waitForPills(modal);
+      await pickAVibe(modal);
+      await clickHub(modal);
+      await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/, { timeout: 15_000 });
+      const tile = modal.locator('.abh-conjure-results .movie-tile').first();
+      await expect(tile).toBeVisible();
+      const vibe = tile.locator('.abh-conjure-tile-pills .abh-conjure-pill').first();
+      await expect(vibe).toBeVisible();
+      await expect(vibe).not.toHaveText(/^\s*$/);
+      const vibeBox = await vibe.boundingBox();
+      expect(vibeBox).toBeTruthy();
+      expect(vibeBox.height).toBeGreaterThan(12);
+      const filtersBtn = modal.locator('.abh-conjure-filters-toggle');
+      const filtersBefore = await filtersBtn.boundingBox();
+      await filtersBtn.click();
+      await expect(modal.locator('.abh-conjure')).toHaveClass(/is-rail-open/);
+      await expect(modal.locator('.abh-conjure-nav')).toHaveCount(1);
+      await expect(modal.locator('.abh-conjure-nav')).toBeHidden();
+      await expect(modal.locator('.abh-conjure-status')).toBeHidden();
+      await expect(modal.locator('.abh-conjure-rail-label').filter({ hasText: 'Draw from' })).toBeVisible();
+      const filtersAfter = await filtersBtn.boundingBox();
+      expect(Math.abs(filtersAfter.x - filtersBefore.x)).toBeLessThan(8);
+      await filtersBtn.click();
+      await expect(modal.locator('.abh-conjure')).not.toHaveClass(/is-rail-open/);
+      await expect(modal.locator('.abh-conjure-nav')).toBeVisible();
+      await expect(modal.locator('.abh-conjure-status-primary')).toBeVisible();
+      await modal.locator('.abh-conjure-modal-close').click({ force: true });
+      await signOut(page);
+    });
   });
 
   test('empty stored keywords refill from TMDB', async () => {

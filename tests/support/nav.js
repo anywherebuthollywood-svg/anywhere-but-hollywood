@@ -322,6 +322,12 @@ function headerAccountMenu(page) {
   return page.locator('.header-account-menu').first();
 }
 
+async function openMyStuff(page, name) {
+  const stuff = page.locator('.header-library-invite .abh-my-stuff').first();
+  await stuff.locator('summary').click();
+  await stuff.getByRole('link', { name, exact: true }).click();
+}
+
 async function openAdminMenu(page) {
   const hamburger = page.locator('.iot-menu-left-open');
   if (await hamburger.isVisible()) {
@@ -448,6 +454,7 @@ module.exports = {
   openFirstWriteup,
   openMyLibrary,
   headerAccountMenu,
+  openMyStuff,
   openAdminMenu,
   signOut,
   expectSignedIn,
