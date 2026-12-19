@@ -3,6 +3,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+function abh_join_gate_copy() {
+	return __( "Save films you love or want to see. We'll take it from there.", 'abh' );
+}
+
 function abh_entry_cookie_name() {
 	return 'abh_entry';
 }
@@ -84,18 +88,8 @@ function abh_clear_entry_cookie() {
 }
 
 function abh_signup_landing_url( $stored = '' ) {
-	$candidates = array( $stored );
-	if ( ! empty( $_REQUEST['redirect_to'] ) ) {
-		$candidates[] = wp_unslash( $_REQUEST['redirect_to'] );
-	}
-	foreach ( $candidates as $candidate ) {
-		$movie = abh_movie_page_url( $candidate );
-		if ( $movie !== '' ) {
-			return $movie;
-		}
-	}
-	$movie = abh_entry_movie_url();
-	return $movie !== '' ? $movie : home_url( '/' );
+	unset( $stored );
+	return home_url( '/' );
 }
 
 function abh_register_redirect() {
@@ -268,37 +262,6 @@ add_action(
 add_shortcode(
 	'abh_register',
 	function () {
-		if ( is_user_logged_in() && isset( $_GET['abh_joined'] ) ) {
-			$user  = wp_get_current_user();
-			$email = ( $user && is_email( $user->user_email ) ) ? $user->user_email : '';
-			$next  = abh_register_redirect();
-			$home  = home_url( '/' );
-			$back  = ( $next !== '' && $next !== $home );
-			ob_start();
-			echo '<div class="abh-register">';
-			echo '<p class="abh-login-title">You\'re in</p>';
-			if ( $email !== '' ) {
-				echo '<p class="abh-login-copy">We sent a confirmation link to ' . esc_html( $email ) . '. Open it to join the discussion.</p>';
-			} else {
-				echo '<p class="abh-login-copy">Open the confirmation link we emailed you to join the discussion.</p>';
-			}
-			$ask = function_exists( 'abh_signup_onboarding_markup' ) ? abh_signup_onboarding_markup() : '';
-			if ( $ask !== '' ) {
-				echo '<p class="abh-login-copy">Look up a film for this question and it lands in your Library.</p>';
-				echo $ask;
-			} else {
-				echo '<p class="abh-login-copy">Look up a film, save it, and your Library starts filling in.</p>';
-				echo '<p class="abh-register-submit">';
-				if ( $back ) {
-					echo '<a class="abh-submit button" href="' . esc_url( $next ) . '">Back to the film</a>';
-				} else {
-					echo '<a class="abh-submit button" href="' . esc_url( $home ) . '">Find a film</a>';
-				}
-				echo '</p>';
-			}
-			echo '</div>';
-			return ob_get_clean();
-		}
 		if ( is_user_logged_in() ) {
 			return '<p class="abh-register-note">You are already signed in. <a href="' . esc_url( abh_register_redirect() ) . '">Continue</a></p>';
 		}

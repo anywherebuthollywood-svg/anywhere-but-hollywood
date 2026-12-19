@@ -1095,7 +1095,7 @@ function abh_shelf_picks_join_html() {
 	$login = wp_login_url( home_url( '/' ) );
 	$html  = '<div class="abh-shelf-pick abh-shelf-picks-join" hidden>';
 	$html .= '<p class="abh-shelf-picks-join-title">' . esc_html__( 'Join free', 'abh' ) . '</p>';
-	$html .= '<p class="abh-shelf-picks-join-copy">' . esc_html__( "That's a sample of Picks. Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '</p>';
+	$html .= '<p class="abh-shelf-picks-join-copy">' . esc_html__( "That's a sample of Picks. Join free to save films and get picks of your own.", 'abh' ) . '</p>';
 	$html .= '<p class="abh-shelf-picks-join-cta">';
 	$html .= '<a class="abh-submit button" href="' . esc_url( $join ) . '">' . esc_html__( 'Join free', 'abh' ) . '</a>';
 	$html .= '<a href="' . esc_url( $login ) . '">' . esc_html__( 'Sign in', 'abh' ) . '</a>';

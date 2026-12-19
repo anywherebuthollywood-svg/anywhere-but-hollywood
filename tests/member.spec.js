@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { clickFeaturedPoster, clickLibrarySort, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, headerAccountMenu, mobileNav, newAbhContext, openDrawer, openHeaderSearch, openMyLibrary, phoneHeader, revealLibraryAvail, revealLibrarySort, signIn, signOut, tap } = require('./support/nav');
+const { clickFeaturedPoster, clickLibrarySort, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, mobileNav, newAbhContext, openHeaderSearch, openMyLibrary, phoneHeader, revealLibraryAvail, revealLibrarySort, signIn, signOut, tap } = require('./support/nav');
 const {
   inplaceNoteRow,
   inplaceShareBox,
@@ -398,7 +398,7 @@ test.describe('member', () => {
     // One shortcode, three views: the tab, a bookmark and a shared link all
     // used to say whichever page they were on, never which view.
     await page.goto('/library/');
-    await expect(page).toHaveTitle(/^My Movies\b/);
+    await expect(page).toHaveTitle(/^Library\b/);
 
     await page.goto('/library/?tab=journal');
     await expect(page).toHaveTitle(/^My Journal\b/);
@@ -472,9 +472,11 @@ test.describe('member', () => {
     await expect(page.locator('.movie-page-hero-journal')).toBeVisible();
     await expect(page.getByRole('link', { name: 'View public page', exact: true })).toHaveCount(0);
     // The masthead menu leaves the library out; loop nav is the trip back.
-    const account = headerAccountMenu(page);
-    await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    await expect(account.locator('a').filter({ hasText: /^(Library|My Movies|Log)$/ })).toHaveCount(0);
+    await expect(page.locator('.abh-top-bar-end .header-account-menu')).toHaveCount(0);
+    const stuff = page.locator('.abh-my-stuff').first();
+    await expect(stuff).toBeVisible();
+    await stuff.locator('summary').click();
+    await expect(stuff.locator('a').filter({ hasText: /^(Library|My Movies|Log)$/ })).toHaveCount(0);
     await expect(page.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(page.locator('.header-library-invite strong')).toHaveCount(0);
     await expect(page.locator('.library-back')).toHaveCount(0);
@@ -527,7 +529,7 @@ test.describe('member', () => {
     await expect(page.locator('.abh-library-grid .abh-library-tile-title')).toHaveCount(1);
     await expect(page.locator('.abh-library-grid .abh-library-tile-title')).toContainText(unwatched);
     await expect(page.locator('.library-view-toggle')).toHaveCount(0);
-    await expect(page.locator('.library-back')).toHaveText('My Movies');
+    await expect(page.locator('.library-back')).toHaveText('Library');
     // The tile keeps the portrait 2:3 poster crop, and the caption sits beneath it.
     const posterBox = await page
       .locator('.abh-library-grid .movie-tile .poster-link')
@@ -1186,14 +1188,9 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/watched=1/);
     await expect(page).not.toHaveURL(/loved=1/);
     await expect(lovedChip).toHaveAttribute('aria-checked', 'false');
-    const account = headerAccountMenu(page);
-    if (mobileNav(page)) {
-      await openDrawer(page);
-      await page.locator('#iot-menu-left a[data-abh-journal="1"]').click();
-    } else {
-      await account.locator('summary').click();
-      await account.getByRole('link', { name: 'Journal', exact: true }).click();
-    }
+    const stuff = page.locator('.abh-my-stuff').first();
+    await stuff.locator('summary').click();
+    await stuff.getByRole('link', { name: 'Journal', exact: true }).click();
     await expect(page).toHaveURL(/tab=journal/);
     await expect(page).toHaveTitle(/^My Journal\b/);
     await expect(page.getByRole('group', { name: 'Library shelves' })).toBeVisible();
@@ -2907,6 +2904,7 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const catalog = page.locator('.abh-my-catalog');
+    await expect(catalog.locator('.abh-my-catalog__title')).toHaveCount(0);
     const recent = catalog.locator('.abh-home-recent-stack');
     await expect(recent).toBeVisible();
     const badge = page.locator('.header-library-invite a.abh-conjure-stack-progress');
@@ -3000,6 +2998,7 @@ test.describe('member', () => {
     await expect(page.locator('.abh-front-featured .abh-library-loop-nav')).toHaveCount(0);
     await expect(page.locator('.abh-shelf.is-home #abh-front-picks-label')).toHaveText('Picks');
     await expect(page.locator('.abh-discovery-tabs a[aria-current="page"]')).toHaveText('Picks');
+    await expect(page.locator('.abh-home-mystuff > .abh-home-pinboard > h2.abh-front-section-label')).toHaveText('Pinboard');
     const pinboard = page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' });
     await expect(pinboard).toHaveAttribute('href', /tab=pinboard/);
     const services = page.locator('.abh-my-catalog__links a', { hasText: 'Streaming' });
@@ -3316,7 +3315,7 @@ test.describe('member', () => {
     await expect(inplaceWatchRow(journal)).toBeVisible();
   });
 
-  test('My Movies shows a scrollable log calendar with a full calendar link', async ({ page }) => {
+  test('Library shows a scrollable log calendar with a full calendar link', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/?view=summary');
     const row = page.locator('.abh-mystuff-cal');

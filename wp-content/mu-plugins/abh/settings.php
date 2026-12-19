@@ -35,11 +35,6 @@ function abh_settings_tabs() {
 			"legacy"   => "abh-collection",
 			"callback" => "abh_collection_settings_page",
 		),
-		"first-run"  => array(
-			"label"    => "First run",
-			"legacy"   => "abh-first-run",
-			"callback" => "abh_first_run_settings_page",
-		),
 		"providers"  => array(
 			"label"    => "Streaming services",
 			"legacy"   => "abh-providers",

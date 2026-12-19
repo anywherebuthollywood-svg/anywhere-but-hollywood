@@ -1079,7 +1079,7 @@ function abh_movie_page_journal_markup() {
 	$gate_attrs = '';
 	if ( ! is_user_logged_in() ) {
 		$gate_class = ' abh-login-gate';
-		$gate_attrs = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
+		$gate_attrs = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Save films you love or want to see. We'll take it from there.", 'abh' ) . '"';
 	}
 	$html .= '<button type="button" class="movie-page-hero-journal-add' . esc_attr( $gate_class ) . '" aria-label="' . esc_attr__( 'Add to journal', 'abh' ) . '" aria-expanded="false"' . $gate_attrs . '>';
 	$html .= '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';

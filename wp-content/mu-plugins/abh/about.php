@@ -166,7 +166,7 @@ function abh_about_markup() {
 	$join     = function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : home_url( '/register/' );
 	$facebook = 'https://www.facebook.com/anywherebuthollywood';
 	$html     = '<article class="abh-about">';
-	$html    .= '<h1 class="abh-about-title">Unusual Movies for Unusual People</h1>';
+	$html    .= '<h1 class="abh-about-title">Unusual Movies and Where to Find Them</h1>';
 	$html    .= '<p>Anywhere But Hollywood is a place for the films that fall through the cracks: cult oddities, international cinema that never got a US distributor, independent films that played one festival and disappeared, and the genuinely strange works that don\'t fit in anyone\'s algorithm.</p>';
 	$html    .= '<p>We write about these films because we believe they deserve more than a footnote. Every movie on this site has a story behind it, and we tell it: who made it, why it matters, and where you can actually watch it, whether that\'s streaming, on disc, or only available in another country.</p>';
 	$html    .= '<p>This isn\'t a review site. We don\'t score films or rank them. When you find something here you love, you mark it as loved, and that tells us something about your taste. We use that to find more films you might not have discovered on your own.</p>';

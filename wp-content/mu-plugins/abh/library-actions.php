@@ -5473,7 +5473,7 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
     <h2 id="abh-remove-title">Clear this journal?</h2>
-    <p>This resets your notes, Next Up, and watched status for this movie back to Unwatched.</p>
+    <p>This clears notes, Next Up, and Saw it for this movie.</p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-submit button abh-confirm-cancel">Cancel</button>
       <button type="button" class="abh-confirm-ok">Clear</button>
@@ -9213,7 +9213,7 @@ document.addEventListener("DOMContentLoaded", function () {
         dialog.hidden = false;
         var unsawCancel = dialog.querySelector(".abh-confirm-cancel");
         if (unsawCancel) unsawCancel.focus();
-      } else if (window.confirm("Clear this journal? Notes, Next Up, and watched status go back to Unwatched.")) {
+      } else if (window.confirm("Clear this journal? Notes, Next Up, and Saw it will be removed.")) {
         runRemove(movieUnsaw);
       }
       return;
@@ -9711,7 +9711,7 @@ document.addEventListener("DOMContentLoaded", function () {
       dialog.hidden = false;
       var cancel = dialog.querySelector(".abh-confirm-cancel");
       if (cancel) cancel.focus();
-    } else if (window.confirm("Clear this journal? Notes, Next Up, and watched status go back to Unwatched.")) {
+    } else if (window.confirm("Clear this journal? Notes, Next Up, and Saw it will be removed.")) {
       runRemove(btn);
     }
   });
@@ -9735,14 +9735,11 @@ add_action( "wp_footer", function () {
 	if ( is_user_logged_in() || is_admin() ) {
 		return;
 	}
-	$here = home_url( "/" );
-	if ( ! empty( $_SERVER["REQUEST_URI"] ) ) {
-		$here = home_url( wp_unslash( $_SERVER["REQUEST_URI"] ) );
-	}
-	$login    = wp_login_url( $here );
+	$home     = home_url( "/" );
+	$login    = wp_login_url( $home );
 	$register = get_permalink( 2112 );
-	$register = $register ? add_query_arg( "redirect_to", rawurlencode( $here ), $register ) : add_query_arg( "redirect_to", rawurlencode( $here ), wp_registration_url() );
-	$google = function_exists( "abh_google_button" ) ? abh_google_button( $here ) : "";
+	$register = $register ? $register : wp_registration_url();
+	$google = function_exists( "abh_google_button" ) ? abh_google_button( $home ) : "";
 	if ( function_exists( 'abh_library_icon_css' ) ) {
 		echo '<style id="abh-guest-icon-css">' . abh_library_icon_css() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			. 'html.abh-touch-guest .abh-icon-btn.abh-login-gate .abh-icon-tip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}'
@@ -13289,7 +13286,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
 </style>
 <?php echo abh_conjure_dock_markup(); ?>
 <div id="abh-conjure-modal" hidden data-abh-conjure-skin="17">
-  <div class="abh-conjure-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-label="<?php echo esc_attr__( 'Conjure a pick', 'abh' ); ?>">
+  <div class="abh-conjure-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-label="<?php echo esc_attr__( 'Hocus Focus', 'abh' ); ?>">
     <button type="button" class="abh-conjure-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
     <div class="abh-conjure-modal-stage">
       <?php echo abh_library_conjure_markup( $stack, array( 'shelf' => false, 'anchor' => false ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -13365,7 +13362,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     if (openBtn) {
       var locked = dockRoot.classList.contains("is-locked");
       var held = dockRoot.getAttribute("data-label-return") || "Return to Conjure results";
-      var fresh = dockRoot.getAttribute("data-label-open") || "Conjure a pick";
+      var fresh = dockRoot.getAttribute("data-label-open") || "Hocus Focus";
       var lockLabel = dockRoot.getAttribute("data-label-locked") || "Add ten films to your Someday Stack";
       openBtn.setAttribute("aria-label", locked ? lockLabel : (n ? held : fresh));
       openBtn.setAttribute("title", locked ? lockLabel : fresh);
@@ -13430,7 +13427,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     var card = cardEl();
     if (card) {
       card.setAttribute("aria-modal", "true");
-      card.setAttribute("aria-label", "Conjure a pick");
+      card.setAttribute("aria-label", "Hocus Focus");
       card.focus();
     }
     var openBtn = dockOpenBtn();
@@ -13457,7 +13454,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     var card = cardEl();
     if (card) {
       card.setAttribute("aria-modal", "true");
-      card.setAttribute("aria-label", "Conjure a pick");
+      card.setAttribute("aria-label", "Hocus Focus");
     }
     clearDesk();
     if (tool && typeof tool.reset === "function") tool.reset();

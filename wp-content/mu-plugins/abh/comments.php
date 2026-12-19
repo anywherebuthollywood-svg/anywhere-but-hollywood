@@ -69,16 +69,11 @@ add_filter(
 		}
 
 		if ( ! is_user_logged_in() ) {
-			$here = get_permalink();
-			if ( ! $here && ! empty( $_SERVER['REQUEST_URI'] ) ) {
-				$here = home_url( wp_unslash( $_SERVER['REQUEST_URI'] ) );
-			}
-			$login    = wp_login_url( $here );
+			$home     = home_url( '/' );
+			$login    = wp_login_url( $home );
 			$register = get_permalink( 2112 );
-			$register = $register
-				? add_query_arg( 'redirect_to', rawurlencode( $here ), $register )
-				: add_query_arg( 'redirect_to', rawurlencode( $here ), wp_registration_url() );
-			$google = function_exists( 'abh_google_button' ) ? abh_google_button( $here ) : '';
+			$register = $register ? $register : wp_registration_url();
+			$google = function_exists( 'abh_google_button' ) ? abh_google_button( $home ) : '';
 
 			$html  = '<div class="abh-comment-login">';
 			$html .= '<p class="abh-comment-login-copy">People are talking about this one. <a href="' . esc_url( $register ) . '">Join free</a> to add your voice.</p>';

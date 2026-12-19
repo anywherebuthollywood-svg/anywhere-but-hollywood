@@ -172,16 +172,15 @@ async function closeDrawer(page) {
  *
  * @param {import('@playwright/test').Page} page
  * @param {'library'|'login'} href Where the header affordance points. A
- *   signed-out visitor gets the login screen (which carries the register link,
- *   and redirect_to brings them back to the library); a member goes straight in.
+ *   signed-out visitor gets the login screen (which carries the register link);
+ *   a member goes straight in. After sign-in they land on the front page.
  */
 async function expectLibraryNav(page, href = 'library') {
   await expect(page.locator('#iot-menu-left a[data-abh-library="1"]')).toHaveCount(0);
   await expect(page.locator('#primary-menu a[data-abh-library="1"]')).toHaveCount(0);
 
   if (href === 'login') {
-    // A guest's way in is the invite's compact sign-in control, which carries
-    // the library as redirect_to.
+    // A guest's way in is the invite's compact sign-in control.
     await expect(page.locator('.header-library-invite-signin')).toHaveAttribute(
       'href',
       /\/login\/?(\?|$)/
@@ -338,13 +337,9 @@ async function openAdminMenu(page) {
     await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
     return menu;
   }
-  const wrap = headerAccountMenu(page);
-  if (await wrap.locator('summary').isVisible()) {
-    await wrap.locator('summary').click();
-  } else {
-    await wrap.locator('summary').evaluate((el) => el.click());
-  }
-  const menu = wrap.locator('ul');
+  const stuff = page.locator('.abh-my-stuff').first();
+  await stuff.locator('summary').click();
+  const menu = stuff.locator('.abh-my-stuff-menu');
   await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
   return menu;
 }
@@ -358,6 +353,12 @@ async function signOut(page) {
       await admin.click();
     }
     await page.locator('#iot-menu-left a[data-abh-signout="1"]').click();
+    return;
+  }
+  const stuff = page.locator('.abh-my-stuff');
+  if (await stuff.locator('summary').isVisible()) {
+    await stuff.locator('summary').click();
+    await stuff.getByRole('link', { name: 'Sign out', exact: true }).click();
     return;
   }
   const wrap = headerAccountMenu(page);
@@ -378,16 +379,6 @@ async function signOut(page) {
 }
 
 async function expectSignedIn(page) {
-  if (await mobileNav(page)) {
-    await openDrawer(page);
-    await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toBeVisible();
-    await closeDrawer(page);
-    return;
-  }
-  const summary = page.locator('.header-account-menu summary').first();
-  if (await summary.isVisible()) {
-    return;
-  }
   await expect(page.locator('.header-library-invite')).toHaveClass(/is-logged-in/);
 }
 

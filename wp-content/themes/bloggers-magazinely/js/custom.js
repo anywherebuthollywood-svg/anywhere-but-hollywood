@@ -8,7 +8,7 @@
     $( "#primary-menu li" ).has( "ul" ).addClass( "iot-dot-menu" );
     $( ".iot-dot-menu>a" ).addClass( "iot-dot-menu-a" );
 
-    var canOpenMenu = $("body").hasClass("logged-in");
+    var canOpenMenu = false;
     if (canOpenMenu && !$(".iot-menu-left-open").length) {
         var $menuOpen = $('<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>');
         var $row = $(".abh-header-loop-row");

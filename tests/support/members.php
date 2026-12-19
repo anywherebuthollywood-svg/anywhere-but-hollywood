@@ -883,22 +883,6 @@ if ( $action === 'collage-seed' ) {
 	return;
 }
 
-// One admin-written prompt, stored the way the settings screen stores it, so a
-// spec can read the signup rotation for it. No ABH_PROMPT puts the defaults
-// back.
-if ( $action === 'prompts-set' ) {
-	$text = abh_test_env_text( 'ABH_PROMPT' );
-	if ( $text === '' ) {
-		delete_option( 'abh_first_run_prompts' );
-		echo "\nABH_JSON:" . wp_json_encode( array( 'cleared' => true ) ) . "\n";
-		return;
-	}
-	update_option( 'abh_first_run_prompts', array( sanitize_text_field( $text ) ), false );
-	$pool = function_exists( 'abh_first_run_prompt_pool' ) ? abh_first_run_prompt_pool() : array();
-	echo "\nABH_JSON:" . wp_json_encode( array( 'prompt' => $text, 'pool' => count( $pool ), 'first' => $pool ? $pool[0] : '' ) ) . "\n";
-	return;
-}
-
 if ( $action === 'release' ) {
 	global $wpdb;
 	$when     = gmdate( 'Y-m-d H:i:s', time() - 120 );

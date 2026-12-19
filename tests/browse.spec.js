@@ -19,7 +19,7 @@ test('about page explains membership and shows guest previews', { tag: '@anonymo
   await page.goto('/about/');
   const about = page.locator('article.abh-about');
   await expect(about).toBeVisible();
-  await expect(about.locator('h1.abh-about-title')).toHaveText('Unusual Movies for Unusual People');
+  await expect(about.locator('h1.abh-about-title')).toHaveText('Unusual Movies and Where to Find Them');
   await expect(about.getByRole('heading', { name: 'What members get' })).toBeVisible();
   await expect(about.getByRole('link', { name: 'Join free' })).toHaveAttribute('href', /\/register\/?/);
   await expect(about.locator('.abh-guest-preview').first()).toBeVisible();

@@ -90,11 +90,7 @@ add_action(
 add_action(
 	'login_form',
 	function () {
-		$redirect = abh_google_default_redirect();
-		if ( ! empty( $_REQUEST['redirect_to'] ) ) {
-			$redirect = wp_unslash( $_REQUEST['redirect_to'] );
-		}
-		$button = abh_google_button( $redirect );
+		$button = abh_google_button( abh_google_default_redirect() );
 		if ( $button === '' ) {
 			return;
 		}
@@ -143,10 +139,6 @@ function abh_google_start() {
 		abh_google_fail( 'failed' );
 	}
 	$redirect = abh_google_default_redirect();
-	if ( ! empty( $_GET['redirect_to'] ) ) {
-		$redirect = wp_unslash( $_GET['redirect_to'] );
-	}
-	$redirect = wp_validate_redirect( $redirect, abh_google_default_redirect() );
 	$state    = wp_generate_password( 32, false, false );
 	set_transient( 'abh_gs_' . $state, $redirect, 10 * MINUTE_IN_SECONDS );
 	setcookie(

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { PASSWORD, dismissAdminEmailConfirm, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, mobileNav, openAdminMenu, openDrawer, openFirstWriteup, signIn: signInAs, tap } = require('./support/nav');
+const { PASSWORD, dismissAdminEmailConfirm, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, mobileNav, openAdminMenu, openFirstWriteup, signIn: signInAs, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const ADMIN = 'abhplayadmin';
@@ -32,10 +32,6 @@ async function signIn(page) {
   await dismissAdminEmailConfirm(page);
   await page.goto('/');
   await expectSignedIn(page);
-  if (await mobileNav(page)) {
-    await openDrawer(page);
-    await expect(page.locator('#iot-menu-left a[data-abh-admin="1"]')).toBeVisible();
-  }
 }
 
 // The list table draws its bulk actions twice, once above the list and once
@@ -320,7 +316,6 @@ test.describe('administrator', { tag: '@local' }, () => {
       // live on the unmerged `weekly-digest-email` branch. Add the row back
       // with that branch rather than asserting a tab the plugin never draws.
       ['Social', 'social', 'Enable public profiles and follow'],
-      ['First run', 'first-run', 'Prompt 1', true],
     ];
     for (const [name, tab, field, exact] of tabs) {
       await page.locator('.abh-settings-tabs').getByRole('link', { name, exact: true }).click();

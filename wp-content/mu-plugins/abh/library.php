@@ -90,7 +90,7 @@ add_filter(
 			$who = function_exists( 'abh_library_someday_svc_name' ) ? abh_library_someday_svc_name( function_exists( 'abh_library_stream_svc_id' ) ? abh_library_stream_svc_id() : 0 ) : '';
 			$parts['title'] = $who !== '' ? sprintf( 'Someday on %s', $who ) : 'Someday Stack';
 		} else {
-			$parts['title'] = 'My Movies';
+			$parts['title'] = 'Library';
 		}
 		return $parts;
 	}
@@ -99,19 +99,14 @@ add_filter(
 if ( ! function_exists( 'abh_library_login_url' ) ) {
 /**
  * Where a signed-out visitor is sent when they ask for the personal library.
- * The login screen carries the register link, and redirect_to carries the
- * library URL they wanted (search, sort, entry, and all) so they land there
- * once they are in.
+ * After they sign in they land on the front page.
  *
- * @param string $redirect Library URL to return to. Defaults to the library.
+ * @param string $redirect Unused. Kept so callers stay compatible.
  * @return string
  */
 function abh_library_login_url( $redirect = '' ) {
-	$redirect = (string) $redirect;
-	if ( $redirect === '' ) {
-		$redirect = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
-	}
-	return wp_login_url( $redirect );
+	unset( $redirect );
+	return wp_login_url( home_url( '/' ) );
 }
 }
 
@@ -1179,7 +1174,7 @@ function abh_loop_nav_markup( $args = array() ) {
 		? ( function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url() )
 		: '';
 	$gate  = $guest
-		? ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"'
+		? ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Save films you love or want to see. We'll take it from there.", 'abh' ) . '"'
 		: '';
 	$is = static function ( $key ) use ( $current, $shelf, $is_journal ) {
 		if ( $current === 'none' ) {
@@ -1411,10 +1406,6 @@ function abh_library_loop_head_css() {
 		. $nav . '{display:inline-flex!important;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-start;align-items:baseline!important;gap:28px;margin:0;padding:0;border:0;border-radius:0;background:transparent;max-width:none;overflow:visible;}'
 		. $item . ',' . $nav . ' a:not(.abh-loop-nav-search):link,' . $nav . ' a:not(.abh-loop-nav-search):visited{display:inline-flex!important;align-items:baseline;justify-content:flex-start;height:auto;padding:0 0 4px;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent!important;color:#7a8f9e!important;font-size:13px;font-weight:400;letter-spacing:0;line-height:1.2;text-transform:none;text-decoration:none;white-space:nowrap;box-shadow:none;cursor:pointer;transition:color .15s,border-color .15s;}'
 		. $nav . ' a.abh-loop-nav-search,' . $nav . ' a.abh-loop-nav-search:link,' . $nav . ' a.abh-loop-nav-search:visited{display:none!important;}'
-		. '@media (max-width:640px){' . $nav . ' a.abh-loop-nav-search,' . $nav . ' a.abh-loop-nav-search:link,' . $nav . ' a.abh-loop-nav-search:visited{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 28px;z-index:6;width:28px;height:28px;padding:0;border-bottom:0!important;color:#F4C15A!important;background:transparent!important;box-shadow:none!important;}'
-		. $nav . ' a.abh-loop-nav-search .abh-library-action-svg{display:block;width:22px;height:22px;}'
-		. $nav . ' a.abh-loop-nav-search:hover,' . $nav . ' a.abh-loop-nav-search:focus-visible{color:#FFE08A!important;}'
-		. '}'
 		. $nav . ' a:not(.abh-loop-nav-search):hover,' . $nav . ' a:not(.abh-loop-nav-search):focus,' . $nav . ' a:not(.abh-loop-nav-search):focus-visible{color:#F4C15A!important;background:transparent!important;outline:none;}'
 		. $cur . ',' . $nav . ' a.is-current:link,' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:link,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a.is-current,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a.is-current:link,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a.is-current:visited,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a[aria-current="page"],' . $nav . ' a.is-current .abh-loop-nav-long,' . $nav . ' a.is-current .abh-loop-nav-short,' . $nav . ' a.is-current .abh-loop-nav-tally,' . $nav . ' a[aria-current="page"] .abh-loop-nav-long,' . $nav . ' a[aria-current="page"] .abh-loop-nav-short,' . $nav . ' a[aria-current="page"] .abh-loop-nav-tally,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a.is-current span,html[data-abh-theme="dark"] .entry-content ' . $nav . ' a[aria-current="page"] span{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
 		. '.abh-loop-nav-tally{display:inline;font-size:inherit;font-weight:inherit;line-height:inherit;margin-left:0;color:inherit;}'
@@ -1745,105 +1736,6 @@ add_action(
 		);
 	}
 );
-
-if ( ! function_exists( 'abh_header_next_up_markup' ) ) {
-function abh_header_next_up_markup() {
-	$limit = defined( 'ABH_LIBRARY_QUEUE_LIMIT' ) ? (int) ABH_LIBRARY_QUEUE_LIMIT : 4;
-	if ( $limit < 1 ) {
-		$limit = 4;
-	}
-	$items = array();
-	if ( is_user_logged_in() && function_exists( 'abh_library_query' ) ) {
-		$data  = abh_library_query(
-			array(
-				'user_id'  => get_current_user_id(),
-				'watched'  => 'saved',
-				'sort'     => 'queue',
-				'page'     => 1,
-				'per_page' => $limit,
-			)
-		);
-		$items = isset( $data['items'] ) ? array_values( (array) $data['items'] ) : array();
-	}
-	$list_url = function_exists( 'abh_library_shelf_url' ) ? abh_library_shelf_url() : ( function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'saved' ) : home_url( '/library/?view=shelf' ) );
-	if ( ! is_user_logged_in() ) {
-		$list_url = wp_login_url( $list_url );
-	}
-	/* --- Someday Stack count --- */
-	$someday_count = 0;
-	if ( is_user_logged_in() && function_exists( 'abh_library_query' ) ) {
-		$sd = abh_library_query( array( 'user_id' => get_current_user_id(), 'watched' => 'unwatched', 'count_only' => true ) );
-		$someday_count = isset( $sd['total'] ) ? (int) $sd['total'] : 0;
-	}
-	$someday_url = function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'unwatched' ) : home_url( '/library/?list=unwatched' );
-	if ( ! is_user_logged_in() ) {
-		$someday_url = wp_login_url( $someday_url );
-	}
-	$html  = '<div class="abh-header-banner" role="navigation" aria-label="Library quick access">';
-	$html .= '<div class="abh-header-nextup">';
-	$html .= '<span class="abh-header-nextup-label">Next Up</span>';
-	if ( function_exists( 'abh_shelf_markup' ) ) {
-		$html .= abh_shelf_markup( 'header' );
-	} else {
-		$html .= '<div class="abh-header-nextup-slots">';
-		for ( $i = 0; $i < $limit; $i++ ) {
-			$row = isset( $items[ $i ] ) ? $items[ $i ] : null;
-			if ( $row ) {
-				$title  = trim( isset( $row['title'] ) ? (string) $row['title'] : '' );
-				$year   = trim( isset( $row['year'] ) ? (string) $row['year'] : '' );
-				$label  = $title !== '' ? $title : 'Movie';
-				if ( $title !== '' && $year !== '' ) {
-					$label = $title . ' (' . $year . ')';
-				}
-				$href   = function_exists( 'abh_library_movie_url' ) ? abh_library_movie_url( $row ) : '';
-				if ( $href === '' && function_exists( 'abh_library_entry_url' ) ) {
-					$href = abh_library_entry_url( $row['id'] );
-				}
-				if ( $href === '' ) {
-					$href = $list_url;
-				}
-				$poster = isset( $row['poster'] ) ? (string) $row['poster'] : '';
-				$tmdb   = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
-				$html  .= '<a class="abh-header-nextup-slot is-filled" href="' . esc_url( $href ) . '" data-entry-id="' . esc_attr( (string) (int) $row['id'] ) . '" data-tmdb="' . esc_attr( $tmdb ) . '">';
-				if ( $poster !== '' ) {
-					$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $label ) . '" width="48" height="72" />';
-				} else {
-					$html .= '<span class="abh-header-nextup-fallback">' . esc_html( $label ) . '</span>';
-				}
-				$html .= '</a>';
-			} else {
-				$html .= '<a class="abh-header-nextup-slot is-empty" href="' . esc_url( $list_url ) . '" aria-label="Next Up slot ' . esc_attr( (string) ( $i + 1 ) ) . '"></a>';
-			}
-		}
-		$html .= '</div>';
-	}
-	$html .= '</div>';
-	/* --- Divider + Someday Stack --- */
-		$html .= '<div class="abh-header-divider"></div>';
-	$html .= '<div class="abh-header-someday">';
-	$html .= '<span class="abh-header-someday-stack" aria-hidden="true">' . abh_someday_stack_icon_html() . '</span>';
-	$html .= '<span class="abh-header-someday-copy">';
-	$html .= '<a class="abh-header-someday-main" href="' . esc_url( $someday_url ) . '">';
-	$html .= '<span class="abh-header-someday-label">Someday Stack</span>';
-	if ( $someday_count > 0 ) {
-		$html .= '<span class="abh-header-someday-count">' . esc_html( number_format_i18n( $someday_count ) ) . ' saved</span>';
-	}
-	$html .= '</a>';
-	$conjure_url = function_exists( 'abh_library_conjure_url' ) ? abh_library_conjure_url() : ( $someday_url . '#abh-conjure' );
-	if ( ! is_user_logged_in() ) {
-		$conjure_url = wp_login_url( $conjure_url );
-	}
-	$html .= '<a class="abh-header-someday-cta" href="' . esc_url( $conjure_url ) . '" data-abh-open-conjure="1"><svg class="abh-someday-wand" width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg> Conjure a pick</a>';
-	$html .= '</span></div></div>';
-	return $html;
-}
-}
-
-if ( ! function_exists( 'abh_render_header_next_up' ) ) {
-function abh_render_header_next_up() {
-	echo abh_header_next_up_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-}
-}
 
 if ( ! function_exists( 'abh_library_is_pinboard_tab' ) ) {
 function abh_library_is_pinboard_tab() {
@@ -2324,7 +2216,7 @@ if ( ! function_exists( 'abh_journal_icon_button' ) ) {
 				$class .= ' abh-login-gate';
 			}
 			if ( strpos( $attrs, 'data-login-title' ) === false ) {
-				$attrs .= ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
+				$attrs .= ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Save films you love or want to see. We'll take it from there.", 'abh' ) . '"';
 			}
 			$guest_tip = array(
 				'bookmark' => __( 'Add to Someday Stack', 'abh' ),
@@ -2380,9 +2272,9 @@ function abh_library_view_toggle_html( $current = 'watchlist' ) {
 	$current   = (string) $current;
 	$shelf_url = function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'shelf' ) : home_url( '/library/' );
 	$view_url  = function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : add_query_arg( 'view', 'viewings', $shelf_url );
-	$html      = '<div class="library-view-toggle" role="navigation" aria-label="My Movies view">';
+	$html      = '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
 	$opts      = array(
-		'watchlist' => array( function_exists( 'abh_library_desk_url' ) ? abh_library_desk_url() : $shelf_url, 'My Movies', 'library' ),
+		'watchlist' => array( function_exists( 'abh_library_desk_url' ) ? abh_library_desk_url() : $shelf_url, 'Library', 'library' ),
 		'viewings'  => array( $view_url, 'Log', 'calendar' ),
 	);
 	if ( function_exists( 'abh_collection_enabled' ) && abh_collection_enabled() ) {
@@ -4795,7 +4687,7 @@ function abh_conjure_stack_progress_markup( $count = null, $args = array() ) {
 	if ( ! is_user_logged_in() ) {
 		$cls  .= ' abh-login-gate';
 		$href  = function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url();
-		$gate  = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
+		$gate  = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Save films you love or want to see. We'll take it from there.", 'abh' ) . '"';
 	}
 	$html    = '<a class="' . esc_attr( $cls ) . '" href="' . esc_url( $href ) . '" data-count="' . esc_attr( (string) $count ) . '" data-need="' . esc_attr( (string) $need ) . '" data-tier="' . esc_attr( (string) $prog['tier_key'] ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '"' . ( $on_someday ? ' aria-current="page"' : '' ) . $gate . '>';
 	if ( $compact ) {
@@ -4840,7 +4732,7 @@ function abh_header_saw_it_markup() {
 	if ( ! is_user_logged_in() ) {
 		$cls  .= ' abh-login-gate';
 		$url   = function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url();
-		$gate  = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
+		$gate  = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Save films you love or want to see. We'll take it from there.", 'abh' ) . '"';
 	}
 	$digits = function_exists( 'abh_stack_count_digits' ) ? abh_stack_count_digits( $count ) : strlen( (string) max( 0, (int) $count ) );
 	$html  = '<a class="' . esc_attr( $cls ) . '" href="' . esc_url( $url ) . '" data-count="' . esc_attr( (string) $count ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '"' . ( $on_saw ? ' aria-current="page"' : '' ) . $gate . '>';
@@ -7098,7 +6990,7 @@ function abh_library_shortcode() {
 		}
 		$row = abh_library_enrich( abh_library_get( (int) $entry_id, get_current_user_id() ) );
 		if ( ! $row ) {
-			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_desk_url() ) . '">Return to My Movies</a></p>';
+			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_desk_url() ) . '">Return to Library</a></p>';
 		}
 		return abh_library_entry_markup( $row );
 	}
@@ -7549,9 +7441,7 @@ add_action(
 		$css .= '@media (max-width:520px){.abh-mystuff-picked .abh-taste-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}}';
 		$css .= '.abh-mystuff-ask .abh-library-first-run,.abh-mystuff-ask .abh-library-prompt{margin:0;max-width:none;width:100%;text-align:left;}';
 		$css .= '.abh-mystuff-ask .abh-library-first-run-lead,.abh-mystuff-ask .abh-library-first-run-browse{display:none;}';
-		$css .= '.abh-mystuff-ask .abh-first-run-prompts,.abh-mystuff-ask .abh-first-run-prompt{display:block;float:none;width:100%;max-width:100%;margin:0;padding:0;list-style:none;}';
-		$css .= '.abh-mystuff-ask .abh-first-run-q{writing-mode:horizontal-tb;white-space:normal;overflow-wrap:anywhere;margin:0 0 10px;font-size:1.02rem;line-height:1.4;}';
-		$css .= '.abh-mystuff-ask .abh-first-run-search,.abh-mystuff-ask .abh-movie-search{width:100%;max-width:36rem;display:block;}';
+		$css .= '.abh-mystuff-ask .abh-movie-search{width:100%;max-width:36rem;display:block;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-row-title,html[data-abh-theme="dark"] .abh-mystuff-row-title a{color:var(--abh-gold,#C98C28);}';
 		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-row-title a .abh-mystuff-row-count,html[data-abh-theme="dark"] .abh-mystuff-row-title a .abh-mystuff-row-more{color:#9aa8b3;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-row-title a:hover,html[data-abh-theme="dark"] .abh-mystuff-row-title a:focus,html[data-abh-theme="dark"] .abh-mystuff-row-title a:hover .abh-mystuff-row-count,html[data-abh-theme="dark"] .abh-mystuff-row-title a:focus .abh-mystuff-row-count,html[data-abh-theme="dark"] .abh-mystuff-row-title a:hover .abh-mystuff-row-more,html[data-abh-theme="dark"] .abh-mystuff-row-title a:focus .abh-mystuff-row-more{color:#F4C15A;}';
@@ -7679,19 +7569,6 @@ add_action(
 		$css .= '.abh-library-first-run-browse{margin:16px 0 0;font-size:.95rem;font-weight:500;text-align:center;}';
 		$css .= '.abh-library-first-run-browse a{color:#C98C28;text-decoration:underline;text-underline-offset:2px;}';
 		$css .= '.abh-library-first-run-browse a:hover,.abh-library-first-run-browse a:focus{color:#D48B1F;}';
-		$css .= '.abh-first-run-prompts{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:18px;}';
-		$css .= '.abh-first-run-prompt{margin:0;padding:14px 16px 16px;border:1px solid rgba(201,140,40,.35);border-radius:14px;background:rgba(22,33,41,.35);}';
-		$css .= '.abh-first-run-q{margin:0 0 10px;font-size:1.02rem;line-height:1.4;font-weight:600;}';
-		$css .= '.abh-first-run-search{position:relative;z-index:5;}';
-		$css .= '.abh-first-run-saved{margin:10px 0 0;color:#C98C28;font-size:.9rem;font-weight:600;}';
-		$css .= '.abh-first-run-prompt.is-saved{border-color:rgba(201,140,40,.7);}';
-		$css .= 'html[data-abh-theme="dark"] .abh-first-run-prompt{background:rgba(15,23,30,.55);border-color:rgba(201,140,40,.45);}';
-		$css .= 'html[data-abh-theme="dark"] .abh-first-run-q{color:var(--abh-text);}';
-		$css .= '.abh-library-prompt--ongoing{margin:0 0 18px;}';
-		$css .= '.abh-library-prompt--ongoing .abh-first-run-prompts{gap:0;}';
-		$css .= '.abh-library-prompt-actions{margin:8px 0 0;text-align:right;}';
-		$css .= '.abh-library-prompt-skip{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;background:none;color:#8aa0ac;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px;}';
-		$css .= '.abh-library-prompt-skip:hover,.abh-library-prompt-skip:focus{color:#C98C28;}';
 		$css .= '.abh-library-tile-watched{font-size:.8rem;font-weight:500;color:#5c6f7c;line-height:1.3;overflow-wrap:anywhere;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-library-tile-watched{color:var(--abh-muted);}';
 		$css .= '.abh-watched-compact{display:none;}';
@@ -9636,7 +9513,7 @@ add_filter( "the_content", function ( $content ) {
 	$back = "";
 	if ( $q !== "" && ! $catalog ) {
 		$home = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : abh_library_desk_url();
-		$back = '<a class="library-back" href="' . esc_url( $home ) . '">My Movies</a>';
+		$back = '<a class="library-back" href="' . esc_url( $home ) . '">Library</a>';
 	}
 	$tabs = '';
 	if ( $pinboard || $journal || $viewings || ( ! $catalog && $current === 'watchlist' ) ) {
@@ -9740,7 +9617,7 @@ add_filter( "the_content", function ( $content ) {
 	if ( $q !== "" && ! $catalog && abh_library_entry_count() === 0 ) {
 		$empty  = '<p class="library-search-empty">Nothing in your library matches that search. ';
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
-		$empty .= '<a href="' . esc_url( function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : abh_library_desk_url() ) . '">Return to My Movies</a></p>';
+		$empty .= '<a href="' . esc_url( function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : abh_library_desk_url() ) . '">Return to Library</a></p>';
 	}
 	return $back . abh_library_count_markup() . $toolbar . $empty . $content;
 }, 12 );
