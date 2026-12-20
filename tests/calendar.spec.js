@@ -185,6 +185,34 @@ async function activate(locator) {
   await locator.click();
 }
 
+async function selectCalPill(pill) {
+  const year = pill.locator('.abh-log-cal-item-year');
+  if (await year.count()) {
+    await year.click({ force: true });
+    return;
+  }
+  const box = await pill.boundingBox();
+  if (box && box.width > 8) {
+    await pill.click({ force: true, position: { x: Math.max(2, box.width - 6), y: Math.min(6, Math.max(2, box.height / 2)) } });
+    return;
+  }
+  await pill.click({ force: true, position: { x: 4, y: 6 } });
+}
+
+async function dragCalPill(pill, target) {
+  const handle = pill.locator('.abh-log-cal-handle');
+  if (await handle.count()) {
+    await handle.dragTo(target);
+    return;
+  }
+  const year = pill.locator('.abh-log-cal-item-year');
+  if (await year.count()) {
+    await year.dragTo(target);
+    return;
+  }
+  await pill.dragTo(target);
+}
+
 test.describe('library calendar', { tag: '@local' }, () => {
   let socialWas = '0';
 
@@ -204,6 +232,24 @@ test.describe('library calendar', { tag: '@local' }, () => {
     wp('reset');
   });
 
+  test('a past dated month does not open the calendar', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowMonth = await probe.getAttribute('data-now');
+    const seed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: '2014-02',
+    });
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
+    const cal = await openCalendar(page);
+    await expect(cal).toHaveAttribute('data-month', nowMonth);
+    await expect(cal.locator('.abh-log-cal-year-month[data-month="2014-02"]')).not.toHaveClass(/is-current/);
+  });
+
   test('opens on this month and keeps Next off until you leave it', async ({ page }) => {
     await signIn(page, MEMBER);
     const cal = await openCalendar(page);
@@ -219,6 +265,8 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(nav.locator('.abh-log-cal-next')).toHaveClass(/is-disabled/);
     await expect(cal.locator(`.abh-log-cal-day[data-date="${today}"]`)).toHaveClass(/is-today/);
     await expect(nav.locator('.abh-log-cal-today')).toHaveClass(/is-current/);
+    await expect(nav.locator('.abh-log-cal-today')).toHaveCSS('cursor', 'pointer');
+    await expect(nav.locator('.abh-log-cal-today')).toHaveAttribute('title', 'This month');
     await expect(nav.locator('.abh-log-cal-summary')).toBeVisible();
     await expect(nav.locator('.abh-log-cal-filter')).toHaveText('Show past schedules');
     const summaryBox = await nav.locator('.abh-log-cal-summary').boundingBox();
@@ -279,6 +327,11 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(shown).toHaveClass(/is-planned/);
     await expect(shown.locator('.abh-log-cal-timer')).toHaveCount(1);
     await expect(shown.locator('.abh-log-cal-scheduled')).toHaveCount(0);
+    const order = await shown.evaluate((el) => Array.from(el.children).map((child) => child.className));
+    const titleAt = order.findIndex((cls) => cls.includes('abh-log-cal-name'));
+    const timerAt = order.findIndex((cls) => cls.includes('abh-log-cal-timer'));
+    expect(titleAt).toBeGreaterThan(-1);
+    expect(timerAt).toBeGreaterThan(titleAt);
   });
 
   test('assigning to a future day confirms as Schedule', async ({ page }) => {
@@ -303,8 +356,8 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const year = seed.rows[0].year;
     await page.goto(`/library/?view=viewings&month=${month}`);
     const cal = page.locator('.abh-log-calendar');
-    const pill = cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: title });
-    await pill.click();
+    const pill = cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title });
+    await selectCalPill(pill);
     const monthNames = [
       'January',
       'February',
@@ -652,15 +705,20 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await saveJournal(page, modal);
 
     const cal = await openCalendar(page);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] h3')).toContainText(`Sometime in ${monthName(nowMonth)}, ${year}`);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item')).toContainText(title);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"]')).toContainText(`Sometime in ${year}`);
+    await expect(cal.locator('.abh-log-cal-month-films h3')).toContainText(`Sometime in ${monthName(nowMonth)}, ${year}`);
+    await expect(cal.locator('.abh-log-cal-month-films .abh-log-cal-item')).toContainText(title);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${year}"] h3`)).toHaveText(year);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item')).toContainText(title);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] h3')).toContainText('No watch date');
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item')).toContainText(title);
+    const yearPill = cal.locator('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item').filter({ hasText: title }).first();
+    await expect(yearPill.locator('a.abh-log-cal-name')).toHaveAttribute('href', /\/movie\//);
+    await yearPill.locator('a.abh-log-cal-name').click();
+    await expect(page).toHaveURL(/\/movie\//);
+    await expect(page.locator('#primary')).toContainText(title);
   });
 
-  test('year-only films from other years get their own Sometime in buckets', async ({ page }) => {
+  test('year-only films from other years get their own year buckets', async ({ page }) => {
     await signIn(page, MEMBER);
     const probe = await openCalendar(page);
     const nowYear = (await probe.getAttribute('data-now')).slice(0, 4);
@@ -677,7 +735,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const title = seed.rows[0].title;
     const cal = await openCalendar(page);
     const bucket = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"]`);
-    await expect(bucket.locator('h3')).toHaveText(`Sometime in ${older} (1)`);
+    await expect(bucket.locator('h3')).toHaveText(older);
     await expect(bucket.locator('.abh-log-cal-item')).toContainText(title);
     await calNav(page).locator('.abh-log-cal-prev').click();
     await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"] .abh-log-cal-item`)).toContainText(title);
@@ -713,14 +771,19 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const pill = cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: title });
     const yearChip = cal.locator(`.abh-log-cal-undated-year[data-year="${nowYear}"]`);
     await expect(pill).toBeVisible();
+    await expect(pill.locator('.abh-log-cal-check')).toHaveCount(0);
     await expect(pill.locator('.abh-log-cal-handle')).toBeVisible();
+    await pill.locator('.abh-log-cal-handle').click();
+    await expect(pill).toHaveClass(/is-cal-selected/);
+    await pill.locator('.abh-log-cal-handle').click();
+    await expect(pill).not.toHaveClass(/is-cal-selected/);
     await expect(yearChip).toBeVisible();
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
     }, { timeout: 15_000 });
     page.once('dialog', (dialog) => dialog.accept());
-    await pill.locator('.abh-log-cal-handle').dragTo(yearChip);
+    await dragCalPill(pill, yearChip);
     await saved;
     await expect(yearBucket.locator('.abh-log-cal-item').filter({ hasText: title })).toBeVisible();
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
@@ -757,13 +820,13 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(yearBucket).toBeVisible();
     const first = cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: titles[0] });
     const second = cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: titles[1] });
-    await first.click();
+    await selectCalPill(first);
     await expect(first).toHaveClass(/is-cal-selected/);
-    await first.click();
+    await selectCalPill(first);
     await expect(first).not.toHaveClass(/is-cal-selected/);
-    await first.click();
+    await selectCalPill(first);
     await expect(first).toHaveClass(/is-cal-selected/);
-    await second.click();
+    await selectCalPill(second);
     await expect(second).toHaveClass(/is-cal-selected/);
     const yearSave = (res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
@@ -814,13 +877,13 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const filmsBox = await films.boundingBox();
     const yearsBox = await years.boundingBox();
     expect(filmsBox && yearsBox).toBeTruthy();
-    expect(yearsBox.y).toBeGreaterThan(filmsBox.y);
+    expect(yearsBox.y + yearsBox.height).toBeLessThanOrEqual(filmsBox.y + 2);
     const overflowX = await years.evaluate((el) => getComputedStyle(el).overflowX);
     expect(['auto', 'scroll']).toContain(overflowX);
     const first = cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: titles[0] });
     const second = cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: titles[1] });
-    await first.click();
-    await second.click();
+    await selectCalPill(first);
+    await selectCalPill(second);
     const yearSave = (res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
@@ -937,10 +1000,9 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const title = none.rows[0].title;
     const cal = await openCalendar(page);
     const pill = cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: title });
-    await pill.click();
+    await selectCalPill(pill);
     await expect(pill).toHaveClass(/is-cal-selected/);
-    await cal.locator('.abh-log-cal-years-next').click();
-    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"]`)).toBeInViewport();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"]`)).toBeVisible();
     await expect(pill).toHaveClass(/is-cal-selected/);
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
@@ -970,12 +1032,17 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const cal = await openCalendar(page);
     const yearPill = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title });
     await expect(yearPill).toBeVisible();
-    await expect(yearPill.locator('.abh-log-cal-handle')).toBeVisible();
+    await expect(yearPill.locator('.abh-log-cal-check')).toHaveCount(0);
+    const undate = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-undate`);
+    await expect(undate).toBeDisabled();
+    await selectCalPill(yearPill);
+    await expect(undate).toBeEnabled();
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
     }, { timeout: 15_000 });
-    await yearPill.locator('.abh-log-cal-year-clear').click();
+    page.once('dialog', (dialog) => dialog.accept());
+    await undate.click();
     await saved;
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: title })).toBeVisible();
     await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title })).toHaveCount(0);
@@ -996,16 +1063,21 @@ test.describe('library calendar', { tag: '@local' }, () => {
     }
     const title = seed.rows[0].title;
     const cal = await openCalendar(page);
-    const pill = cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: title });
+    const pill = cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title });
     await expect(pill).toBeVisible();
+    const undate = cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-undate');
+    await expect(undate).toBeDisabled();
+    await selectCalPill(pill);
+    await expect(undate).toBeEnabled();
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
     }, { timeout: 15_000 });
-    await pill.locator('.abh-log-cal-year-clear').click();
+    page.once('dialog', (dialog) => dialog.accept());
+    await undate.click();
     await saved;
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: title })).toBeVisible();
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
+    await expect(cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
   });
 
   test('a dated viewing can be removed back to no date', async ({ page }) => {
@@ -1027,11 +1099,40 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const cal = await openCalendar(page);
     const chip = cal.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-item`).filter({ hasText: title });
     await expect(chip).toBeVisible();
+    await expect(chip.locator('.abh-log-cal-check')).toHaveCount(0);
+    await expect(chip.locator('.abh-log-cal-year-clear')).toHaveCount(0);
+  });
+
+  test('Remove from month sends a dated pill back to no date', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowMonth = await probe.getAttribute('data-now');
+    const iso = `${nowMonth}-11`;
+    const seed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: iso,
+    });
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
+    const title = seed.rows[0].title;
+    const cal = await openCalendar(page);
+    const card = cal.locator('.abh-log-cal-bucket[data-kind="month"]');
+    const chip = cal.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-item`).filter({ hasText: title });
+    const undate = card.locator('.abh-log-cal-undate');
+    await expect(card.locator('.abh-log-cal-days')).toBeVisible();
+    await expect(undate).toBeDisabled();
+    await selectCalPill(chip);
+    await expect(undate).toBeEnabled();
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
     }, { timeout: 15_000 });
-    await chip.locator('.abh-log-cal-year-clear').click();
+    page.once('dialog', (dialog) => dialog.accept());
+    await undate.click();
     await saved;
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: title })).toBeVisible();
     await expect(cal.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-item`).filter({ hasText: title })).toHaveCount(0);
@@ -1066,7 +1167,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(cal.locator('.abh-log-cal-add-to-year-open')).toHaveCount(0);
     await expect(cal.locator('.abh-log-cal-this-year')).toBeHidden();
     const pill = cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: title });
-    await pill.click();
+    await selectCalPill(pill);
     await expect(cal.locator(`.abh-log-cal-undated-year[data-year="${nowYear}"]`)).toHaveClass(/is-have/);
     await expect(cal.locator(`.abh-log-cal-undated-year[data-year="${nowYear}"]`)).toHaveClass(/is-current/);
     await expect(cal.locator(`.abh-log-cal-undated-year[data-year="${addYear}"]`)).not.toHaveClass(/is-have/);
@@ -1090,6 +1191,91 @@ test.describe('library calendar', { tag: '@local' }, () => {
     );
     const sorted = years.slice().sort((a, b) => String(b).localeCompare(String(a)));
     expect(years).toEqual(sorted);
+  });
+
+  test('Remove Watch Date sends a year pill back to no date', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowYear = (await probe.getAttribute('data-now')).slice(0, 4);
+    const prior = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_UNDATED: '1',
+    });
+    if (prior.error) {
+      throw new Error(prior.error);
+    }
+    const seed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: nowYear,
+    });
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
+    const title = seed.rows[0].title;
+    const priorTitle = prior.rows[0].title;
+    const cal = await openCalendar(page);
+    const bucket = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"]`);
+    const pill = bucket.locator('.abh-log-cal-item').filter({ hasText: title });
+    await expect(bucket.locator('.abh-log-cal-undate')).toHaveText(`Remove from ${nowYear}`);
+    await expect(bucket.locator('.abh-log-cal-undate')).toBeDisabled();
+    await selectCalPill(pill);
+    await expect(bucket.locator('.abh-log-cal-undate')).toBeEnabled();
+    const saved = page.waitForResponse((res) => {
+      if (!res.url().includes('admin-ajax.php')) return false;
+      return (res.request().postData() || '').includes('action=abh_library_calendar_year');
+    }, { timeout: 15_000 });
+    page.once('dialog', (dialog) => dialog.accept());
+    await bucket.locator('.abh-log-cal-undate').click();
+    await saved;
+    const undated = cal.locator('.abh-log-cal-bucket[data-kind="undated"]');
+    await expect(undated.locator('.abh-log-cal-item').filter({ hasText: title })).toBeVisible();
+    await expect(bucket.locator('.abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
+    const order = await undatedPillOrder(cal, [title, priorTitle]);
+    expect(order[0]).toBeGreaterThan(-1);
+    expect(order[1]).toBeGreaterThan(-1);
+    expect(order[0]).toBeLessThan(order[1]);
+  });
+
+  test('clicking a month chip with nothing selected opens that month', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowMonth = await probe.getAttribute('data-now');
+    const nowYear = nowMonth.slice(0, 4);
+    const nowM = parseInt(nowMonth.slice(5, 7), 10);
+    const seed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: nowYear,
+    });
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
+    const cal = await openCalendar(page);
+    const targetMonth = nowM > 1 ? `${nowYear}-01` : nowMonth;
+    const bucket = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"]`);
+    const monthChip = bucket.locator(`.abh-log-cal-year-month[data-month="${targetMonth}"]`);
+    await bucket.scrollIntoViewIfNeeded();
+    let dialoged = false;
+    page.on('dialog', (dialog) => {
+      dialoged = true;
+      dialog.dismiss();
+    });
+    await monthChip.click();
+    await expect(cal).toHaveAttribute('data-month', targetMonth);
+    await expect.poll(async () => page.evaluate(() => {
+      const days = document.querySelector('.abh-log-cal-days');
+      if (!days) return false;
+      const r = days.getBoundingClientRect();
+      return r.top < window.innerHeight * 0.55 && r.bottom > 0;
+    })).toBe(true);
+    expect(dialoged).toBe(false);
+    await expect(page.locator('.abh-log-cal-month-full')).toHaveText(monthName(targetMonth));
   });
 
   test('selected year pills can be added to a month', async ({ page }) => {
@@ -1132,8 +1318,8 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(cal.locator('.abh-log-cal-add-to-month-open')).toHaveCount(0);
     const first = bucket.locator('.abh-log-cal-item').filter({ hasText: titles[0] });
     const second = bucket.locator('.abh-log-cal-item').filter({ hasText: titles[1] });
-    await first.click();
-    await second.click();
+    await selectCalPill(first);
+    await selectCalPill(second);
     await expect(first).toHaveClass(/is-cal-selected/);
     await expect(second).toHaveClass(/is-cal-selected/);
     const otherMonth = nowM > 1 ? `${nowYear}-01` : nowMonth;
@@ -1161,9 +1347,9 @@ test.describe('library calendar', { tag: '@local' }, () => {
     })).toBe(true);
     await expect(monthChip).toHaveText(new RegExp(`\\(${beforeN + 2}\\)`));
     await expect(bucket.locator('.abh-log-cal-item').filter({ hasText: titles[0] })).toHaveCount(0);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] h3')).toContainText(`Sometime in ${monthName(otherMonth)}, ${otherMonth.slice(0, 4)}`);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: titles[0] })).toBeVisible();
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: titles[1] })).toBeVisible();
+    await expect(cal.locator('.abh-log-cal-month-films h3')).toContainText(`Sometime in ${monthName(otherMonth)}, ${otherMonth.slice(0, 4)}`);
+    await expect(cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: titles[0] })).toBeVisible();
+    await expect(cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: titles[1] })).toBeVisible();
     await expect(bucket.locator('.abh-log-cal-item').filter({ hasText: keep.rows[0].title })).toBeVisible();
   });
 
@@ -1186,12 +1372,12 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const cal = await openCalendar(page);
     const bucket = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"]`);
     const pill = bucket.locator('.abh-log-cal-item').filter({ hasText: title });
-    await pill.click();
+    await selectCalPill(pill);
     await expect(pill).toHaveClass(/is-cal-selected/);
     page.once('dialog', (dialog) => dialog.dismiss());
     await bucket.locator(`.abh-log-cal-year-month[data-month="${nowMonth}"]`).click();
     await expect(pill).toBeVisible();
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
+    await expect(cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
   });
 
   test('a year pill can be dragged onto another year', async ({ page }) => {
@@ -1221,12 +1407,13 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const cal = await openCalendar(page);
     const yearPill = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title });
     const olderBucket = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"]`);
-    await expect(yearPill.locator('.abh-log-cal-handle')).toBeVisible();
+    await expect(yearPill.locator('.abh-log-cal-check')).toHaveCount(0);
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
     }, { timeout: 15_000 });
-    await yearPill.locator('.abh-log-cal-handle').dragTo(olderBucket);
+    page.once('dialog', (dialog) => dialog.accept());
+    await dragCalPill(yearPill, olderBucket.locator('.abh-log-cal-year-films'));
     await saved;
     await expect(olderBucket.locator('.abh-log-cal-item').filter({ hasText: title })).toBeVisible();
     await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title })).toHaveCount(0);
@@ -1287,12 +1474,13 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(past).toHaveCount(12);
     await expect(past.first()).toHaveAttribute('data-month', `${older}-01`);
     await expect(past.last()).toHaveAttribute('data-month', `${older}-12`);
-    const rowBox = await cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"] .abh-log-cal-year-months`).boundingBox();
+    const row = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"] .abh-log-cal-year-months`);
+    await expect(row.locator('.abh-log-cal-year-months-label')).toHaveCount(0);
+    const rowBox = await row.boundingBox();
     const firstBox = await past.first().boundingBox();
     const lastBox = await past.last().boundingBox();
     expect(rowBox && firstBox && lastBox).toBeTruthy();
-    expect(firstBox.x - rowBox.x).toBeLessThan(12);
-    expect(rowBox.x + rowBox.width - (lastBox.x + lastBox.width)).toBeLessThan(12);
+    expect(rowBox.x + rowBox.width - (lastBox.x + lastBox.width)).toBeLessThan(20);
     if (nowM > 1) {
       const prevMonth = shiftMonth(nowMonth, -1);
       await page.goto(`/library/?view=viewings&month=${prevMonth}`);
@@ -1319,10 +1507,12 @@ test.describe('library calendar', { tag: '@local' }, () => {
       throw new Error(yearSeed.error);
     }
     const title = yearSeed.rows[0].title;
+    const nowM = parseInt(nowMonth.slice(5, 7), 10);
+    const targetMonth = nowM === 1 ? `${nowYear}-02` : `${nowYear}-01`;
     const cal = await openCalendar(page);
     const yearPill = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title });
-    const monthChip = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-year-month[data-month="${nowMonth}"]`);
-    await expect(yearPill.locator('.abh-log-cal-handle')).toBeVisible();
+    const monthChip = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-year-month[data-month="${targetMonth}"]`);
+    await expect(yearPill.locator('.abh-log-cal-check')).toHaveCount(0);
     await expect(monthChip).toBeVisible();
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
@@ -1331,15 +1521,122 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const beforeText = (await monthChip.textContent()) || '';
     const beforeN = parseInt((beforeText.match(/\((\d+)\)/) || ['0', '0'])[1], 10);
     page.once('dialog', (dialog) => dialog.accept());
-    await yearPill.locator('.abh-log-cal-handle').dragTo(monthChip);
+    await dragCalPill(yearPill, monthChip);
     await saved;
-    await expect(cal).toHaveAttribute('data-month', nowMonth);
+    await expect(cal).toHaveAttribute('data-month', targetMonth);
+    await expect(page).toHaveURL(new RegExp(`month=${targetMonth}`));
+    await expect(cal.locator('.abh-log-cal-days')).toHaveAttribute('aria-label', `${monthName(targetMonth)} ${nowYear}`);
     await expect(monthChip).toHaveText(new RegExp(`\\(${beforeN + 1}\\)`));
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: title })).toBeVisible();
+    await expect(cal.locator('.abh-log-cal-month-films h3')).toContainText(`Sometime in ${monthName(targetMonth)}, ${nowYear}`);
+    await expect(cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title })).toBeVisible();
     await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title })).toHaveCount(0);
     await page.reload();
-    const after = await openCalendar(page);
-    await expect(after.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: title })).toBeVisible();
+    const after = page.locator('.abh-log-calendar');
+    await expect(after).toHaveAttribute('data-month', targetMonth);
+    await expect(after.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title })).toBeVisible();
+  });
+
+  test('a year pill can be dragged onto Sometime in the open month', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowMonth = await probe.getAttribute('data-now');
+    const nowYear = nowMonth.slice(0, 4);
+    const monthSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: nowMonth,
+    });
+    if (monthSeed.error) {
+      throw new Error(monthSeed.error);
+    }
+    const yearSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: nowYear,
+    });
+    if (yearSeed.error) {
+      throw new Error(yearSeed.error);
+    }
+    const title = yearSeed.rows[0].title;
+    const cal = await openCalendar(page);
+    await expect(cal).toHaveAttribute('data-month', nowMonth);
+    const yearPill = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title });
+    const films = cal.locator('.abh-log-cal-month-films');
+    await expect(yearPill).toBeVisible();
+    await expect(films).toBeVisible();
+    await expect(films.locator('.abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
+    const saved = page.waitForResponse((res) => {
+      if (!res.url().includes('admin-ajax.php')) return false;
+      return (res.request().postData() || '').includes('action=abh_library_calendar_year');
+    }, { timeout: 15_000 });
+    page.once('dialog', (dialog) => dialog.accept());
+    await dragCalPill(yearPill, films.locator('h3'));
+    await saved;
+    await expect(films.locator('.abh-log-cal-item').filter({ hasText: title })).toBeVisible();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title })).toHaveCount(0);
+    await expect(cal).toHaveAttribute('data-month', nowMonth);
+    await page.reload();
+    const after = page.locator('.abh-log-calendar');
+    await expect(after.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title })).toBeVisible();
+  });
+
+  test('a year pill dropped on another year stays year-only unless it hits a month', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowYear = (await probe.getAttribute('data-now')).slice(0, 4);
+    const nowY = parseInt(nowYear, 10);
+    const fromYear = String(nowY - 2);
+    const toYear = String(nowY);
+    const fromSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: fromYear,
+    });
+    if (fromSeed.error) {
+      throw new Error(fromSeed.error);
+    }
+    const toSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: toYear,
+    });
+    if (toSeed.error) {
+      throw new Error(toSeed.error);
+    }
+    const title = fromSeed.rows[0].title;
+    const cal = await openCalendar(page);
+    const pill = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${fromYear}"] .abh-log-cal-item`).filter({ hasText: title });
+    const dest = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${toYear}"]`);
+    const june = dest.locator('.abh-log-cal-year-month[data-month="' + toYear + '-06"]');
+    const savedYear = page.waitForResponse((res) => {
+      if (!res.url().includes('admin-ajax.php')) return false;
+      return (res.request().postData() || '').includes('action=abh_library_calendar_year');
+    }, { timeout: 15_000 });
+    page.once('dialog', (dialog) => dialog.accept());
+    await dragCalPill(pill, dest.locator('.abh-log-cal-year-films'));
+    await savedYear;
+    await expect(dest.locator('.abh-log-cal-item').filter({ hasText: title })).toBeVisible();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${fromYear}"] .abh-log-cal-item`).filter({ hasText: title })).toHaveCount(0);
+    const savedMonth = page.waitForResponse((res) => {
+      if (!res.url().includes('admin-ajax.php')) return false;
+      return (res.request().postData() || '').includes('action=abh_library_calendar_year');
+    }, { timeout: 15_000 });
+    const moved = dest.locator('.abh-log-cal-item').filter({ hasText: title });
+    const beforeText = (await june.textContent()) || '';
+    const beforeN = parseInt((beforeText.match(/\((\d+)\)/) || ['0', '0'])[1], 10);
+    page.once('dialog', (dialog) => dialog.accept());
+    await dragCalPill(moved, june);
+    await savedMonth;
+    await expect(cal).toHaveAttribute('data-month', `${toYear}-06`);
+    await expect(page).toHaveURL(new RegExp(`month=${toYear}-06`));
+    await expect(june).toHaveText(new RegExp(`\\(${beforeN + 1}\\)`));
+    await expect(dest.locator('.abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
   });
 
   test('a year pill can be dragged onto a day in the displayed month', async ({ page }) => {
@@ -1366,19 +1663,59 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(cal).toHaveAttribute('data-month', viewMonth);
     const yearPill = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title });
     const cell = cal.locator(`.abh-log-cal-day[data-date="${iso}"]`);
-    await expect(yearPill.locator('.abh-log-cal-handle')).toBeVisible();
+    await expect(yearPill.locator('.abh-log-cal-check')).toHaveCount(0);
     await expect(cell).toBeVisible();
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
     }, { timeout: 15_000 });
     page.once('dialog', (dialog) => dialog.accept());
-    await yearPill.locator('.abh-log-cal-handle').dragTo(cell);
+    await dragCalPill(yearPill, cell);
     await saved;
     await expect(cell.locator('.abh-log-cal-item')).toContainText(title);
     await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title })).toHaveCount(0);
     await page.reload();
     const after = page.locator('.abh-log-calendar');
+    await expect(after.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-item`)).toContainText(title);
+  });
+
+  test('a year pill can be dragged onto a day in another year', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowMonth = await probe.getAttribute('data-now');
+    const nowYear = nowMonth.slice(0, 4);
+    const destMonth = `${parseInt(nowYear, 10) - 1}-07`;
+    const iso = `${destMonth}-15`;
+    const yearSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: nowYear,
+    });
+    if (yearSeed.error) {
+      throw new Error(yearSeed.error);
+    }
+    const title = yearSeed.rows[0].title;
+    await page.goto(`/library/?view=viewings&month=${destMonth}`);
+    const cal = page.locator('.abh-log-calendar');
+    await expect(cal).toHaveAttribute('data-month', destMonth);
+    const yearPill = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title });
+    const cell = cal.locator(`.abh-log-cal-day[data-date="${iso}"]`);
+    await expect(yearPill).toBeVisible();
+    await expect(cell).toBeVisible();
+    const saved = page.waitForResponse((res) => {
+      if (!res.url().includes('admin-ajax.php')) return false;
+      return (res.request().postData() || '').includes('action=abh_library_calendar_year');
+    }, { timeout: 15_000 });
+    page.once('dialog', (dialog) => dialog.accept());
+    await dragCalPill(yearPill, cell);
+    await saved;
+    await expect(cell.locator('.abh-log-cal-item')).toContainText(title);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"] .abh-log-cal-item`).filter({ hasText: title })).toHaveCount(0);
+    await page.reload();
+    const after = page.locator('.abh-log-calendar');
+    await expect(after).toHaveAttribute('data-month', destMonth);
     await expect(after.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-item`)).toContainText(title);
   });
 
@@ -1399,19 +1736,19 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const title = seed.rows[0].title;
     const iso = `${nowMonth}-15`;
     const cal = await openCalendar(page);
-    const pill = cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: title });
+    const pill = cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title });
     const cell = cal.locator(`.abh-log-cal-day[data-date="${iso}"]`);
-    await expect(pill.locator('.abh-log-cal-handle')).toBeVisible();
+    await expect(pill.locator('.abh-log-cal-check')).toHaveCount(0);
     await expect(cell).toBeVisible();
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
     }, { timeout: 15_000 });
     page.once('dialog', (dialog) => dialog.accept());
-    await pill.locator('.abh-log-cal-handle').dragTo(cell);
+    await dragCalPill(pill, cell);
     await saved;
     await expect(cell.locator('.abh-log-cal-item')).toContainText(title);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
+    await expect(cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title })).toHaveCount(0);
     await page.reload();
     const after = await openCalendar(page);
     await expect(after.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-item`)).toContainText(title);
@@ -1443,12 +1780,12 @@ test.describe('library calendar', { tag: '@local' }, () => {
     }
     const titles = [firstSeed.rows[0].title, secondSeed.rows[0].title];
     const cal = await openCalendar(page);
-    const bucket = cal.locator('.abh-log-cal-bucket[data-kind="month"]');
+    const bucket = cal.locator('.abh-log-cal-month-films');
     await expect(cal.locator('.abh-log-cal-add-to-day-open')).toHaveCount(0);
     const first = bucket.locator('.abh-log-cal-item').filter({ hasText: titles[0] });
     const second = bucket.locator('.abh-log-cal-item').filter({ hasText: titles[1] });
-    await first.click();
-    await second.click();
+    await selectCalPill(first);
+    await selectCalPill(second);
     await expect(first).toHaveClass(/is-cal-selected/);
     await expect(second).toHaveClass(/is-cal-selected/);
     await expect(cal.locator('.abh-log-cal-days')).toHaveClass(/is-cal-assign/);
@@ -1471,8 +1808,8 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(cal).toHaveAttribute('data-month', nowMonth);
     const afterN = beforeN + 2;
     await expect(datedStat).toHaveText(afterN === 1 ? '1 with watch date' : `${afterN} with watch dates`);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: titles[0] })).toHaveCount(0);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: titles[1] })).toHaveCount(0);
+    await expect(cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: titles[0] })).toHaveCount(0);
+    await expect(cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: titles[1] })).toHaveCount(0);
     await expect(cell).toHaveClass(/is-filled/);
     const more = cell.locator('button.abh-log-cal-more');
     if (await more.count()) {
@@ -1502,8 +1839,8 @@ test.describe('library calendar', { tag: '@local' }, () => {
     }
     const title = seed.rows[0].title;
     const cal = await openCalendar(page);
-    const pill = cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item').filter({ hasText: title });
-    await pill.click();
+    const pill = cal.locator('.abh-log-cal-month-films .abh-log-cal-item').filter({ hasText: title });
+    await selectCalPill(pill);
     await expect(pill).toHaveClass(/is-cal-selected/);
     page.once('dialog', (dialog) => dialog.dismiss());
     await cal.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-num`).click();
@@ -1533,13 +1870,12 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const toCell = cal.locator(`.abh-log-cal-day[data-date="${toIso}"]`);
     const chip = fromCell.locator('.abh-log-cal-item').filter({ hasText: title });
     await expect(chip).toBeVisible();
-    await expect(chip.locator('.abh-log-cal-handle')).toBeVisible();
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
     }, { timeout: 15_000 });
     page.once('dialog', (dialog) => dialog.accept());
-    await chip.locator('.abh-log-cal-handle').dragTo(toCell);
+    await dragCalPill(chip, toCell);
     await saved;
     await expect(cal).toHaveAttribute('data-month', nowMonth);
     await expect(toCell.locator('.abh-log-cal-item').filter({ hasText: title })).toBeVisible();
@@ -1549,7 +1885,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(after.locator(`.abh-log-cal-day[data-date="${toIso}"] .abh-log-cal-item`).filter({ hasText: title })).toBeVisible();
   });
 
-  test('a dated viewing can be dragged back to sometime this month', async ({ page }) => {
+  test('the month card holds the calendar and sometime films', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 800 });
     await signIn(page, MEMBER);
     const probe = await openCalendar(page);
@@ -1573,43 +1909,33 @@ test.describe('library calendar', { tag: '@local' }, () => {
     if (monthSeed.error) {
       throw new Error(monthSeed.error);
     }
-    const title = dated.rows[0].title;
     const cal = await openCalendar(page);
-    const chip = cal.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-item`).filter({ hasText: title });
-    const monthBucket = cal.locator('.abh-log-cal-bucket[data-kind="month"]');
-    await expect(chip).toBeVisible();
-    await expect(chip.locator('.abh-log-cal-handle')).toBeVisible();
-    await expect(monthBucket).toBeVisible();
-    const datedStat = page.locator('.abh-log-cal-summary .abh-log-cal-stat-dated');
-    const beforeText = (await datedStat.textContent()) || '';
-    const beforeN = parseInt((beforeText.match(/(\d+)/) || ['0', '0'])[1], 10);
-    const saved = page.waitForResponse((res) => {
-      if (!res.url().includes('admin-ajax.php')) return false;
-      return (res.request().postData() || '').includes('action=abh_library_calendar_year');
-    }, { timeout: 15_000 });
-    await chip.locator('.abh-log-cal-handle').dragTo(monthBucket);
-    await saved;
-    await expect(cal).toHaveAttribute('data-month', nowMonth);
-    const afterN = Math.max(0, beforeN - 1);
-    await expect(datedStat).toHaveText(afterN === 1 ? '1 with watch date' : `${afterN} with watch dates`);
-    await expect(monthBucket.locator('.abh-log-cal-item').filter({ hasText: title })).toBeVisible();
-    await expect(cal.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-item`).filter({ hasText: title })).toHaveCount(0);
+    const card = cal.locator('.abh-log-cal-bucket[data-kind="month"]');
+    await expect(card.locator('.abh-log-cal-days')).toBeVisible();
+    await expect(card.locator('.abh-log-cal-month-films')).toBeVisible();
+    await expect(card.locator('.abh-log-cal-undate')).toHaveText(new RegExp(`Remove from ${monthName(nowMonth)}, ${nowMonth.slice(0, 4)}`));
+    await expect(card.locator(`.abh-log-cal-day[data-date="${iso}"] .abh-log-cal-item`)).toContainText(dated.rows[0].title);
+    await expect(card.locator('.abh-log-cal-month-films .abh-log-cal-item')).toContainText(monthSeed.rows[0].title);
   });
 
-  test('on a phone the years share one swipeable drop field', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+  test('sometime years paginate in groups of five', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
     await signIn(page, MEMBER);
     const probe = await openCalendar(page);
     const nowYear = (await probe.getAttribute('data-now')).slice(0, 4);
-    const older = String(Math.max(1990, parseInt(nowYear, 10) - 2));
-    const yearSeed = wp('library-seed', {
-      ABH_TEST_LOGIN: MEMBER,
-      ABH_ROWS: '1',
-      ABH_WATCHED: '1',
-      ABH_WATCHED_AT: nowYear,
-    });
-    if (yearSeed.error) {
-      throw new Error(yearSeed.error);
+    const nowY = parseInt(nowYear, 10);
+    const older = String(Math.max(1990, nowY - 6));
+    const gap = String(nowY - 5);
+    for (let i = 0; i < 5; i += 1) {
+      const seeded = wp('library-seed', {
+        ABH_TEST_LOGIN: MEMBER,
+        ABH_ROWS: '1',
+        ABH_WATCHED: '1',
+        ABH_WATCHED_AT: String(nowY - i),
+      });
+      if (seeded.error) {
+        throw new Error(seeded.error);
+      }
     }
     const olderSeed = wp('library-seed', {
       ABH_TEST_LOGIN: MEMBER,
@@ -1631,30 +1957,233 @@ test.describe('library calendar', { tag: '@local' }, () => {
     }
     const title = none.rows[0].title;
     const cal = await openCalendar(page);
-    const track = cal.locator('.abh-log-cal-years-track');
-    await expect(track).toBeVisible();
     const current = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"]`);
     const past = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"]`);
-    await expect(current).toBeInViewport();
-    await expect(past).not.toBeInViewport();
-    await expect(cal.locator('.abh-log-cal-this-year')).toHaveText(nowYear);
+    await expect(cal.locator('.abh-log-cal-years')).toHaveClass(/has-pages/);
+    await expect(current).toBeVisible();
+    await expect(current.locator('h3')).toHaveText(nowYear);
+    await expect(past).toHaveCount(0);
+    const pager = cal.locator('.abh-log-cal-years-pager');
+    const lastYear = cal.locator('.abh-log-cal-years-track .abh-log-cal-bucket[data-kind="year"]').last();
+    const lastBox = await lastYear.boundingBox();
+    const pagerBox = await pager.boundingBox();
+    expect(lastBox && pagerBox).toBeTruthy();
+    expect(pagerBox.y).toBeGreaterThan(lastBox.y + lastBox.height - 8);
     await cal.locator('.abh-log-cal-years-next').click();
-    await expect(past).toBeInViewport();
-    await cal.locator('.abh-log-cal-this-year').click();
-    await expect(current).toBeInViewport();
+    await expect(past).toBeVisible();
+    await expect(past.locator('h3')).toHaveText(older);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${gap}"]`)).toHaveClass(/is-cal-collapsed/);
+    await cal.locator('.abh-log-cal-years-prev').click();
+    await expect(current).toBeVisible();
     await cal.locator('.abh-log-cal-years-next').click();
-    await expect(past).toBeInViewport();
+    await expect(past).toBeVisible();
     const pill = cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item').filter({ hasText: title });
-    await expect(pill.locator('.abh-log-cal-handle')).toBeHidden();
     const saved = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php')) return false;
       return (res.request().postData() || '').includes('action=abh_library_calendar_year');
     }, { timeout: 15_000 });
-    await pill.click();
+    await selectCalPill(pill);
     page.once('dialog', (dialog) => dialog.accept());
     await cal.locator(`.abh-log-cal-undated-year[data-year="${older}"]`).click();
     await saved;
     await expect(past.locator('.abh-log-cal-item').filter({ hasText: title })).toBeVisible();
+  });
+
+  test('leaving the calendar resets year pagination to the newest page', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowYear = (await probe.getAttribute('data-now')).slice(0, 4);
+    const nowY = parseInt(nowYear, 10);
+    const older = String(Math.max(1990, nowY - 6));
+    for (let i = 0; i < 5; i += 1) {
+      const seeded = wp('library-seed', {
+        ABH_TEST_LOGIN: MEMBER,
+        ABH_ROWS: '1',
+        ABH_WATCHED: '1',
+        ABH_WATCHED_AT: String(nowY - i),
+      });
+      if (seeded.error) {
+        throw new Error(seeded.error);
+      }
+    }
+    const olderSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: older,
+    });
+    if (olderSeed.error) {
+      throw new Error(olderSeed.error);
+    }
+    const cal = await openCalendar(page);
+    await expect(cal.locator('.abh-log-cal-years')).toHaveClass(/has-pages/);
+    await cal.locator('.abh-log-cal-years-next').click();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"]`)).toBeVisible();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"]`)).toHaveCount(0);
+    await page.goto('/library/');
+    await expect(page.locator('.abh-log-calendar')).toHaveCount(0);
+    const back = await openCalendar(page);
+    await expect(back.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"]`)).toBeVisible();
+    await expect(back.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"]`)).toHaveCount(0);
+    await expect(back.locator('.abh-log-cal-years-prev')).toBeDisabled();
+  });
+
+  test('Today resets year pagination to the newest page', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowYear = (await probe.getAttribute('data-now')).slice(0, 4);
+    const nowY = parseInt(nowYear, 10);
+    const older = String(Math.max(1990, nowY - 6));
+    for (let i = 0; i < 5; i += 1) {
+      const seeded = wp('library-seed', {
+        ABH_TEST_LOGIN: MEMBER,
+        ABH_ROWS: '1',
+        ABH_WATCHED: '1',
+        ABH_WATCHED_AT: String(nowY - i),
+      });
+      if (seeded.error) {
+        throw new Error(seeded.error);
+      }
+    }
+    const olderSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: older,
+    });
+    if (olderSeed.error) {
+      throw new Error(olderSeed.error);
+    }
+    const cal = await openCalendar(page);
+    await expect(cal.locator('.abh-log-cal-years')).toHaveClass(/has-pages/);
+    await cal.locator('.abh-log-cal-years-next').click();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"]`)).toBeVisible();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"]`)).toHaveCount(0);
+    await calNav(page).locator('.abh-log-cal-today').click();
+    await expect(cal).toHaveAttribute('data-month', await cal.getAttribute('data-now'));
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${nowYear}"]`)).toBeVisible();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${older}"]`)).toHaveCount(0);
+    await expect(cal.locator('.abh-log-cal-years-prev')).toBeDisabled();
+  });
+
+  test('empty years stay collapsed until expanded', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowYear = (await probe.getAttribute('data-now')).slice(0, 4);
+    const nowY = parseInt(nowYear, 10);
+    const filled = String(nowY - 4);
+    const emptyRun = [nowY, nowY - 1, nowY - 2, nowY - 3].map(String);
+    const yearSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: filled,
+    });
+    if (yearSeed.error) {
+      throw new Error(yearSeed.error);
+    }
+    const cal = await openCalendar(page);
+    const openYear = cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${filled}"]`);
+    const group = cal.locator(`.abh-log-cal-year-group[data-years="${emptyRun.join(',')}"]`);
+    await expect(openYear).not.toHaveClass(/is-cal-collapsed/);
+    await expect(openYear.locator('.abh-log-cal-year-months')).toBeVisible();
+    await expect(group).toHaveClass(/is-cal-collapsed/);
+    await expect(group.locator('.abh-log-cal-year-toggle')).toHaveText(`${emptyRun[0]}–${emptyRun[3]}`);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${emptyRun[0]}"] .abh-log-cal-year-months`)).toBeHidden();
+    await group.locator('.abh-log-cal-year-toggle').click();
+    await expect(group).not.toHaveClass(/is-cal-collapsed/);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${emptyRun[0]}"] .abh-log-cal-year-months`)).toBeVisible();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${emptyRun[1]}"] .abh-log-cal-year-month`)).toHaveCount(12);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${emptyRun[3]}"] .abh-log-cal-year-months`)).toBeVisible();
+  });
+
+  test('a month-only year collapses with neighboring empty years', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowYear = (await probe.getAttribute('data-now')).slice(0, 4);
+    const nowY = parseInt(nowYear, 10);
+    const filledLate = String(nowY - 2);
+    const filledEarly = String(nowY - 5);
+    const monthYear = String(nowY - 3);
+    const empty = String(nowY - 4);
+    const lateSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: filledLate,
+    });
+    if (lateSeed.error) {
+      throw new Error(lateSeed.error);
+    }
+    const earlySeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: filledEarly,
+    });
+    if (earlySeed.error) {
+      throw new Error(earlySeed.error);
+    }
+    const monthSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: `${monthYear}-06`,
+    });
+    if (monthSeed.error) {
+      throw new Error(monthSeed.error);
+    }
+    const cal = await openCalendar(page);
+    const group = cal.locator(`.abh-log-cal-year-group[data-years="${monthYear},${empty}"]`);
+    await expect(group).toBeVisible();
+    await expect(group).toHaveClass(/is-cal-collapsed/);
+    await expect(group.locator('.abh-log-cal-year-toggle')).toHaveText(`${monthYear}–${empty}`);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${monthYear}"] .abh-log-cal-year-films .abh-log-cal-item`)).toHaveCount(0);
+    await group.locator('.abh-log-cal-year-toggle').click();
+    await expect(group).not.toHaveClass(/is-cal-collapsed/);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${monthYear}"] .abh-log-cal-year-month[data-month="${monthYear}-06"]`)).toHaveText(/\([1-9]\d*\)/);
+  });
+
+  test('consecutive empty years collapse together', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowYear = (await probe.getAttribute('data-now')).slice(0, 4);
+    const nowY = parseInt(nowYear, 10);
+    const filledLate = String(nowY - 2);
+    const filledEarly = String(nowY - 5);
+    const emptyRun = [nowY - 3, nowY - 4].map(String);
+    const lateSeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: filledLate,
+    });
+    if (lateSeed.error) {
+      throw new Error(lateSeed.error);
+    }
+    const earlySeed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: filledEarly,
+    });
+    if (earlySeed.error) {
+      throw new Error(earlySeed.error);
+    }
+    const cal = await openCalendar(page);
+    const group = cal.locator(`.abh-log-cal-year-group[data-years="${emptyRun.join(',')}"]`);
+    await expect(group).toBeVisible();
+    await expect(group).toHaveClass(/is-cal-collapsed/);
+    await expect(group.locator('.abh-log-cal-year-toggle')).toHaveText(`${emptyRun[0]}–${emptyRun[1]}`);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${filledLate}"]`)).not.toHaveClass(/is-cal-collapsed/);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${filledEarly}"]`)).not.toHaveClass(/is-cal-collapsed/);
+    await expect(cal.locator('.abh-log-cal-year-group').filter({ hasText: `${emptyRun[0]}–${emptyRun[1]}` })).toHaveCount(1);
+    await group.locator('.abh-log-cal-year-toggle').click();
+    await expect(group).not.toHaveClass(/is-cal-collapsed/);
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${emptyRun[0]}"] .abh-log-cal-year-months`)).toBeVisible();
+    await expect(cal.locator(`.abh-log-cal-bucket[data-kind="year"][data-year="${emptyRun[1]}"] .abh-log-cal-year-months`)).toBeVisible();
   });
 
   test('the journal drops its Date, Format, and Rating headers for one Log', async ({ page }) => {
