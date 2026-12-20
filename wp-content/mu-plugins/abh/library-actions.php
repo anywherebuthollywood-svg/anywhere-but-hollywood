@@ -1107,10 +1107,11 @@ add_action(
 		}
 		$entry_id = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
 		$year     = isset( $_POST['year'] ) ? sanitize_text_field( wp_unslash( $_POST['year'] ) ) : '';
+		$from     = isset( $_POST['from'] ) ? sanitize_text_field( wp_unslash( $_POST['from'] ) ) : '';
 		if ( ! function_exists( 'abh_library_assign_watch_year' ) ) {
 			wp_send_json_error( array( 'message' => 'Calendar save is unavailable.' ), 500 );
 		}
-		$saved = abh_library_assign_watch_year( get_current_user_id(), $entry_id, $year );
+		$saved = abh_library_assign_watch_year( get_current_user_id(), $entry_id, $year, $from );
 		if ( is_wp_error( $saved ) ) {
 			wp_send_json_error( array( 'message' => $saved->get_error_message() ), 400 );
 		}
@@ -5451,7 +5452,9 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-format-input{grid-area:format-input;}
 .abh-library-viewing-format-input{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:16px;font-weight:500;color:#2A4657;background:#fff;box-sizing:border-box;}
 .abh-library-viewing-remove{grid-area:remove;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
-.abh-loved-mark{display:inline-block;margin:0;color:#B67818;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;}
+.abh-loved-mark{display:inline-flex;align-items:center;justify-content:center;margin:0;color:#F4C15A;line-height:1;vertical-align:middle;}
+.abh-loved-mark svg{width:13px;height:13px;display:block;}
+.abh-loved-mark .abh-icon-fill{fill:currentColor;}
 .abh-library-viewing-add{align-self:flex-start;margin:0;padding:4px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
 .abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.6;cursor:not-allowed;}
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
@@ -6067,7 +6070,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   var viewingTemplate = document.getElementById("abh-library-viewing-template");
   var noteTemplate = document.getElementById("abh-library-note-template");
-  var dateToday = <?php echo wp_json_encode( wp_date( 'Y-m-d' ) ); ?>;
+  var dateToday = <?php echo wp_json_encode( function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' ) ); ?>;
   var dateMax = <?php
 	$max_year = function_exists( 'abh_library_watched_at_max_year' ) ? abh_library_watched_at_max_year() : ( (int) wp_date( 'Y' ) + 5 );
 	echo wp_json_encode( sprintf( '%04d-12-31', (int) $max_year ) );
@@ -7525,10 +7528,8 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     var editor = wrap.querySelector(".movie-page-hero-journal-editor");
     var cancelBtn = wrap.querySelector(".movie-page-hero-journal-cancel");
-    var start = wrap.querySelector(".movie-page-hero-journal-start");
     if (editor) editor.hidden = !on;
     if (cancelBtn) cancelBtn.hidden = !on;
-    if (start) start.hidden = !!on;
   }
   var inplaceState = null;
   var inplaceSeq = 0;
@@ -7545,25 +7546,26 @@ document.addEventListener("DOMContentLoaded", function () {
   function syncJournalStartButtons() {
     var wrap = movieJournalRoot();
     if (!wrap) return;
-    var addPlus = wrap.querySelector(".movie-page-hero-journal-add");
     var addWatch = wrap.querySelector(".movie-page-hero-journal-add-watch");
     var addNote = wrap.querySelector(".movie-page-hero-journal-add-note");
-    var open = wrap.classList.contains("is-inplace");
     var watchOpen = wrap.classList.contains("is-inplace-watch");
     var noteOpen = wrap.classList.contains("is-inplace-note");
-    if (addPlus) {
-      addPlus.classList.toggle("is-open", !!open);
-      addPlus.setAttribute("aria-expanded", open ? "true" : "false");
-      addPlus.setAttribute("aria-label", open ? "Close journal entry" : "Add to journal");
-    }
     if (addWatch) {
-      addWatch.disabled = !!watchOpen;
-      addWatch.setAttribute("aria-disabled", watchOpen ? "true" : "false");
+      addWatch.classList.toggle("is-open", !!watchOpen);
+      addWatch.setAttribute("aria-expanded", watchOpen ? "true" : "false");
     }
     if (addNote) {
-      addNote.disabled = !!noteOpen;
-      addNote.setAttribute("aria-disabled", noteOpen ? "true" : "false");
+      addNote.classList.toggle("is-open", !!noteOpen);
+      addNote.setAttribute("aria-expanded", noteOpen ? "true" : "false");
     }
+  }
+  function toggleMovieJournalAdd(kind) {
+    if (inplaceState && inplaceState.kind === kind) {
+      cancelJournalInplace();
+      return;
+    }
+    if (inplaceState) cancelJournalInplace();
+    openJournalInplace(kind, { add: true });
   }
   function setMovieJournalInplace(on, kind) {
     var wrap = movieJournalRoot();
@@ -7819,22 +7821,8 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     return actions;
   }
-  function chipCalendarIcon() {
-    return '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><rect x="3.5" y="5.5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M8 3.5v4M16 3.5v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-  }
   function chipFormatIcon() {
     return '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><rect x="3.5" y="8.5" width="17" height="12" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 8.5l3.4-5h4.2L7.6 8.5M10.5 8.5l3.4-5h4.2L14.6 8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  }
-  function formatChipDateLabel(at) {
-    var parts = parseWatchedParts(at);
-    if (!parts.year) return "Add date";
-    var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    var mi = parseInt(parts.month, 10);
-    if (parts.month && parts.day) {
-      return months[mi - 1] + " " + parseInt(parts.day, 10) + ", " + parts.year;
-    }
-    if (parts.month) return months[mi - 1] + " " + parts.year;
-    return parts.year;
   }
   function viewingDateIsFuture(at) {
     at = String(at || "");
@@ -7848,9 +7836,8 @@ document.addEventListener("DOMContentLoaded", function () {
     var bar = document.createElement("div");
     bar.className = "abh-library-inplace-chips";
     bar.innerHTML =
-      '<div class="abh-journal-chip abh-journal-date-chip">' +
-        '<button type="button" class="abh-journal-chip-main">' + chipCalendarIcon() + '<span class="abh-journal-chip-label">Add date</span></button>' +
-        '<button type="button" class="abh-journal-chip-dismiss" hidden aria-label="Remove date">✕</button>' +
+      '<div class="abh-journal-chip abh-journal-today-chip">' +
+        '<button type="button" class="abh-journal-chip-main" aria-pressed="false"><span class="abh-journal-chip-label">Today</span></button>' +
       '</div>' +
       '<div class="abh-journal-chip abh-journal-format-chip">' +
         '<button type="button" class="abh-journal-chip-main" aria-haspopup="listbox" aria-expanded="false">' + chipFormatIcon() + '<span class="abh-journal-chip-label">Format</span></button>' +
@@ -7887,18 +7874,14 @@ document.addEventListener("DOMContentLoaded", function () {
     var at = watch ? composeWatchedAt(watch) : "";
     var select = watch ? watch.querySelector(".abh-library-viewing-format-input") : null;
     var fmt = select ? select.value : "";
-    var dateChip = card.querySelector(".abh-journal-date-chip");
+    var todayChip = card.querySelector(".abh-journal-today-chip");
     var formatChip = card.querySelector(".abh-journal-format-chip");
-    if (dateChip) {
-      var dateOn = !!at;
-      dateChip.classList.toggle("is-active", dateOn);
-      dateChip.setAttribute("aria-pressed", dateOn ? "true" : "false");
-      var dateLabel = dateChip.querySelector(".abh-journal-chip-label");
-      if (dateLabel) dateLabel.textContent = dateOn ? formatChipDateLabel(at) : "Add date";
-      var dateMain = dateChip.querySelector(".abh-journal-chip-main");
-      if (dateMain) dateMain.setAttribute("aria-pressed", dateOn ? "true" : "false");
-      var dateX = dateChip.querySelector(".abh-journal-chip-dismiss");
-      if (dateX) dateX.hidden = !dateOn;
+    if (todayChip) {
+      var todayOn = at === dateToday;
+      todayChip.classList.toggle("is-active", todayOn);
+      todayChip.setAttribute("aria-pressed", todayOn ? "true" : "false");
+      var todayMain = todayChip.querySelector(".abh-journal-chip-main");
+      if (todayMain) todayMain.setAttribute("aria-pressed", todayOn ? "true" : "false");
     }
     if (formatChip) {
       var fmtOn = !!fmt;
@@ -7993,30 +7976,20 @@ document.addEventListener("DOMContentLoaded", function () {
       wrap.classList.add("is-inplace-note");
     }
   }
-  function openInplaceDateFields() {
+  function stampInplaceToday() {
     var watch = ensureInplaceWatchRow();
+    if (!watch) return;
+    watch.setAttribute("data-opt-in-date", "1");
+    setViewingDate(watch, dateToday);
     var card = inplaceState && inplaceState.card;
     if (card) card.classList.add("is-date-open");
-    if (watch) {
-      watch.setAttribute("data-opt-in-date", "1");
-      syncViewingDateControls(watch);
-    }
+    syncViewingDateControls(watch);
     syncInplaceChipState(card);
-    var today = watch ? watch.querySelector(".abh-library-viewing-today") : null;
-    if (today) focusQuiet(today);
-  }
-  function clearInplaceDate() {
-    var card = inplaceState && inplaceState.card;
-    var watch = card ? inplaceWatchFromCard(card) : null;
-    if (watch) {
-      watch.setAttribute("data-opt-in-date", "1");
-      setViewingDate(watch, "");
-    }
-    if (card) card.classList.remove("is-date-open");
-    dropEmptyInplaceWatch();
-    syncInplaceChipState(inplaceState && inplaceState.card);
     var form = journalSheetForm();
-    if (form) syncSawItFromWatchDates(form);
+    if (form) {
+      syncAddViewingButton(form);
+      syncSawItFromWatchDates(form);
+    }
   }
   function setInplaceFormat(value) {
     var watch = ensureInplaceWatchRow();
@@ -8206,11 +8179,15 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     if (inplaceRowGone(row) && form && typeof form.requestSubmit === "function") form.requestSubmit();
   }
+  function focusInplaceTodayChip(card) {
+    var chip = card && card.querySelector(".abh-journal-today-chip .abh-journal-chip-main");
+    if (chip) focusQuiet(chip);
+  }
   function focusInplaceRow(row, kind) {
     if (!row) return;
     if (kind === "watch") {
-      var today = row.querySelector(".abh-library-viewing-today");
-      if (today) focusQuiet(today);
+      var card = row.closest(".journal-viewing.is-inplace");
+      focusInplaceTodayChip(card);
       return;
     }
     var area = row.querySelector(".abh-library-note-input");
@@ -8239,15 +8216,11 @@ document.addEventListener("DOMContentLoaded", function () {
           return;
         }
         row = addViewingRow(form, { watched_at: "", format: "" });
-        extraNote = pinNoteToWatch(addNoteRow(form, "", row));
         card = makeDraftViewCard("watch");
-        unified = true;
       } else {
         dropTrailingEmptyViewing(form);
         row = viewingRowForKey(form, opts.watchKey || "");
         if (!card) card = viewCardForWatchKey(opts.watchKey || "");
-        extraNote = pinnedNoteAfterViewing(row) || pinNoteToWatch(addNoteRow(form, "", row));
-        unified = true;
       }
     } else if (opts.add) {
       if (!canAddNote(form)) {
@@ -8316,9 +8289,9 @@ document.addEventListener("DOMContentLoaded", function () {
         var storedAt = row.getAttribute("data-watched-at") || "";
         if (!storedAt) setViewingDate(row, "");
       }
-      if (composeWatchedAt(row)) card.classList.add("is-date-open");
+      card.classList.add("is-date-open");
+      mountInplaceChips(card);
     }
-    mountInplaceChips(card);
     setMovieJournalInplace(true, kind);
     if (extraNote) focusInplaceRow(extraNote, "note");
     else focusInplaceRow(row, kind);
@@ -8329,8 +8302,9 @@ document.addEventListener("DOMContentLoaded", function () {
     syncAddNoteButton(form);
   }
   function openMovieAddWatchForm() {
-    if (inplaceState) return;
-    openJournalInplace("note", { add: true });
+    if (inplaceState && inplaceState.kind === "watch") return;
+    if (inplaceState) cancelJournalInplace();
+    openJournalInplace("watch", { add: true });
   }
   function ensureJournalWatched(form) {
     if (!form) return;
@@ -8628,11 +8602,8 @@ document.addEventListener("DOMContentLoaded", function () {
         datedCard.classList.add("is-date-open");
         syncInplaceChipState(datedCard);
       }
-      var optInToday = datedRow ? datedRow.querySelector(".abh-library-viewing-today") : null;
-      if (optInToday) {
-        try { optInToday.focus({ preventScroll: true, focusVisible: false }); }
-        catch (err) { optInToday.focus(); }
-      }
+      var optInCard = datedRow && datedRow.closest ? datedRow.closest(".journal-viewing.is-inplace") : null;
+      if (optInCard) focusInplaceTodayChip(optInCard);
       var blankForm = journalSheetForm();
       if (blankForm) syncSawItFromWatchDates(blankForm);
       return;
@@ -8905,6 +8876,18 @@ document.addEventListener("DOMContentLoaded", function () {
     e.preventDefault();
     cancelJournalInplace();
   });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" || !inplaceState || e.isComposing || e.altKey) return;
+    var menu = inplaceFormatMenu();
+    if (menu && !menu.hidden) return;
+    var t = e.target;
+    if (t && t.closest) {
+      if (t.closest(".abh-library-inplace-cancel, .abh-library-inplace-remove")) return;
+      if (t.closest("textarea.abh-library-note-input") && !e.metaKey && !e.ctrlKey) return;
+    }
+    e.preventDefault();
+    saveJournalInplace();
+  });
 
   document.addEventListener("click", function (e) {
     var catalogBtn = e.target.closest(".abh-front-featured .has-hover-actions .abh-icon-btn, .abh-front-writeup .has-hover-actions .abh-icon-btn");
@@ -9029,16 +9012,10 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       return;
     }
-    if (e.target.closest(".abh-journal-date-chip .abh-journal-chip-dismiss")) {
+    if (e.target.closest(".abh-journal-today-chip")) {
       e.preventDefault();
       closeInplaceFormatMenu();
-      clearInplaceDate();
-      return;
-    }
-    if (e.target.closest(".abh-journal-date-chip")) {
-      e.preventDefault();
-      closeInplaceFormatMenu();
-      openInplaceDateFields();
+      stampInplaceToday();
       return;
     }
     if (e.target.closest(".abh-journal-format-chip .abh-journal-chip-dismiss")) {
@@ -9116,27 +9093,21 @@ document.addEventListener("DOMContentLoaded", function () {
     if (addPlus) {
       if (addPlus.classList.contains("abh-login-gate")) return;
       e.preventDefault();
-      if (inplaceState) {
-        cancelJournalInplace();
-        return;
-      }
-      openJournalInplace("note", { add: true });
+      toggleMovieJournalAdd("watch");
       return;
     }
     var startWatch = e.target.closest(".movie-page-hero-journal-add-watch");
     if (startWatch) {
+      if (startWatch.classList.contains("abh-login-gate")) return;
       e.preventDefault();
-      if (startWatch.disabled || startWatch.getAttribute("aria-disabled") === "true") return;
-      openMovieAddWatchForm();
+      toggleMovieJournalAdd("watch");
       return;
     }
     var startNote = e.target.closest(".movie-page-hero-journal-add-note");
     if (startNote) {
+      if (startNote.classList.contains("abh-login-gate")) return;
       e.preventDefault();
-      if (startNote.disabled || startNote.getAttribute("aria-disabled") === "true") return;
-      // One form at a time: drop an open watch before opening note.
-      if (inplaceState && inplaceState.kind === "watch") cancelJournalInplace();
-      openJournalInplace("note", { add: true });
+      toggleMovieJournalAdd("note");
       return;
     }
     var movieOpen = e.target.closest(".movie-page-hero-journal-open");

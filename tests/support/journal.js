@@ -20,19 +20,24 @@ function inplaceShareBox(sheet) {
   return inplaceCard(sheet).getByRole('checkbox', { name: 'Share as comment' });
 }
 
+function journalAddWatch(sheet) {
+  return sheet.getByRole('button', { name: 'Add watch', exact: true });
+}
+
+function journalAddNote(sheet) {
+  return sheet.getByRole('button', { name: 'Add note', exact: true });
+}
+
 async function startJournalWatch(page) {
   const journal = journalSheet(page);
-  // Saw it and the header + both open the note-first card with no date.
-  // Add date, then Today, when this helper needs a logged watch.
   const watch = inplaceWatchRow(journal);
   const watchUp = (await watch.count()) > 0 && (await watch.first().isVisible());
   if (!watchUp) {
     if ((await journal.locator('.journal-viewing.is-inplace').count()) === 0) {
-      await journal.locator('.movie-page-hero-journal-add').click();
+      await journalAddWatch(journal).click();
     }
-    await journal.getByRole('button', { name: 'Add date' }).click();
-    await expect(journal.getByRole('button', { name: 'Today' })).toBeVisible();
-    await journal.getByRole('button', { name: 'Today' }).click();
+    await journal.locator('.abh-journal-today-chip .abh-journal-chip-main').click();
+    await expect(journal.locator('.abh-journal-today-chip')).toHaveClass(/is-active/);
   }
   await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
   await expect(inplaceWatchRow(journal)).toBeVisible();
@@ -43,7 +48,7 @@ async function startJournalWatch(page) {
 async function startJournalNote(page) {
   const journal = journalSheet(page);
   if ((await journal.locator('.journal-viewing.is-inplace').count()) === 0) {
-    await journal.locator('.movie-page-hero-journal-add').click();
+    await journalAddNote(journal).click();
   }
   await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
   await expect(inplaceNoteRow(journal)).toBeVisible();
@@ -108,7 +113,7 @@ async function pickJournalFormat(sheet, format = 'Streaming') {
   await expect(inplaceWatchRow(journal).locator('select.abh-library-viewing-format-input')).toHaveValue(format);
 }
 
-async function saveJournalInplace(page, sheet) {
+async function saveJournalInplace(page, sheet, opts = {}) {
   const journal = sheet || journalSheet(page);
   const save = journal.locator('.abh-library-inplace-save');
   await expect(save).toBeVisible();
@@ -118,7 +123,8 @@ async function saveJournalInplace(page, sheet) {
     return posted.includes('action=abh_save_library');
   }, { timeout: 15_000 });
   const reloaded = watchMovieReload(page);
-  await save.evaluate((el) => el.click());
+  if (opts.enter) await page.keyboard.press('Enter');
+  else await save.evaluate((el) => el.click());
   await pending;
   await page.waitForLoadState('domcontentloaded').catch(() => {});
   await waitForJournalSave(page, journal);
@@ -128,6 +134,8 @@ async function saveJournalInplace(page, sheet) {
 module.exports = {
   watchMovieReload,
   journalSheet,
+  journalAddWatch,
+  journalAddNote,
   inplaceCard,
   inplaceWatchRow,
   inplaceNoteRow,

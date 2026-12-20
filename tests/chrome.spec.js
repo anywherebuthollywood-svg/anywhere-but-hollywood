@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
 const { clickFeaturedPoster, expectHeaderShelfLinks, expectLibraryNav, mobileNav, openDrawer, openFirstWriteup, openHeaderSearch, openMyLibrary, phoneHeader, signIn, tap } = require('./support/nav');
-const { inplaceCard, inplaceNoteRow, inplaceWatchRow, saveJournalInplace, startJournalNote, startJournalWatch, watchMovieReload } = require('./support/journal');
+const { inplaceCard, inplaceNoteRow, inplaceWatchRow, journalAddNote, journalAddWatch, saveJournalInplace, startJournalNote, startJournalWatch, watchMovieReload } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
 
@@ -1464,7 +1464,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     );
     await reloaded;
     const sheet = page.locator('.movie-page-hero-journal');
-    await sheet.locator('.movie-page-hero-journal-add').click();
+    await journalAddWatch(sheet).click();
     const cancel = sheet.locator('.abh-library-inplace-cancel');
     await expect(cancel).toBeVisible();
     await expect(cancel).toHaveCSS('color', 'rgb(85, 102, 119)');
@@ -1472,29 +1472,36 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(cancel).toHaveCSS('color', 'rgb(136, 153, 170)');
   });
 
-  test('the movie journal empty state is a plus that opens one input card', async ({ page }) => {
+  test('the movie journal empty state has Add watch and Add note', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     const journal = page.locator('.movie-page-hero-journal');
-    const add = journal.locator('.movie-page-hero-journal-add');
+    const addWatch = journalAddWatch(journal);
+    const addNote = journalAddNote(journal);
     await expect(journal.locator('.movie-page-hero-journal-empty')).toHaveText('Watched it? Drop a note.');
-    await expect(add).toBeVisible();
-    await expect(add).toHaveAttribute('aria-label', 'Add to journal');
-    await expect(add).toHaveAttribute('aria-expanded', 'false');
-    const plus = await add.boundingBox();
-    expect(plus && plus.width).toBeGreaterThanOrEqual(26);
-    expect(plus && plus.height).toBeGreaterThanOrEqual(26);
-    await add.click();
-    await expect(add).toHaveClass(/is-open/);
-    await expect(add).toHaveAttribute('aria-expanded', 'true');
+    await expect(addWatch).toBeVisible();
+    await expect(addNote).toBeVisible();
+    await expect(addWatch).toHaveAttribute('aria-expanded', 'false');
+    await expect(addNote).toHaveAttribute('aria-expanded', 'false');
+    await addWatch.click();
+    await expect(addWatch).toHaveClass(/is-open/);
+    await expect(addWatch).toHaveAttribute('aria-expanded', 'true');
+    await expect(addNote).toHaveAttribute('aria-expanded', 'false');
     await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();
-    await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toBeVisible();
-    await expect(journal.getByRole('button', { name: 'Add date' })).toBeVisible();
+    await expect(inplaceWatchRow(journal)).toBeVisible();
+    await expect(inplaceNoteRow(journal)).toHaveCount(0);
+    await expect(inplaceWatchRow(journal).getByRole('combobox', { name: 'Year' })).toBeVisible();
     await expect(journal.getByRole('button', { name: 'Format' })).toBeVisible();
-    await expect(inplaceCard(journal).getByRole('checkbox', { name: 'Share as comment' })).toBeVisible();
-    await expect(journal.getByRole('button', { name: 'Today' })).toHaveCount(0);
-    await add.click();
-    await expect(add).not.toHaveClass(/is-open/);
+    await expect(inplaceCard(journal).getByRole('checkbox', { name: 'Share as comment' })).toHaveCount(0);
+    await expect(journal.locator('.abh-journal-today-chip')).toBeVisible();
+    await addNote.click();
+    await expect(addNote).toHaveClass(/is-open/);
+    await expect(addWatch).not.toHaveClass(/is-open/);
+    await expect(inplaceWatchRow(journal)).toHaveCount(0);
+    await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toBeVisible();
+    await expect(journal.locator('.abh-library-inplace-chips')).toHaveCount(0);
+    await addNote.click();
+    await expect(addNote).not.toHaveClass(/is-open/);
     await expect(journal.locator('.abh-library-inplace-save')).toHaveCount(0);
     await expect(journal.locator('.abh-library-inplace-chips')).toHaveCount(0);
     await expect(journal.locator('.abh-journal-scheduled-hint')).toHaveCount(0);

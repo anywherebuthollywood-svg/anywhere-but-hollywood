@@ -144,7 +144,7 @@ function abh_render_header_account_menu() {
 		$short = substr( $short, 0, 10 );
 	}
 	$due_count = function_exists( 'abh_library_due_watch_count' ) ? abh_library_due_watch_count( (int) $user->ID ) : 0;
-	$today     = wp_date( 'Y-m-d' );
+	$today     = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' );
 	$due_label = '';
 	$due_url   = '';
 	if ( $due_count > 0 ) {

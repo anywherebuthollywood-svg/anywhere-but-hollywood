@@ -299,6 +299,7 @@ if ( $action === 'library-seed' ) {
 	$notes   = abh_test_env_text( 'ABH_NOTES' );
 	$at      = abh_test_env_text( 'ABH_WATCHED_AT' );
 	$format  = abh_test_env_text( 'ABH_FORMAT' );
+	$sched   = abh_test_env_int( 'ABH_SCHEDULE', 0 );
 	$dates   = array( '2024-05-04', '2023-11-18', '2022-07-09', '2021-03-27' );
 	$made    = array();
 	$have    = array();
@@ -352,6 +353,17 @@ if ( $action === 'library-seed' ) {
 			return;
 		}
 		$saved  = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $saved ) : $saved;
+		if ( $sched && $at !== '' && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $at ) && function_exists( 'abh_library_viewings_table' ) && function_exists( 'abh_library_viewings_table_ready' ) && abh_library_viewings_table_ready() ) {
+			global $wpdb;
+			$planned = gmdate( 'Y-m-d H:i:s', strtotime( $at . ' 12:00:00 -2 days' ) );
+			$wpdb->update(
+				abh_library_viewings_table(),
+				array( 'created_at' => $planned ),
+				array( 'library_id' => (int) $saved['id'] ),
+				array( '%s' ),
+				array( '%d' )
+			);
+		}
 		$made[] = array(
 			'id'         => (int) $saved['id'],
 			'tmdb_id'    => (string) $row->post_name,

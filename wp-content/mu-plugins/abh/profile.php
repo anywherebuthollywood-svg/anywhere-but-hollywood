@@ -821,7 +821,9 @@ function abh_profile_movies_markup( $user ) {
 			$html .= '<span class="abh-profile-tile-title">' . esc_html( $label ) . "</span>";
 		}
 		if ( ! empty( $row["loved"] ) || ( isset( $row["rating"] ) && (float) $row["rating"] >= 4 ) ) {
-			$html .= '<span class="abh-loved-mark">Loved</span>';
+			$html .= function_exists( 'abh_loved_mark_html' )
+				? abh_loved_mark_html()
+				: '<span class="abh-loved-mark">Loved</span>';
 		}
 		$html .= "</div></div>";
 	}

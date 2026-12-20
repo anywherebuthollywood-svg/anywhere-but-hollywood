@@ -647,7 +647,7 @@ function abh_library_loop_title_markup() {
 		$label_id = 'abh-library-someday-label';
 		$label    = __( 'Someday Stack', 'abh' );
 	}
-	$html  = '<div class="abh-library-loop-head">';
+	$html  = '<div class="abh-library-loop-head' . ( $calendar ? ' abh-library-loop-head-cal' : '' ) . '">';
 	$html .= '<h2 id="' . esc_attr( $label_id ) . '" class="screen-reader-text">' . esc_html( $label ) . '</h2>';
 	if ( function_exists( 'abh_loop_nav_markup' ) ) {
 		$html .= abh_loop_nav_markup(
@@ -655,6 +655,10 @@ function abh_library_loop_title_markup() {
 				'class' => 'abh-header-loop-nav abh-library-loop-nav',
 			)
 		);
+	}
+	if ( $calendar && function_exists( 'abh_library_log_cal_nav_markup' ) ) {
+		$cal_month = function_exists( 'abh_library_requested_calendar_month' ) ? abh_library_requested_calendar_month() : '';
+		$html     .= abh_library_log_cal_nav_markup( $cal_month );
 	}
 	if ( $pinboard && function_exists( 'abh_library_pinboard_edit_markup' ) ) {
 		$html .= abh_library_pinboard_edit_markup();
@@ -1475,7 +1479,35 @@ function abh_library_loop_head_css() {
 		. $nav . ' .nav-mystuff .tab-count{font-size:inherit;opacity:.72;}'
 		. $nav . ' .nav-mystuff-panel a.is-current,' . $nav . ' .nav-mystuff-panel a.is-current:link,' . $nav . ' .nav-mystuff-panel a.is-current:visited,' . $nav . ' .nav-mystuff-panel a.is-current:hover,' . $nav . ' .nav-mystuff-panel a.is-current:focus-visible,' . $nav . ' .nav-mystuff-panel a[aria-current="page"],' . $nav . ' .nav-mystuff-panel a[aria-current="page"]:link,' . $nav . ' .nav-mystuff-panel a[aria-current="page"]:visited,' . $nav . ' .nav-mystuff-panel a[aria-current="page"]:hover,' . $nav . ' .nav-mystuff-panel a[aria-current="page"]:focus-visible{color:#182533!important;background:#F4C15A!important;border:0!important;font-size:14px!important;font-weight:600!important;}'
 		. 'html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a.is-current,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a.is-current:link,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a.is-current:visited,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a.is-current:hover,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a[aria-current="page"],html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a[aria-current="page"]:link,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a[aria-current="page"]:visited,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a[aria-current="page"]:hover,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a.is-current span,html[data-abh-theme="dark"] .entry-content ' . $nav . ' .nav-mystuff-panel a[aria-current="page"] span{color:#182533!important;background:#F4C15A!important;border:0!important;font-size:14px!important;font-weight:600!important;}'
-		. '.abh-library-loop-head:has(.nav-mystuff[open]){position:relative;z-index:6;}';
+		. '.abh-library-loop-head:has(.nav-mystuff[open]){position:relative;z-index:6;}'
+		. '.abh-library-loop-head-cal{flex-direction:column;align-items:stretch;gap:0;padding:4px 0 8px;background:transparent;border:0;}'
+		. '.abh-library-loop-head-cal > .abh-library-loop-nav{width:100%;padding:0 0 8px!important;background:transparent!important;border-bottom:1px solid #1a2332;}'
+		. '.abh-library-loop-head-cal > .abh-library-loop-nav .nav-editorial{background:transparent;border-bottom:0;}'
+		. '.abh-library-loop-head-cal > .abh-log-cal-year-form{width:100%;margin:0;padding:8px 0 0;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:baseline;justify-content:stretch;gap:8px 16px;margin:0;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-summary{grid-column:1;min-width:0;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-nav-core{display:grid;grid-template-columns:28px 13rem 28px;grid-column:2;align-items:baseline;justify-items:center;column-gap:8px;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-filter{grid-column:3;margin-left:0;justify-self:end;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-stat.is-quiet{visibility:hidden;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-heading{font-size:12px;font-weight:500;color:#7a8f9e;gap:.45rem;align-items:baseline;justify-content:center;flex:0 0 auto;min-width:0;width:100%;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-month{color:#F4C15A;font-size:12px;font-weight:500;line-height:1.2;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-prev,.abh-library-loop-head-cal .abh-log-cal-next{width:28px;height:28px;min-width:28px;padding:0;border:0;border-bottom:0;border-radius:0;background:transparent;color:#7a8f9e;font-size:15px;line-height:1;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-prev:hover,.abh-library-loop-head-cal .abh-log-cal-prev:focus,.abh-library-loop-head-cal .abh-log-cal-next:hover,.abh-library-loop-head-cal .abh-log-cal-next:focus{background:transparent;border-color:transparent;color:#F4C15A;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-next.is-disabled{opacity:.35;background:transparent;border-color:transparent;color:#7a8f9e;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-today{height:auto;padding:0;border:0;border-bottom:1.5px solid transparent;border-radius:0;background:transparent;color:#7a8f9e;font-size:12px;font-weight:400;line-height:1.2;}'
+		. '.abh-library-loop-head-cal a.abh-log-cal-today:hover,.abh-library-loop-head-cal a.abh-log-cal-today:focus{background:transparent;border-color:transparent;color:#F4C15A;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-today.is-current{background:transparent;border-bottom-color:#F4C15A;color:#F4C15A;font-weight:500;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-year-wrap{position:relative;display:inline-grid;align-items:baseline;justify-items:start;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-year-face,.abh-library-loop-head-cal .abh-log-cal-year-wrap #abh-log-cal-year{grid-area:1/1;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-year-face{padding:0 1.05rem 0 0;color:#7a8f9e;font-size:12px;font-weight:500;line-height:1.2;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' fill=\'%237a8f9e\'%3E%3Cpath d=\'M5 7l5 5 5-5\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 0 55%;background-size:10px 10px;pointer-events:none;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-year-wrap:hover .abh-log-cal-year-face,.abh-library-loop-head-cal .abh-log-cal-year-wrap:focus-within .abh-log-cal-year-face{color:#F4C15A;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' fill=\'%23F4C15A\'%3E%3Cpath d=\'M5 7l5 5 5-5\'/%3E%3C/svg%3E");}'
+		. '.abh-library-loop-head-cal .abh-log-cal-year-wrap #abh-log-cal-year{all:unset;display:block;box-sizing:border-box;width:100%;min-width:0;height:1.2em!important;margin:0;padding:0;opacity:0;cursor:pointer;font-size:12px;line-height:1.2;color-scheme:light;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-summary,.abh-library-loop-head-cal .abh-log-cal-filter{font-size:12px;font-weight:400;color:#7a8f9e;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-filter::before{width:12px;height:12px;margin-right:6px;}'
+		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-today,.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next,.entry-content .abh-library-loop-head-cal a.abh-log-cal-filter{background:transparent!important;border-color:transparent!important;color:#7a8f9e!important;text-decoration:none;}'
+		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today.is-current,.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-filter:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-filter:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-filter.is-on{color:#F4C15A!important;}'
+		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-today.is-current{border-bottom:1.5px solid #F4C15A!important;}'
+		. '@media (max-width:720px){.abh-library-loop-head-cal{padding-left:12px;padding-right:12px;}.abh-library-loop-head-cal .abh-log-cal-nav-core{grid-template-columns:24px minmax(7.5rem,10.5rem) 24px;column-gap:4px;}.abh-library-loop-head-cal .abh-log-cal-prev,.abh-library-loop-head-cal .abh-log-cal-next{width:24px;height:24px;min-width:24px;}}';
 }
 }
 
@@ -1569,8 +1601,8 @@ function abh_library_grid_sort_options( $has_watched_sort = false ) {
 		$options['watched-down'] = 'Watched ↓';
 		$options['watched-up']   = 'Watched ↑';
 	}
-	$options['alpha-a-z']         = 'Alphabetical A-Z';
-	$options['alpha-z-a']         = 'Alphabetical Z-A';
+	$options['alpha-a-z']         = 'A-Z';
+	$options['alpha-z-a']         = 'Z-A';
 	$options['release-date-down'] = 'Released ↓';
 	$options['release-date-up']   = 'Released ↑';
 	$options['random']            = 'Random';
@@ -1876,7 +1908,9 @@ function abh_library_journal_index_markup() {
 			? '<a class="abh-journal-index-title" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>'
 			: '<span class="abh-journal-index-title">' . esc_html( $label ) . '</span>';
 		if ( function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $row ) ) {
-			$html .= '<div class="abh-journal-index-stars abh-loved-mark">Loved</div>';
+			$html .= function_exists( 'abh_loved_mark_html' )
+				? abh_loved_mark_html( 'abh-journal-index-stars abh-loved-mark' )
+				: '<div class="abh-journal-index-stars abh-loved-mark">Loved</div>';
 		}
 		$html .= '</div>';
 		$watched_label = function_exists( 'abh_library_format_watched_at' )
@@ -2160,6 +2194,9 @@ function abh_library_action_icon( $kind ) {
 	if ( $kind === 'heart' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 2.12) scale(1.38) translate(-12 -5.7)"><path class="abh-icon-fill" d="M12 20.4S4.6 15.4 4.6 10.2c0-2.5 2-4.5 4.5-4.5 1.5 0 2.8.7 3 1.9.4-1.2 1.6-1.9 3-1.9 2.5 0 4.5 2 4.5 4.5 0 5.2-7.4 10.2-7.4 10.2z" fill="none" stroke="currentColor" stroke-width="1.232" stroke-linejoin="round"/></g></svg>';
 	}
+	if ( $kind === 'timer' ) {
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="7.4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9 3.2h6M12 3.2v2.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M12 13V8.8M12 13l3.4 2.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+	}
 	// ✕ cross: destructive "Clear" / remove.
 	if ( $kind === 'clear' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -2238,6 +2275,15 @@ if ( ! function_exists( 'abh_journal_icon_button' ) ) {
 		$html .= abh_icon_tip_html( $label );
 		$html .= '</button>';
 		return $html;
+	}
+}
+
+if ( ! function_exists( 'abh_loved_mark_html' ) ) {
+	function abh_loved_mark_html( $class = 'abh-loved-mark' ) {
+		$icon = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'heart' ) : '';
+		return '<span class="' . esc_attr( $class ) . '" title="' . esc_attr__( 'Loved', 'abh' ) . '">'
+			. $icon
+			. '<span class="screen-reader-text">' . esc_html__( 'Loved', 'abh' ) . '</span></span>';
 	}
 }
 
@@ -6311,6 +6357,16 @@ function abh_library_calendar_month_url( $month, $opts = array() ) {
 }
 }
 
+if ( ! function_exists( 'abh_library_calendar_chrome_stats' ) ) {
+function abh_library_calendar_chrome_stats( $set = null ) {
+	static $stats = null;
+	if ( func_num_args() > 0 ) {
+		$stats = $set;
+	}
+	return $stats;
+}
+}
+
 if ( ! function_exists( 'abh_library_log_cal_nav_markup' ) ) {
 function abh_library_log_cal_nav_markup( $month ) {
 	$month = function_exists( 'abh_library_normalize_calendar_month' ) ? abh_library_normalize_calendar_month( $month ) : $month;
@@ -6324,7 +6380,7 @@ function abh_library_log_cal_nav_markup( $month ) {
 		$month = $start->format( 'Y-m' );
 	}
 	$month_year = substr( $month, 0, 4 );
-	$now_month  = wp_date( 'Y-m' );
+	$now_month  = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today( 'Y-m' ) : wp_date( 'Y-m' );
 	$prev       = $start->modify( '-1 month' )->format( 'Y-m' );
 	$next       = $start->modify( '+1 month' )->format( 'Y-m' );
 	// Render both forms and let CSS pick: the full name ("October") reads better
@@ -6345,6 +6401,15 @@ function abh_library_log_cal_nav_markup( $month ) {
 		$html .= '<input type="hidden" name="past" value="1" />';
 	}
 	$html .= '<div class="abh-log-cal-nav">';
+	$chrome = function_exists( 'abh_library_calendar_chrome_stats' ) ? abh_library_calendar_chrome_stats() : null;
+	$html .= '<p class="abh-log-cal-summary">';
+	$dated_label = is_array( $chrome ) && isset( $chrome['dated_label'] ) ? $chrome['dated_label'] : '';
+	$sched_label = is_array( $chrome ) && isset( $chrome['sched_label'] ) ? $chrome['sched_label'] : '';
+	$show_sched  = is_array( $chrome ) && ! empty( $chrome['show_sched'] );
+	$html .= '<span class="abh-log-cal-stat abh-log-cal-stat-dated">' . esc_html( $dated_label ) . '</span>';
+	$html .= '<span class="abh-log-cal-stat abh-log-cal-stat-sched' . ( $show_sched ? '' : ' is-quiet' ) . '"' . ( $show_sched ? '' : ' aria-hidden="true"' ) . '>' . esc_html( $sched_label ) . '</span>';
+	$html .= '</p>';
+	$html .= '<div class="abh-log-cal-nav-core">';
 	$html .= '<a class="abh-log-cal-prev" href="' . esc_url( abh_library_calendar_month_url( $prev ) ) . '"><span aria-hidden="true">‹</span><span class="screen-reader-text">Previous month</span></a>';
 	$html .= '<h2 class="abh-log-cal-heading"><span class="abh-log-cal-month"><span class="abh-log-cal-month-full">' . esc_html( $month_long ) . '</span><span class="abh-log-cal-month-short">' . esc_html( $month_short ) . '</span></span>';
 	$show_past = function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules();
@@ -6359,15 +6424,22 @@ function abh_library_log_cal_nav_markup( $month ) {
 		$max_year = $cur_year;
 	}
 	$html .= '<label class="screen-reader-text" for="abh-log-cal-year">Year</label>';
+	$html .= '<span class="abh-log-cal-year-wrap">';
+	$html .= '<span class="abh-log-cal-year-face" aria-hidden="true">' . esc_html( (string) $cur_year ) . '</span>';
 	$html .= '<select id="abh-log-cal-year" name="calyear" data-month="' . esc_attr( substr( $month, 5, 2 ) ) . '">';
 	for ( $y = $max_year; $y >= $min_year; $y-- ) {
 		$html .= '<option value="' . esc_attr( (string) $y ) . '"' . selected( $y, $cur_year, false ) . '>' . esc_html( (string) $y ) . '</option>';
 	}
 	$html .= '</select>';
+	$html .= '</span>';
 	$html .= '<a class="abh-log-cal-today' . ( $month === $now_month ? ' is-current' : '' ) . '" href="' . esc_url( abh_library_calendar_month_url( $now_month ) ) . '">Today</a>';
 	$html .= '</h2>';
 	$max_month = function_exists( 'abh_library_calendar_max_month' ) ? abh_library_calendar_max_month( get_current_user_id(), $show_past ) : $now_month;
 	$html .= '<a class="abh-log-cal-next' . ( $next <= $max_month ? '' : ' is-disabled' ) . '" href="' . esc_url( abh_library_calendar_month_url( $next ) ) . '"><span aria-hidden="true">›</span><span class="screen-reader-text">Next month</span></a>';
+	$html .= '</div>';
+	if ( is_array( $chrome ) && ! empty( $chrome['filter_html'] ) ) {
+		$html .= $chrome['filter_html'];
+	}
 	$html .= '</div>';
 	$html .= '<noscript><button type="submit" class="abh-log-cal-year-go">Show year</button></noscript>';
 	$html .= '</form>';
@@ -6402,6 +6474,9 @@ function abh_library_viewing_is_scheduled_row( $row ) {
 	if ( $watched_at === '' ) {
 		return false;
 	}
+	if ( function_exists( 'abh_library_watched_at_is_active_or_future' ) && ! abh_library_watched_at_is_active_or_future( $watched_at ) ) {
+		return false;
+	}
 	// Not marked Saw it → still a schedule on the calendar.
 	if ( empty( $row['watched'] ) || (int) $row['watched'] !== 1 ) {
 		return true;
@@ -6411,6 +6486,26 @@ function abh_library_viewing_is_scheduled_row( $row ) {
 		return true;
 	}
 	return function_exists( 'abh_library_watched_at_is_future' ) && abh_library_watched_at_is_future( $watched_at );
+}
+}
+
+if ( ! function_exists( 'abh_library_viewing_is_planned_row' ) ) {
+/**
+ * Planned watch (today/future or a missed schedule). Used for the calendar timer.
+ *
+ * @param array $row Viewing query row.
+ * @return bool
+ */
+function abh_library_viewing_is_planned_row( $row ) {
+	if ( function_exists( 'abh_library_viewing_is_scheduled_row' ) && abh_library_viewing_is_scheduled_row( $row ) ) {
+		return true;
+	}
+	if ( ! is_array( $row ) ) {
+		return false;
+	}
+	$created = isset( $row['viewing_created_at'] ) ? $row['viewing_created_at'] : ( isset( $row['created_at'] ) ? $row['created_at'] : null );
+	return function_exists( 'abh_library_viewing_is_expired_schedule' )
+		&& abh_library_viewing_is_expired_schedule( isset( $row['watched_at'] ) ? $row['watched_at'] : '', $created );
 }
 }
 
@@ -6478,6 +6573,39 @@ function abh_library_calendar_sort_title_rows( $rows ) {
 }
 }
 
+if ( ! function_exists( 'abh_library_calendar_sort_recent_rows' ) ) {
+function abh_library_calendar_sort_recent_rows( $rows ) {
+	if ( ! is_array( $rows ) ) {
+		return array();
+	}
+	usort(
+		$rows,
+		static function ( $a, $b ) {
+			$au = isset( $a['updated_at'] ) ? (string) $a['updated_at'] : '';
+			$bu = isset( $b['updated_at'] ) ? (string) $b['updated_at'] : '';
+			$aa = isset( $a['created_at'] ) ? (string) $a['created_at'] : '';
+			$ba = isset( $b['created_at'] ) ? (string) $b['created_at'] : '';
+			$akey = $au !== '' ? $au : $aa;
+			$bkey = $bu !== '' ? $bu : $ba;
+			$cmp  = strcmp( $bkey, $akey );
+			if ( $cmp !== 0 ) {
+				return $cmp;
+			}
+			$aid = isset( $a['library_id'] ) ? (int) $a['library_id'] : 0;
+			$bid = isset( $b['library_id'] ) ? (int) $b['library_id'] : 0;
+			if ( $bid !== $aid ) {
+				return $bid - $aid;
+			}
+			return strcasecmp(
+				abh_library_calendar_title_sort_key( $a ),
+				abh_library_calendar_title_sort_key( $b )
+			);
+		}
+	);
+	return $rows;
+}
+}
+
 if ( ! function_exists( 'abh_library_viewing_chip_html' ) ) {
 function abh_library_viewing_chip_html( $row ) {
 	$label  = abh_library_viewing_label( $row );
@@ -6489,9 +6617,13 @@ function abh_library_viewing_chip_html( $row ) {
 	}
 	$format = trim( (string) ( isset( $row['format'] ) ? $row['format'] : '' ) );
 	$scheduled = function_exists( 'abh_library_viewing_is_scheduled_row' ) && abh_library_viewing_is_scheduled_row( $row );
+	$planned   = function_exists( 'abh_library_viewing_is_planned_row' ) && abh_library_viewing_is_planned_row( $row );
 	$entry_id  = isset( $row['library_id'] ) ? (int) $row['library_id'] : ( isset( $row['id'] ) ? (int) $row['id'] : 0 );
 	$watch_at  = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
-	$undated   = ( $watch_at === '' );
+	$undated    = ( $watch_at === '' );
+	$year_only  = (bool) preg_match( '/^\d{4}$/', $watch_at );
+	$month_only = (bool) preg_match( '/^\d{4}-\d{2}$/', $watch_at );
+	$day_dated  = (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', $watch_at );
 	$chip_attrs = '';
 	if ( $entry_id > 0 ) {
 		$chip_attrs .= ' data-entry-id="' . esc_attr( (string) $entry_id ) . '"';
@@ -6503,13 +6635,20 @@ function abh_library_viewing_chip_html( $row ) {
 	if ( $year !== '' ) {
 		$chip_attrs .= ' data-year="' . esc_attr( $year ) . '"';
 	}
-	$html      = '<span class="abh-log-cal-item' . ( $scheduled ? ' is-scheduled' : '' ) . ( $undated ? ' is-cal-drag' : '' ) . '"' . $chip_attrs . '>';
-	if ( $undated ) {
-		$grip  = '<svg viewBox="0 0 12 20" aria-hidden="true" focusable="false"><circle cx="3" cy="4" r="1.5"/><circle cx="9" cy="4" r="1.5"/><circle cx="3" cy="10" r="1.5"/><circle cx="9" cy="10" r="1.5"/><circle cx="3" cy="16" r="1.5"/><circle cx="9" cy="16" r="1.5"/></svg>';
-		$html .= '<button type="button" class="abh-log-cal-handle" aria-label="' . esc_attr__( 'Move to a year', 'abh' ) . '">' . $grip . '</button>';
+	$html      = '<span class="abh-log-cal-item' . ( $scheduled ? ' is-scheduled' : '' ) . ( $planned ? ' is-planned' : '' ) . ( $undated ? ' is-cal-drag' : '' ) . ( $year_only ? ' is-cal-year-move' : '' ) . ( $month_only ? ' is-cal-month-move' : '' ) . ( $day_dated ? ' is-cal-day-move' : '' ) . '"' . $chip_attrs . '>';
+	if ( $year_only || $month_only || $day_dated ) {
+		$grip = '<svg viewBox="0 0 12 20" aria-hidden="true" focusable="false"><circle cx="3" cy="4" r="1.5"/><circle cx="9" cy="4" r="1.5"/><circle cx="3" cy="10" r="1.5"/><circle cx="9" cy="10" r="1.5"/><circle cx="3" cy="16" r="1.5"/><circle cx="9" cy="16" r="1.5"/></svg>';
+		$move = $day_dated
+			? __( 'Move to another day this month', 'abh' )
+			: ( $month_only
+				? __( 'Move to a date on the calendar', 'abh' )
+				: __( 'Move to another year or no date', 'abh' ) );
+		$html .= '<button type="button" class="abh-log-cal-handle" aria-label="' . esc_attr( $move ) . '">' . $grip . '</button>';
 	}
-	if ( $scheduled ) {
-		$html .= '<span class="abh-log-cal-scheduled">' . esc_html__( 'Scheduled', 'abh' ) . '</span>';
+	if ( $planned ) {
+		$timer = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'timer' ) : '';
+		$html .= '<span class="abh-log-cal-timer" title="' . esc_attr__( 'Scheduled', 'abh' ) . '">' . $timer
+			. '<span class="screen-reader-text">' . esc_html__( 'Scheduled', 'abh' ) . '</span></span>';
 	}
 	if ( $undated || $href === '' ) {
 		$html .= '<span class="abh-log-cal-name">';
@@ -6525,7 +6664,12 @@ function abh_library_viewing_chip_html( $row ) {
 		$html .= '<span class="abh-log-cal-format">' . esc_html( $format ) . '</span>';
 	}
 	if ( function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $row ) ) {
-		$html .= '<span class="abh-log-cal-rating abh-loved-mark">Loved</span>';
+		$html .= function_exists( 'abh_loved_mark_html' )
+			? abh_loved_mark_html( 'abh-log-cal-rating abh-loved-mark' )
+			: '<span class="abh-log-cal-rating abh-loved-mark">Loved</span>';
+	}
+	if ( $year_only || $month_only || $day_dated ) {
+		$html .= '<button type="button" class="abh-log-cal-year-clear" aria-label="' . esc_attr__( 'Remove watch date', 'abh' ) . '">✕</button>';
 	}
 	$html .= '</span>';
 	return $html;
@@ -6545,27 +6689,134 @@ function abh_library_viewing_more_html( $count, $iso ) {
 }
 
 if ( ! function_exists( 'abh_library_calendar_add_year_markup' ) ) {
-function abh_library_calendar_add_year_markup( $have_years = array() ) {
-	$min  = 1888;
-	$max  = function_exists( 'abh_library_watched_at_max_year' ) ? (int) abh_library_watched_at_max_year() : ( (int) wp_date( 'Y' ) + 5 );
-	$have = array();
-	foreach ( (array) $have_years as $year ) {
+function abh_library_calendar_add_year_markup( $have_years = array(), $now_year = '' ) {
+	$now_year = preg_match( '/^\d{4}$/', (string) $now_year ) ? (string) $now_year : wp_date( 'Y' );
+	$html  = '<div class="abh-log-cal-year-bar">';
+	$html .= '<button type="button" class="abh-log-cal-this-year" data-year="' . esc_attr( $now_year ) . '" aria-label="' . esc_attr( sprintf( __( 'Show %s', 'abh' ), $now_year ) ) . '">' . esc_html( $now_year ) . '</button>';
+	$html .= '</div>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_library_calendar_payload_row' ) ) {
+function abh_library_calendar_payload_row( $row ) {
+	return array(
+		'watched_at'         => isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
+		'title'              => isset( $row['title'] ) ? (string) $row['title'] : '',
+		'year'               => isset( $row['year'] ) ? (string) $row['year'] : '',
+		'library_id'         => isset( $row['library_id'] ) ? (int) $row['library_id'] : 0,
+		'created_at'         => isset( $row['created_at'] ) ? (string) $row['created_at'] : '',
+		'updated_at'         => isset( $row['updated_at'] ) ? (string) $row['updated_at'] : '',
+		'viewing_created_at' => isset( $row['viewing_created_at'] ) ? (string) $row['viewing_created_at'] : '',
+		'chip'               => abh_library_viewing_chip_html( $row ),
+		'scheduled'          => ( function_exists( 'abh_library_viewing_is_scheduled_row' ) && abh_library_viewing_is_scheduled_row( $row ) ) ? 1 : 0,
+	);
+}
+}
+
+if ( ! function_exists( 'abh_library_calendar_undated_sort_markup' ) ) {
+function abh_library_calendar_undated_sort_markup() {
+	$html  = '<div class="abh-log-cal-undated-sort" role="group" aria-label="' . esc_attr__( 'Sort', 'abh' ) . '">';
+	$html .= '<button type="button" class="abh-log-cal-undated-sort-opt" data-sort="alpha" aria-pressed="false">' . esc_html__( 'A-Z', 'abh' ) . '</button>';
+	$html .= '<button type="button" class="abh-log-cal-undated-sort-opt is-current" data-sort="recent" aria-pressed="true">' . esc_html__( 'Recently added', 'abh' ) . '</button>';
+	$html .= '</div>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_library_calendar_month_only_counts' ) ) {
+function abh_library_calendar_month_only_counts( $items ) {
+	$counts = array();
+	foreach ( (array) $items as $row ) {
+		$date = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
+		$ym   = '';
+		if ( preg_match( '/^(\d{4}-\d{2})-\d{2}$/', $date, $m ) ) {
+			$ym = $m[1];
+		} elseif ( preg_match( '/^\d{4}-\d{2}$/', $date ) ) {
+			$ym = $date;
+		}
+		if ( $ym === '' ) {
+			continue;
+		}
+		if ( ! isset( $counts[ $ym ] ) ) {
+			$counts[ $ym ] = 0;
+		}
+		$counts[ $ym ]++;
+	}
+	return $counts;
+}
+}
+
+if ( ! function_exists( 'abh_library_calendar_year_months_markup' ) ) {
+function abh_library_calendar_year_months_markup( $year, $now_month = '', $counts = array(), $view_month = '' ) {
+	$year = (string) $year;
+	if ( ! preg_match( '/^\d{4}$/', $year ) ) {
+		return '';
+	}
+	$now_month = preg_match( '/^\d{4}-\d{2}$/', (string) $now_month ) ? (string) $now_month : wp_date( 'Y-m' );
+	$view_month = preg_match( '/^\d{4}-\d{2}$/', (string) $view_month ) ? (string) $view_month : $now_month;
+	$now_y     = substr( $now_month, 0, 4 );
+	$now_m     = (int) substr( $now_month, 5, 2 );
+	if ( (int) $year > (int) $now_y ) {
+		return '';
+	}
+	$max = ( $year === $now_y ) ? $now_m : 12;
+	if ( $max < 1 ) {
+		return '';
+	}
+	$html = '<div class="abh-log-cal-year-months" role="list" aria-label="' . esc_attr( sprintf( __( 'Months in %s', 'abh' ), $year ) ) . '">';
+	for ( $m = 1; $m <= $max; $m++ ) {
+		$ym    = $year . '-' . sprintf( '%02d', $m );
+		$label = date_i18n( 'M', strtotime( $ym . '-15 12:00:00' ) );
+		$n     = isset( $counts[ $ym ] ) ? (int) $counts[ $ym ] : 0;
+		$cls   = ( $ym === $view_month ) ? ' is-current' : '';
+		$html .= '<button type="button" class="abh-log-cal-year-month' . $cls . '" data-month="' . esc_attr( $ym ) . '" role="listitem">' . esc_html( $label ) . ' (' . esc_html( (string) $n ) . ')</button>';
+	}
+	$html .= '</div>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_library_calendar_year_stamp_counts' ) ) {
+function abh_library_calendar_year_stamp_counts( $items ) {
+	$counts = array();
+	foreach ( (array) $items as $row ) {
+		$date = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
+		if ( ! preg_match( '/^(\d{4})(?:-\d{2}(?:-\d{2})?)?$/', $date, $m ) ) {
+			continue;
+		}
+		$year = $m[1];
+		if ( ! isset( $counts[ $year ] ) ) {
+			$counts[ $year ] = 0;
+		}
+		$counts[ $year ]++;
+	}
+	return $counts;
+}
+}
+
+if ( ! function_exists( 'abh_library_calendar_undated_years_markup' ) ) {
+function abh_library_calendar_undated_years_markup( $year_keys = array(), $counts = array(), $now_year = '' ) {
+	$min      = 1888;
+	$now      = (int) wp_date( 'Y' );
+	$now_year = preg_match( '/^\d{4}$/', (string) $now_year ) ? (string) $now_year : (string) $now;
+	$have     = array();
+	foreach ( (array) $year_keys as $year ) {
 		$year = (string) $year;
 		if ( preg_match( '/^\d{4}$/', $year ) ) {
 			$have[ $year ] = true;
 		}
 	}
-	$opts = '';
-	for ( $y = $max; $y >= $min; $y-- ) {
+	$html = '<div class="abh-log-cal-undated-years" role="list" aria-label="' . esc_attr__( 'Years', 'abh' ) . '">';
+	for ( $y = $now; $y >= $min; $y-- ) {
 		$key = (string) $y;
-		if ( isset( $have[ $key ] ) ) {
-			continue;
+		$n   = isset( $counts[ $key ] ) ? (int) $counts[ $key ] : 0;
+		$cls = isset( $have[ $key ] ) ? ' is-have' : '';
+		if ( $key === $now_year ) {
+			$cls .= ' is-current';
 		}
-		$opts .= '<button type="button" class="abh-log-cal-add-year-opt" data-year="' . esc_attr( $key ) . '">' . esc_html( $key ) . '</button>';
+		$html .= '<button type="button" class="abh-log-cal-undated-year' . $cls . '" data-year="' . esc_attr( $key ) . '" role="listitem">' . esc_html( $key ) . ' (' . esc_html( (string) $n ) . ')</button>';
 	}
-	$html  = '<div class="abh-log-cal-add-year">';
-	$html .= '<button type="button" class="abh-log-cal-add-year-open" aria-haspopup="listbox" aria-expanded="false" aria-label="' . esc_attr__( 'Add year', 'abh' ) . '">' . esc_html__( '+ Year', 'abh' ) . '</button>';
-	$html .= '<div class="abh-log-cal-add-year-list" hidden role="listbox" aria-label="' . esc_attr__( 'Years to add', 'abh' ) . '">' . $opts . '</div>';
 	$html .= '</div>';
 	return $html;
 }
@@ -6584,6 +6835,18 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	$years       = array();
 	$undated     = array();
 	$month_year  = substr( $month, 0, 4 );
+	$show_past   = function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules();
+	if ( ! $show_past && function_exists( 'abh_library_viewing_is_expired_schedule' ) ) {
+		$kept = array();
+		foreach ( (array) $items as $row ) {
+			$created = isset( $row['viewing_created_at'] ) ? $row['viewing_created_at'] : ( isset( $row['created_at'] ) ? $row['created_at'] : null );
+			if ( abh_library_viewing_is_expired_schedule( isset( $row['watched_at'] ) ? $row['watched_at'] : '', $created ) ) {
+				continue;
+			}
+			$kept[] = $row;
+		}
+		$items = $kept;
+	}
 	foreach ( (array) $items as $row ) {
 		$date = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
 		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
@@ -6595,8 +6858,14 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 				$by_day[ $day ] = array();
 			}
 			$by_day[ $day ][] = $row;
-		} elseif ( $date === $month ) {
-			$month_only[] = $row;
+		} elseif ( preg_match( '/^\d{4}-\d{2}$/', $date ) ) {
+			if ( $date === $month ) {
+				$month_only[] = $row;
+			}
+			$month_year_key = substr( $date, 0, 4 );
+			if ( ! isset( $years[ $month_year_key ] ) ) {
+				$years[ $month_year_key ] = array();
+			}
 		} elseif ( preg_match( '/^\d{4}$/', $date ) ) {
 			if ( ! isset( $years[ $date ] ) ) {
 				$years[ $date ] = array();
@@ -6625,7 +6894,9 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		foreach ( $years as $year_key => $year_rows ) {
 			$years[ $year_key ] = abh_library_calendar_sort_title_rows( $year_rows );
 		}
-		$undated = abh_library_calendar_sort_title_rows( array_values( $undated ) );
+		$undated = function_exists( 'abh_library_calendar_sort_recent_rows' )
+			? abh_library_calendar_sort_recent_rows( array_values( $undated ) )
+			: abh_library_calendar_sort_title_rows( array_values( $undated ) );
 	} else {
 		$undated = array_values( $undated );
 	}
@@ -6637,11 +6908,10 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	}
 	$days_in_month = (int) $start->format( 't' );
 	$lead          = (int) $start->format( 'w' );
-	$today         = wp_date( 'Y-m-d' );
-	$now_month     = wp_date( 'Y-m' );
+	$today         = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' );
+	$now_month     = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today( 'Y-m' ) : wp_date( 'Y-m' );
 	$month_name    = date_i18n( 'F', strtotime( $month . '-15 12:00:00' ) );
 	$heading       = $month_name . ' ' . $month_year;
-	$show_past     = function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules();
 	$max_month     = function_exists( 'abh_library_calendar_max_month' ) ? abh_library_calendar_max_month( get_current_user_id(), $show_past ) : $now_month;
 	$year_min      = 1888;
 	$year_max      = function_exists( 'abh_library_watched_at_max_year' ) ? (int) abh_library_watched_at_max_year() : ( (int) wp_date( 'Y' ) + 5 );
@@ -6655,11 +6925,20 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 			'scheduled' => 0,
 			'undated'   => 0,
 		);
-	$dated_n       = isset( $stats['dated'] ) ? (int) $stats['dated'] : 0;
-	$sched_n       = isset( $stats['scheduled'] ) ? (int) $stats['scheduled'] : 0;
-	$undated_n     = max( isset( $stats['undated'] ) ? (int) $stats['undated'] : 0, count( $undated ) );
+	$dated_n   = 0;
+	$sched_n   = 0;
+	foreach ( $by_day as $day_rows ) {
+		foreach ( (array) $day_rows as $day_row ) {
+			if ( function_exists( 'abh_library_viewing_is_scheduled_row' ) && abh_library_viewing_is_scheduled_row( $day_row ) ) {
+				$sched_n++;
+			} else {
+				$dated_n++;
+			}
+		}
+	}
+	$undated_n = max( isset( $stats['undated'] ) ? (int) $stats['undated'] : 0, count( $undated ) );
 	$dated_label   = sprintf(
-		/* translators: %s: number of distinct days with a confirmed watch */
+		/* translators: %s: number of films with a watch date this month */
 		_n( '%s with watch date', '%s with watch dates', $dated_n, 'abh' ),
 		number_format_i18n( $dated_n )
 	);
@@ -6668,13 +6947,17 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		_n( '%s scheduled', '%s scheduled', $sched_n, 'abh' ),
 		number_format_i18n( $sched_n )
 	);
-	$html .= '<div class="abh-log-cal-filters">';
-	$html .= '<p class="abh-log-cal-summary">';
-	$html .= '<span class="abh-log-cal-stat">' . esc_html( $dated_label ) . '</span>';
-	$html .= '<span class="abh-log-cal-stat">' . esc_html( $sched_label ) . '</span>';
-	$html .= '</p>';
-	$html .= '<a class="abh-log-cal-filter' . ( $show_past ? ' is-on' : '' ) . '" href="' . esc_url( $show_past ? $past_off_url : $past_on_url ) . '" role="switch" aria-checked="' . ( $show_past ? 'true' : 'false' ) . '">' . esc_html__( 'Show past schedules', 'abh' ) . '</a>';
-	$html .= '</div>';
+	$filter_html  = '<a class="abh-log-cal-filter' . ( $show_past ? ' is-on' : '' ) . '" href="' . esc_url( $show_past ? $past_off_url : $past_on_url ) . '" role="switch" aria-checked="' . ( $show_past ? 'true' : 'false' ) . '">' . esc_html__( 'Show past schedules', 'abh' ) . '</a>';
+	if ( function_exists( 'abh_library_calendar_chrome_stats' ) ) {
+		abh_library_calendar_chrome_stats(
+			array(
+				'dated_label' => $dated_label,
+				'sched_label' => $sched_label,
+				'show_sched'  => ( $month >= $now_month ),
+				'filter_html' => $filter_html,
+			)
+		);
+	}
 	$html .= '<div class="abh-log-cal-weekdays" aria-hidden="true">';
 	$weekdays = array(
 		array( 'Sun', 'S' ),
@@ -6727,27 +7010,49 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		}
 	);
 	$html .= '<div class="abh-log-cal-extras">';
-	$html .= abh_library_calendar_add_year_markup( $year_keys );
+	$html .= abh_library_calendar_add_year_markup( $year_keys, wp_date( 'Y' ) );
 	if ( $month_only ) {
-		$html .= '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime this month</h3>';
+		$html .= '<div class="abh-log-cal-bucket" data-kind="month">';
+		$html .= '<div class="abh-log-cal-bucket-head"><h3>Sometime in ' . esc_html( $start->format( 'F, Y' ) ) . ' (' . esc_html( (string) count( $month_only ) ) . ')</h3></div>';
 		foreach ( $month_only as $row ) {
 			$html .= abh_library_viewing_chip_html( $row );
 		}
 		$html .= '</div>';
 	}
-	foreach ( $year_keys as $year_key ) {
-		$html .= '<div class="abh-log-cal-bucket" data-kind="year" data-year="' . esc_attr( $year_key ) . '"><h3>Sometime in ' . esc_html( $year_key ) . '</h3>';
-		foreach ( $years[ $year_key ] as $row ) {
-			$html .= abh_library_viewing_chip_html( $row );
+	if ( $year_keys ) {
+		$month_counts = function_exists( 'abh_library_calendar_month_only_counts' ) ? abh_library_calendar_month_only_counts( $items ) : array();
+		$html .= '<div class="abh-log-cal-years">';
+		$html .= '<button type="button" class="abh-log-cal-years-prev" aria-label="' . esc_attr__( 'Previous year', 'abh' ) . '"><span aria-hidden="true">‹</span></button>';
+		$html .= '<button type="button" class="abh-log-cal-years-next" aria-label="' . esc_attr__( 'Next year', 'abh' ) . '"><span aria-hidden="true">›</span></button>';
+		$html .= '<div class="abh-log-cal-years-track">';
+		foreach ( $year_keys as $year_key ) {
+			$html .= '<div class="abh-log-cal-bucket" data-kind="year" data-year="' . esc_attr( $year_key ) . '">';
+			$html .= '<div class="abh-log-cal-bucket-head"><h3>Sometime in ' . esc_html( $year_key ) . ' (' . esc_html( (string) count( $years[ $year_key ] ) ) . ')</h3></div>';
+			$html .= '<div class="abh-log-cal-year-films">';
+			foreach ( $years[ $year_key ] as $row ) {
+				$html .= abh_library_viewing_chip_html( $row );
+			}
+			$html .= '</div>';
+			$html .= abh_library_calendar_year_months_markup( $year_key, $now_month, $month_counts, $month );
+			$html .= '</div>';
 		}
-		$html .= '</div>';
+		$html .= '</div></div>';
 	}
 	if ( $undated ) {
-		$html .= '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date (' . esc_html( (string) (int) $undated_n ) . ')</h3>';
+		$year_counts = function_exists( 'abh_library_calendar_year_stamp_counts' ) ? abh_library_calendar_year_stamp_counts( $items ) : array();
+		$html .= '<div class="abh-log-cal-bucket" data-kind="undated">';
+		$html .= '<div class="abh-log-cal-bucket-head"><h3>No watch date (' . esc_html( (string) (int) $undated_n ) . ')</h3>';
+		$html .= '<div class="abh-log-cal-bucket-tools">';
+		$html .= abh_library_calendar_undated_sort_markup();
+		$html .= '</div></div>';
+		$html .= '<div class="abh-log-cal-undated-body">';
+		$html .= '<div class="abh-log-cal-undated-films">';
 		foreach ( $undated as $row ) {
 			$html .= abh_library_viewing_chip_html( $row );
 		}
 		$html .= '</div>';
+		$html .= abh_library_calendar_undated_years_markup( $year_keys, $year_counts, substr( $now_month, 0, 4 ) );
+		$html .= '</div></div>';
 	}
 	$html .= '</div>';
 	if ( ! $items && abh_library_search_query() === '' ) {
@@ -6791,26 +7096,14 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	ksort( $payload_by_day );
 	foreach ( $payload_by_day as $day_rows ) {
 		foreach ( $day_rows as $row ) {
-			$payload[] = array(
-				'watched_at' => isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
-				'title'      => isset( $row['title'] ) ? (string) $row['title'] : '',
-				'year'       => isset( $row['year'] ) ? (string) $row['year'] : '',
-				'library_id' => isset( $row['library_id'] ) ? (int) $row['library_id'] : 0,
-				'chip'       => abh_library_viewing_chip_html( $row ),
-			);
+			$payload[] = abh_library_calendar_payload_row( $row );
 		}
 	}
 	if ( function_exists( 'abh_library_calendar_sort_title_rows' ) ) {
 		$payload_loose = abh_library_calendar_sort_title_rows( $payload_loose );
 	}
 	foreach ( $payload_loose as $row ) {
-		$payload[] = array(
-			'watched_at' => isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
-			'title'      => isset( $row['title'] ) ? (string) $row['title'] : '',
-			'year'       => isset( $row['year'] ) ? (string) $row['year'] : '',
-			'library_id' => isset( $row['library_id'] ) ? (int) $row['library_id'] : 0,
-			'chip'       => abh_library_viewing_chip_html( $row ),
-		);
+		$payload[] = abh_library_calendar_payload_row( $row );
 	}
 	$html .= '<script type="application/json" id="abh-log-cal-data">' . wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE ) . '</script>';
 	$html .= '</div>';
@@ -6969,7 +7262,9 @@ function abh_library_entry_markup( $row ) {
 		$html .= '<button type="button" class="journal-status abh-library-edit" data-entry-id="' . $edit_id . '">Unwatched</button>';
 	}
 	if ( function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $row ) ) {
-		$html .= '<div class="movie-rating abh-loved-mark">Loved</div>';
+		$html .= function_exists( 'abh_loved_mark_html' )
+			? abh_loved_mark_html( 'movie-rating abh-loved-mark' )
+			: '<div class="movie-rating abh-loved-mark">Loved</div>';
 	}
 	$html .= '</div>';
 	$viewings_html = function_exists( 'abh_library_viewings_markup' ) ? abh_library_viewings_markup( isset( $row['viewings'] ) ? $row['viewings'] : array(), 'Log', isset( $row['notes'] ) ? $row['notes'] : '' ) : '';
@@ -7725,9 +8020,10 @@ add_action(
 		$css .= '.abh-profile-library-bit .abh-profile-view-link{display:inline-flex;align-items:center;margin:0;padding:0;line-height:1.2;font-size:inherit;font-weight:600;}';
 		$css .= '.abh-library-pins{margin:0;}';
 		$css .= '.abh-log-calendar{width:100%;max-width:100%;margin:0 0 1.5rem;min-width:0;overflow:hidden;}';
-		$css .= '.abh-log-cal-filters{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:0 0 10px;}';
+		$css .= '.abh-log-cal-filters{display:none;}';
 		$css .= '.abh-log-cal-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .95rem;margin:0;padding:0;font-size:.82rem;font-weight:700;color:#5c6f7c;line-height:1.2;}';
 		$css .= '.abh-log-cal-stat{white-space:nowrap;}';
+		$css .= '.abh-log-cal-stat.is-quiet{visibility:hidden;}';
 		$css .= '.abh-log-cal-filter{display:inline-flex;align-items:center;margin:0;padding:0;border:0;background:transparent;color:#5c6f7c;font-size:.82rem;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer;}';
 		$css .= '.abh-log-cal-filter:hover,.abh-log-cal-filter:focus{color:#F4C15A;outline:none;}';
 		$css .= '.abh-log-cal-filter.is-on{color:#F4C15A;}';
@@ -7735,7 +8031,10 @@ add_action(
 		$css .= '.abh-log-cal-filter.is-on::before{background:#F4C15A;border-color:#F4C15A;box-shadow:inset 0 0 0 2px #fff;}';
 		$css .= '.abh-library-viewings-mode{min-width:0;max-width:100%;overflow-x:hidden;}';
 		$css .= '.abh-log-cal-wd-short{display:none;}';
-		$css .= '.abh-log-cal-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;}';
+		$css .= '.abh-log-cal-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px 12px;margin:0 0 12px;}';
+		$css .= '.abh-log-cal-nav-core{display:flex;align-items:baseline;justify-content:center;gap:8px;min-width:0;grid-column:2;}';
+		$css .= '.abh-log-cal-nav .abh-log-cal-summary{min-width:0;grid-column:1;}';
+		$css .= '.abh-log-cal-nav .abh-log-cal-filter{justify-self:end;min-width:0;grid-column:3;}';
 		$css .= '.abh-log-cal-heading{margin:0;flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;font-size:1.15rem;font-weight:700;color:#2A4657;line-height:1.2;}';
 		$css .= '.abh-log-cal-month{display:inline-block;}';
 		$css .= '.abh-log-cal-month-full{display:inline;}.abh-log-cal-month-short{display:none;}';
@@ -7749,20 +8048,24 @@ add_action(
 		$css .= '.abh-log-cal-prev:hover,.abh-log-cal-prev:focus,.abh-log-cal-next:hover,.abh-log-cal-next:focus{color:#F4C15A;background:#fff;border-color:#F4C15A;outline:none;}';
 		$css .= '.abh-log-cal-next.is-disabled{opacity:.35;border-color:#c5d0d6;background:#fff;color:#7a8b95;pointer-events:none;}';
 		$css .= '.controls-bar-viewings .abh-log-cal-year-form{flex:1 1 auto;min-width:0;margin:0;}';
-		$css .= '.controls-bar-viewings .abh-log-cal-nav{display:flex;width:100%;margin:0;justify-content:space-between;align-items:center;gap:8px;}';
-		$css .= '.controls-bar-viewings .abh-log-cal-heading{flex:1 1 auto;justify-content:center;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);width:100%;margin:0;align-items:center;gap:8px 12px;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-heading{flex:0 1 auto;justify-content:center;}';
 		$css .= '.controls-bar-viewings .abh-log-cal-prev,.controls-bar-viewings .abh-log-cal-next{flex:0 0 auto;}';
 		$css .= '.controls-bar-viewings .abh-log-cal-year-go{margin:0;}';
 		$css .= '.abh-log-cal-weekdays,.abh-log-cal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;box-sizing:border-box;}';
 		$css .= '.abh-log-cal-days{border:1px solid #e2e8ec;}';
 		$css .= '.abh-log-cal-weekdays span{text-align:center;font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#5c6f7c;padding:.35rem 0;}';
-		$css .= '.abh-log-cal-day{min-height:7.25rem;border:0;border-right:1px solid #e2e8ec;border-bottom:1px solid #e2e8ec;padding:.4rem .4rem .5rem;background:#fff;box-sizing:border-box;min-width:0;overflow:hidden;}';
+		$css .= '.abh-log-cal-day{min-height:4.75rem;border:0;border-right:1px solid #e2e8ec;border-bottom:1px solid #e2e8ec;padding:.28rem .32rem .32rem;background:#fff;box-sizing:border-box;min-width:0;overflow:hidden;}';
 		$css .= '.abh-log-cal-day:nth-child(7n){border-right:0;}';
 		$css .= '.abh-log-cal-item-year{font-weight:500;}';
 		$css .= '.abh-log-cal-day.is-pad{background:transparent;border-color:transparent;min-height:0;padding:0;}';
 		$css .= '.abh-log-cal-day.is-today{box-shadow:inset 0 0 0 2px #F4C15A;}';
+		$css .= '.abh-log-cal-day.is-drop{background:rgba(244,193,90,.12);box-shadow:inset 0 0 0 2px #F4C15A;}';
+		$css .= '.abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad){cursor:pointer;}';
+		$css .= '.abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):hover,.abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):focus-visible{background:rgba(244,193,90,.12);box-shadow:inset 0 0 0 2px #F4C15A;outline:none;}';
+		$css .= '.abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):hover .abh-log-cal-num,.abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):focus-visible .abh-log-cal-num{color:#F4C15A;}';
 		$css .= '.abh-log-cal-day.is-jump{box-shadow:inset 0 0 0 2px #D48B1F;}';
-		$css .= '.abh-log-cal-num{display:block;font-size:.78rem;font-weight:700;color:#2A4657;margin:0 0 .3rem;}';
+		$css .= '.abh-log-cal-num{display:block;font-size:.78rem;font-weight:700;color:#2A4657;margin:0 0 .18rem;}';
 		// A busy day clips its list to the cell height, so the cell shows its
 		// first film and this More… opener for the rest. It is a button, so
 		// strip the button chrome and style it as the small link it reads as.
@@ -7771,39 +8074,62 @@ add_action(
 		$css .= '.abh-log-cal-more:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}';
 		$css .= '.abh-log-cal-item{display:block;margin:0 0 .28rem;padding:.2rem .3rem;border-radius:6px;background:#f3f7f9;color:#2A4657;text-decoration:none;font-size:.78rem;line-height:1.25;font-weight:600;}';
 		$css .= '.abh-log-cal-item.is-scheduled{background:rgba(244,193,90,.14);color:#B67818;box-shadow:inset 0 0 0 1px rgba(182,120,24,.35);}';
-		$css .= '.abh-log-cal-scheduled{display:block;margin:0 0 .12rem;font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#B67818;line-height:1.1;}';
+		$css .= '.abh-log-cal-timer{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:18px;height:18px;margin:.02rem .28rem 0 0;color:#F4C15A;vertical-align:middle;}';
+		$css .= '.abh-log-cal-timer svg{display:block;width:18px;height:18px;}';
 		$css .= '.abh-log-cal-name{color:inherit;text-decoration:none;}';
 		$css .= '.abh-log-cal-item[data-entry-id]{cursor:pointer;}';
 		$css .= '.abh-log-cal-item.is-cal-drag{-webkit-user-select:none;user-select:none;cursor:pointer;}';
 		$css .= '.abh-log-cal-item.is-cal-drag .abh-log-cal-name{-webkit-user-drag:none;}';
-		$css .= '.abh-log-cal-handle{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:22px;min-width:22px;min-height:28px;margin:0 .1rem 0 0;padding:0;border:0;border-radius:4px;background:transparent;color:#8a9aa4;cursor:grab;vertical-align:middle;touch-action:none;}';
+		$css .= '.abh-log-cal-item.is-cal-day-move{-webkit-user-select:none;user-select:none;cursor:grab;touch-action:none;}';
+		$css .= '.abh-log-cal-item.is-cal-day-move .abh-log-cal-name{-webkit-user-drag:none;}';
+		$css .= '.abh-log-cal-item.is-cal-day-move.is-cal-dragging,.abh-log-cal-item.is-cal-day-move .abh-log-cal-name{cursor:grabbing;}';
+		$css .= '.abh-log-cal-handle{appearance:none;-webkit-appearance:none;display:none;align-items:center;justify-content:center;flex:0 0 auto;width:22px;min-width:22px;min-height:28px;margin:0 .1rem 0 0;padding:0;border:0;border-radius:4px;background:transparent;color:#8a9aa4;cursor:grab;vertical-align:middle;touch-action:none;}';
 		$css .= '.abh-log-cal-handle svg{display:block;width:10px;height:16px;fill:currentColor;}';
 		$css .= '.abh-log-cal-handle:hover,.abh-log-cal-handle:focus-visible{color:#B67818;outline:none;}';
+		$css .= '@media (min-width:701px){.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-handle,.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-handle,.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-handle,.abh-log-cal-day .abh-log-cal-handle,#abh-log-cal-pop .abh-log-cal-handle{display:inline-flex;}.abh-log-cal-day .abh-log-cal-item{display:inline-flex;align-items:flex-start;max-height:none;-webkit-line-clamp:unset;overflow:visible;}.abh-log-cal-day .abh-log-cal-item.is-planned,.abh-log-cal-day .abh-log-cal-item.is-scheduled{align-items:center;}.abh-log-cal-day .abh-log-cal-handle,#abh-log-cal-pop .abh-log-cal-handle{width:16px;min-width:16px;min-height:22px;margin:0 .08rem 0 0;}.abh-log-cal-day .abh-log-cal-handle svg,#abh-log-cal-pop .abh-log-cal-handle svg{width:8px;height:13px;}}';
 		$css .= '.abh-log-cal-item.is-cal-dragging .abh-log-cal-handle,.abh-log-cal-ghost .abh-log-cal-handle{cursor:grabbing;color:#B67818;}';
 		$css .= '.abh-log-cal-item.is-cal-dragging{opacity:.4;}';
 		$css .= '.abh-log-cal-ghost{position:fixed;z-index:100140;margin:0;pointer-events:none;opacity:.92;box-shadow:0 10px 24px rgba(0,0,0,.35);cursor:grabbing;}';
 		$css .= '.abh-log-cal-ghost-n{position:absolute;top:-.45rem;right:-.45rem;min-width:1.15rem;height:1.15rem;padding:0 .28rem;border-radius:999px;background:#F4C15A;color:#1a2a35;font-size:.68rem;font-weight:800;line-height:1.15rem;text-align:center;}';
 		$css .= '.abh-log-cal-bucket[data-kind="year"]{min-height:2.6rem;padding:.85rem .75rem .7rem;border-top:1px solid #e2e8ec;border-radius:10px;transition:background-color .12s ease,box-shadow .12s ease;}';
-		$css .= '.abh-log-cal-bucket[data-kind="year"].is-drop{background:rgba(244,193,90,.12);box-shadow:inset 0 0 0 2px #F4C15A;}';
-		$css .= '.abh-log-cal-add-year{display:flex;justify-content:flex-end;position:relative;z-index:5;margin:.45rem 0 0;padding:0;border:0;}';
-		$css .= '.abh-log-cal-add-year-open{appearance:none;-webkit-appearance:none;height:28px;margin:0;padding:0 .7rem;border:1px solid #c5d0d6;border-radius:999px;background:#fff;color:#7a8b95;font:inherit;font-size:.75rem;font-weight:700;letter-spacing:.04em;line-height:26px;cursor:pointer;}';
-		$css .= '.abh-log-cal-add-year-open:hover,.abh-log-cal-add-year-open:focus-visible,.abh-log-cal-add-year.is-open .abh-log-cal-add-year-open{background:#fff;border-color:#F4C15A;color:#F4C15A;outline:none;}';
-		$css .= '.abh-log-cal-add-year-list{position:absolute;top:calc(100% + 4px);right:0;z-index:8;box-sizing:border-box;min-width:5.5rem;max-height:16rem;overflow:auto;padding:.3rem;border:1px solid #c5d0d6;border-radius:10px;background:#fff;box-shadow:0 10px 24px rgba(0,0,0,.22);}';
-		$css .= '.abh-log-cal-add-year-list[hidden]{display:none;}';
-		$css .= '.abh-log-cal-add-year-opt{appearance:none;-webkit-appearance:none;display:block;width:100%;margin:0;padding:.32rem .55rem;border:0;border-radius:6px;background:transparent;color:#2A4657;font:inherit;font-size:.82rem;font-weight:650;text-align:left;cursor:pointer;}';
-		$css .= '.abh-log-cal-add-year-opt:hover,.abh-log-cal-add-year-opt:focus-visible{background:transparent;color:#F4C15A;outline:none;}';
-		$css .= '.abh-log-cal-item:hover,.abh-log-cal-item:focus-within{background:#eef3f6;color:#F4C15A;}';
-		$css .= '.abh-log-cal-item.is-scheduled:hover,.abh-log-cal-item.is-scheduled:focus-within{background:rgba(244,193,90,.22);}';
-		$css .= '.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-item:focus-within .abh-log-cal-name,.abh-log-cal-name:hover,.abh-log-cal-name:focus{color:#F4C15A!important;}';
+		$css .= '.abh-log-cal-bucket[data-kind="year"].is-drop,.abh-log-cal-bucket[data-kind="undated"].is-drop,.abh-log-cal-bucket[data-kind="month"].is-drop{background:rgba(244,193,90,.12);box-shadow:inset 0 0 0 2px #F4C15A;}';
+		$css .= '.abh-log-cal-year-months{display:flex;flex-wrap:nowrap;align-items:stretch;gap:.28rem;width:100%;box-sizing:border-box;margin:.5rem 0 0;padding:.5rem .15rem 0;border-top:1px solid #e2e8ec;}';
+		$css .= '.abh-log-cal-year-month{appearance:none;-webkit-appearance:none;flex:1 1 0;min-width:0;height:26px;margin:0;padding:0 .12rem;border:1px solid #c5d0d6;border-radius:999px;background:#fff;color:#7a8b95;font:inherit;font-size:.58rem;font-weight:700;letter-spacing:.02em;line-height:24px;text-align:center;text-transform:uppercase;white-space:nowrap;cursor:pointer;}';
+		$css .= '.abh-log-cal-year-month:hover,.abh-log-cal-year-month:focus-visible,.abh-log-cal-year-month.is-current,.abh-log-cal-year-month.is-drop{background:#fff;border-color:#F4C15A;color:#F4C15A;outline:none;}';
+		$css .= '.abh-log-cal-year-month.is-drop{box-shadow:inset 0 0 0 1px #F4C15A;}';
+		$css .= '.abh-log-cal-year-clear{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:20px;height:20px;margin:0 0 0 .15rem;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:10px;line-height:1;cursor:pointer;}';
+		$css .= '.abh-log-cal-year-clear:hover,.abh-log-cal-year-clear:focus-visible{color:#F4C15A;outline:none;}';
+		$css .= '.abh-log-cal-year-bar{display:none;align-items:center;justify-content:flex-start;gap:.5rem;position:relative;z-index:5;margin:.45rem 0 0;padding:0;}';
+		$css .= '.abh-log-cal-this-year,.abh-log-cal-undated-sort-opt{appearance:none;-webkit-appearance:none;height:28px;margin:0;padding:0 .7rem;border:1px solid #c5d0d6;border-radius:999px;background:#fff;color:#7a8b95;font:inherit;font-size:.75rem;font-weight:700;letter-spacing:.04em;line-height:26px;text-transform:uppercase;cursor:pointer;}';
+		$css .= '.abh-log-cal-this-year:hover,.abh-log-cal-this-year:focus-visible,.abh-log-cal-this-year.is-current,.abh-log-cal-undated-sort-opt:hover,.abh-log-cal-undated-sort-opt:focus-visible,.abh-log-cal-undated-sort-opt.is-current{background:#fff;border-color:#F4C15A;color:#F4C15A;outline:none;}';
+		$css .= '.abh-log-cal-undated-body{display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%;box-sizing:border-box;}';
+		$css .= '.abh-log-cal-undated-films{flex:1 1 auto;min-width:0;}';
+		$css .= '.abh-log-cal-undated-years{display:flex;flex-wrap:nowrap;align-items:stretch;gap:.28rem;width:100%;box-sizing:border-box;margin:.5rem 0 0;padding:.5rem .15rem 0;border-top:1px solid #e2e8ec;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}';
+		$css .= '.abh-log-cal-undated-year{appearance:none;-webkit-appearance:none;flex:0 0 auto;min-width:4.35rem;height:26px;margin:0;padding:0 .45rem;border:1px solid #c5d0d6;border-radius:999px;background:#fff;color:#7a8b95;font:inherit;font-size:.58rem;font-weight:700;letter-spacing:.02em;line-height:24px;text-align:center;text-transform:uppercase;white-space:nowrap;cursor:pointer;}';
+		$css .= '.abh-log-cal-undated-year.is-have{font-weight:800;}';
+		$css .= '.abh-log-cal-undated-year:hover,.abh-log-cal-undated-year:focus-visible,.abh-log-cal-undated-year.is-current,.abh-log-cal-undated-year.is-drop{background:#fff;border-color:#F4C15A;color:#F4C15A;outline:none;}';
+		$css .= '.abh-log-cal-undated-year.is-drop{box-shadow:inset 0 0 0 1px #F4C15A;}';
+		$css .= '.abh-log-cal-item:hover{background:#eef3f6;color:#F4C15A;}';
+		$css .= '.abh-log-cal-item.is-scheduled:hover{background:rgba(244,193,90,.22);}';
+		$css .= '.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-name:hover,.abh-log-cal-name:focus{color:#F4C15A!important;}';
 		$css .= '.abh-log-cal-item.is-cal-selected,.abh-log-cal-item.is-cal-selected:hover,.abh-log-cal-item.is-cal-selected:focus-within{box-shadow:inset 0 0 0 2px #F4C15A;background:rgba(244,193,90,.18);color:#F4C15A;}';
 		$css .= '.abh-log-cal-format{display:block;font-weight:500;color:#6b7c86;font-size:.7rem;}';
-		$css .= '.abh-log-cal-rating{display:block;margin-top:.1rem;}';
+		$css .= '.abh-log-cal-day .abh-log-cal-format{display:none;}';
+		$css .= '.abh-log-cal-rating{display:inline-flex;align-items:center;margin:0 0 0 .15rem;color:#F4C15A;vertical-align:middle;}';
+		$css .= '.abh-log-cal-rating svg{width:12px;height:12px;display:block;}';
+		$css .= '.abh-log-cal-rating .abh-icon-fill{fill:currentColor;}';
 		$css .= '.abh-log-cal-bucket{margin:1.1rem 0 0;padding-top:.85rem;border-top:1px solid #e2e8ec;}';
 		$css .= '.abh-log-cal-bucket h3{margin:0 0 .55rem;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7a8b95;}';
 		$css .= '.abh-log-cal-bucket-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .55rem;}';
-		$css .= '.abh-log-cal-bucket-head h3{margin:0;}';
+		$css .= '.abh-log-cal-bucket-head h3{margin:0;width:auto;max-width:none;flex:1 1 auto;min-width:0;}';
 		$css .= '.abh-log-cal-year-remove{appearance:none;-webkit-appearance:none;height:26px;margin:0;padding:0 .55rem;border:0;border-radius:6px;background:transparent;color:#7a8b95;font:inherit;font-size:.72rem;font-weight:700;letter-spacing:.04em;line-height:26px;cursor:pointer;}';
 		$css .= '.abh-log-cal-year-remove:hover,.abh-log-cal-year-remove:focus-visible{color:#F4C15A;outline:none;}';
+		$css .= '.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-bucket-head,.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-bucket-head,.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-bucket-head{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem .5rem;}';
+		$css .= '.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-bucket-head h3,.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-bucket-head h3,.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-bucket-head h3{width:auto;max-width:none;margin:0;white-space:nowrap;flex:1 1 auto;}';
+		$css .= '.abh-log-cal-bucket-tools{display:flex;align-items:center;gap:.4rem;margin-left:auto;}';
+		$css .= '.abh-log-cal-undated-sort{display:flex;align-items:center;gap:.35rem;margin:0;padding:0;border:0;}';
+		$css .= '.abh-log-cal-undated-sort-opt{font-size:.68rem;}';
+		$css .= '.abh-log-cal-years-prev,.abh-log-cal-years-next{display:none;}';
 		$css .= '.abh-log-cal-bucket .abh-log-cal-item{display:inline-flex;align-items:center;gap:.15rem;margin:0 .45rem .45rem 0;max-height:none;overflow:visible;-webkit-line-clamp:unset;}';
 		// The full-list popup lives on <body> (not in the cell) so the grid's
 		// own overflow:hidden never clips it. It reuses the day chips, but shows
@@ -7813,16 +8139,16 @@ add_action(
 		$css .= '#abh-log-cal-pop .abh-log-cal-pop-head{margin:0 0 .5rem;font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}';
 		$css .= '#abh-log-cal-pop .abh-log-cal-pop-list{display:flex;flex-direction:column;gap:.3rem;margin:0;padding:0;}';
 		$css .= '#abh-log-cal-pop .abh-log-cal-item{margin:0;padding:.3rem .42rem;font-size:.8rem;line-height:1.3;max-height:none;overflow:visible;display:block;-webkit-line-clamp:unset;white-space:normal;}';
-		$css .= '#abh-log-cal-pop .abh-log-cal-scheduled{display:inline-block;margin:0 .35rem 0 0;vertical-align:middle;}';
+		$css .= '#abh-log-cal-pop .abh-log-cal-timer{margin:.02rem .28rem 0 0;}';
 		$css .= '#abh-log-cal-pop .abh-log-cal-item-year{display:inline;font-weight:500;}';
 		$css .= '#abh-log-cal-pop .abh-log-cal-format{display:block;font-size:.72rem;}';
-		$css .= '#abh-log-cal-pop .abh-log-cal-rating{display:block;}';
+		$css .= '#abh-log-cal-pop .abh-log-cal-rating{display:inline-flex;}';
 		$css .= '@media (max-width:700px){';
-		$css .= '.abh-log-cal-nav{flex-wrap:wrap;gap:6px;margin:0 0 8px;}';
+		$css .= '.abh-log-cal-nav{gap:6px;margin:0 0 8px;}';
 		$css .= '.abh-log-cal-heading{font-size:.95rem;gap:.35rem;min-width:0;}';
 		$css .= '.abh-log-cal-prev,.abh-log-cal-next{width:32px;height:32px;flex:0 0 auto;}';
 		$css .= '.abh-log-cal-today{height:32px;padding:0 .65rem;font-size:.75rem;}';
-		$css .= '.abh-log-cal-filters{margin:0 0 8px;justify-content:space-between;}';
+		$css .= '.abh-log-cal-nav .abh-log-cal-summary,.abh-log-cal-nav .abh-log-cal-filter{font-size:.72rem;}';
 		$css .= '.abh-log-cal-summary{font-size:.75rem;gap:.25rem .75rem;}';
 		$css .= '.abh-log-cal-filter{font-size:.75rem;}';
 		$css .= '#abh-log-cal-year{height:32px;line-height:30px;font-size:.85rem;padding:0 1.6rem 0 .55rem;}';
@@ -7830,7 +8156,7 @@ add_action(
 		$css .= '.abh-log-cal-wd-full{display:none;}';
 		$css .= '.abh-log-cal-wd-short{display:inline;}';
 		$css .= '.abh-log-cal-weekdays span{font-size:.62rem;letter-spacing:0;padding:.2rem 0;}';
-		$css .= '.abh-log-cal-day{min-height:4.75rem;padding:.2rem .12rem .28rem;}';
+		$css .= '.abh-log-cal-day{min-height:3.5rem;padding:.16rem .12rem .2rem;}';
 		$css .= '.abh-log-cal-num{font-size:.68rem;margin:0 0 .12rem;}';
 		$css .= '.abh-log-cal-more{font-size:.62rem;margin:0 0 .1rem;}';
 		$css .= '.abh-log-cal-item{font-size:.62rem;padding:.1rem .15rem;margin:0 0 .15rem;line-height:1.15;max-height:3.6em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;}';
@@ -7861,7 +8187,7 @@ add_action(
 		$css .= '.controls-bar-viewings .library-view-toggle{width:auto;flex:0 0 auto;}';
 		$css .= '.controls-bar-viewings .library-view-opt{flex:0 0 auto;}';
 		$css .= '.controls-bar-viewings .abh-log-cal-year-form{flex:1 1 auto;width:auto;min-width:0;}';
-		$css .= '.controls-bar-viewings .abh-log-cal-nav{flex-wrap:nowrap;width:100%;gap:6px;}';
+		$css .= '.controls-bar.controls-bar-viewings .abh-log-cal-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);flex-wrap:nowrap;width:100%;gap:6px;}';
 		$css .= '.controls-bar-viewings .abh-log-cal-heading{flex-wrap:nowrap;gap:.25rem;}';
 		$css .= '.controls-bar:not(.controls-bar-viewings) .library-toolbar-modes{justify-content:space-between;}';
 		$css .= '.library-view-toggle{height:36px;flex:0 1 auto;min-width:0;}';
@@ -7875,6 +8201,22 @@ add_action(
 		// wide and every pill is a swipe away.
 		$css .= '.watch-filter{flex:0 1 auto!important;width:auto!important;max-width:100%;min-width:0!important;height:36px;padding:2px;gap:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;}';
 		$css .= '.watch-filter::-webkit-scrollbar{display:none;}';
+		$css .= '.abh-log-cal-year-bar{display:flex;}';
+		$css .= '.abh-log-cal-years{position:relative;margin:1.1rem 0 0;}';
+		$css .= '.abh-log-cal-years-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;}';
+		$css .= '.abh-log-cal-years-track::-webkit-scrollbar{display:none;}';
+		$css .= '.abh-log-cal-years .abh-log-cal-bucket[data-kind="year"]{flex:0 0 100%;width:100%;box-sizing:border-box;margin:0;min-height:7.25rem;padding:.7rem .55rem .7rem;border:1px solid #c5d0d6;border-radius:12px;}';
+		$css .= '.abh-log-cal-years-prev,.abh-log-cal-years-next{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;position:absolute;z-index:2;top:12px;width:32px;height:32px;margin:0;padding:0;border:1px solid #c5d0d6;border-radius:999px;background:#fff;color:#7a8b95;font-size:1.2rem;line-height:1;cursor:pointer;}';
+		$css .= '.abh-log-cal-years-prev{left:8px;}';
+		$css .= '.abh-log-cal-years-next{right:8px;}';
+		$css .= '.abh-log-cal-years-prev:hover,.abh-log-cal-years-prev:focus-visible,.abh-log-cal-years-next:hover,.abh-log-cal-years-next:focus-visible{color:#F4C15A;border-color:#F4C15A;outline:none;}';
+		$css .= '.abh-log-cal-years-prev:disabled,.abh-log-cal-years-next:disabled{opacity:.28;cursor:default;color:#7a8b95;border-color:#c5d0d6;}';
+		$css .= '.abh-log-cal-years .abh-log-cal-bucket h3{padding:0 2.2rem;min-height:32px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;}';
+		$css .= '.abh-log-cal-years .abh-log-cal-bucket-head{position:relative;flex-wrap:wrap;align-items:center;justify-content:flex-end;min-height:32px;padding:0 .15rem 0;box-sizing:border-box;}';
+		$css .= '.abh-log-cal-years .abh-log-cal-bucket-head h3{position:static;flex:1 1 100%;left:auto;right:auto;margin:0;padding:0 2.2rem;min-height:32px;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:none;white-space:nowrap;}';
+		$css .= '.abh-log-cal-years .abh-log-cal-bucket-head .abh-log-cal-bucket-tools{margin:0 .2rem .1rem auto;}';
+		$css .= '.abh-log-cal-years .abh-log-cal-year-films{max-height:8.5rem;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:0 .15rem;}';
+		$css .= '.abh-log-cal-years .abh-log-cal-year-months{margin-top:.45rem;padding-top:.45rem;}';
 		$css .= '.watch-filter-opt{flex:0 0 auto!important;padding:0 5px;font-size:.58rem;}';
 		$css .= '.watch-loved-chip{display:inline-flex;align-items:center;margin-left:0;padding:0 12px;height:32px;border-radius:999px;border:1px solid rgba(244,193,90,.35);color:#e8eff4;font-size:.72rem;font-weight:600;text-decoration:none;}';
 		$css .= '.watch-loved-chip.is-current,.watch-loved-chip:hover{color:#182533;background:#F4C15A;border-color:#F4C15A;}';
@@ -8085,9 +8427,9 @@ add_action(
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-list{justify-content:center;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-item{padding:.2rem .45rem .2rem .3rem;font-size:.72rem;}';
 		$css .= '.abh-stack-streams.is-compact .abh-stack-streams-logo{width:18px;height:18px;}';
-		$css .= '.abh-log-cal-item:hover,.abh-log-cal-item:focus-within,.abh-log-cal-item:active,.abh-log-cal-item.is-cal-selected{color:#F4C15A!important;box-shadow:inset 0 0 0 2px #F4C15A;}';
-		$css .= '.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-item:hover a.abh-log-cal-name,.abh-log-cal-item:hover .abh-log-cal-title,.abh-log-cal-item:hover .abh-log-cal-item-year,.abh-log-cal-item:focus-within .abh-log-cal-name,.abh-log-cal-item:focus-within a.abh-log-cal-name,.abh-log-cal-item:active .abh-log-cal-name,.abh-log-cal-item:active a.abh-log-cal-name,.abh-log-cal-item.is-cal-selected .abh-log-cal-name,.abh-log-cal-item.is-cal-selected a.abh-log-cal-name,.abh-log-cal-item.is-cal-selected .abh-log-cal-title{color:#F4C15A!important;}';
-		wp_register_style( 'abh-library', false, array(), '7.21' );
+		$css .= '.abh-log-cal-item:hover,.abh-log-cal-item.is-cal-selected{color:#F4C15A!important;box-shadow:inset 0 0 0 2px #F4C15A;}';
+		$css .= '.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-item:hover a.abh-log-cal-name,.abh-log-cal-item:hover .abh-log-cal-title,.abh-log-cal-item:hover .abh-log-cal-item-year,.abh-log-cal-item.is-cal-selected .abh-log-cal-name,.abh-log-cal-item.is-cal-selected a.abh-log-cal-name,.abh-log-cal-item.is-cal-selected .abh-log-cal-title{color:#F4C15A!important;}';
+		wp_register_style( 'abh-library', false, array(), '7.35' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -9616,8 +9958,8 @@ add_filter( "the_content", function ( $content ) {
 			'watched-up'         => 'Watched ↑',
 			'updated-down'       => 'Modified ↓',
 			'updated-up'         => 'Modified ↑',
-			'alpha-a-z'          => 'Alphabetical A-Z',
-			'alpha-z-a'          => 'Alphabetical Z-A',
+			'alpha-a-z'          => 'A-Z',
+			'alpha-z-a'          => 'Z-A',
 			'release-date-down'  => 'Released ↓',
 			'release-date-up'    => 'Released ↑',
 		);
@@ -9637,17 +9979,9 @@ add_filter( "the_content", function ( $content ) {
 	if ( function_exists( 'abh_library_loop_title_markup' ) ) {
 		$toolbar .= abh_library_loop_title_markup();
 	}
-	$toolbar .= '<div class="controls-bar' . ( $viewings || $catalog ? ' controls-bar-viewings' : '' ) . '">';
-	if ( $viewings && function_exists( 'abh_library_log_cal_nav_markup' ) ) {
-		$cal_month = '';
-		if ( preg_match( '/class="abh-log-calendar"[^>]*data-month="([^"]+)"/', $content, $cal_m ) ) {
-			$cal_month = $cal_m[1];
-		} elseif ( function_exists( 'abh_library_requested_calendar_month' ) ) {
-			$cal_month = abh_library_requested_calendar_month();
-		}
-		$toolbar .= abh_library_log_cal_nav_markup( $cal_month );
-	}
-	if ( ! $viewings && ! $catalog && ! $desk && ! $pinboard && ! $journal && ! $shelf ) {
+	if ( ! $viewings ) {
+	$toolbar .= '<div class="controls-bar' . ( $catalog ? ' controls-bar-viewings' : '' ) . '">';
+	if ( ! $catalog && ! $desk && ! $pinboard && ! $journal && ! $shelf ) {
 		// Recently watched only says something about rows that have been
 		// watched, so the library keeps that pair under Saw it / Loved it and
 		// leaves it off Someday. The count guards it, too: a view with nothing
@@ -9672,8 +10006,8 @@ add_filter( "the_content", function ( $content ) {
 			: array(
 				'recent'             => 'Added ↓',
 				'recent-up'          => 'Added ↑',
-				'alpha-a-z'          => 'Alphabetical A-Z',
-				'alpha-z-a'          => 'Alphabetical Z-A',
+				'alpha-a-z'          => 'A-Z',
+				'alpha-z-a'          => 'Z-A',
 				'release-date-down'  => 'Released ↓',
 				'release-date-up'    => 'Released ↑',
 				'random'             => 'Random',
@@ -9687,6 +10021,7 @@ add_filter( "the_content", function ( $content ) {
 		}
 	}
 	$toolbar .= '</div>';
+	}
 	}
 	if ( ! $services && function_exists( 'abh_library_is_streaming_filter' ) && abh_library_is_streaming_filter() && function_exists( 'abh_library_stack_streams_markup' ) ) {
 		$toolbar .= abh_library_stack_streams_markup();
@@ -10014,22 +10349,60 @@ document.addEventListener("DOMContentLoaded", function () {
     var items = [];
     try { items = JSON.parse(dataEl.textContent || "[]") || []; } catch (e) { items = []; }
     var extraYears = [];
+    var undatedSort = "recent";
     var calSelected = {};
     var calSelectAnchor = "";
     var calDrag = null;
+    var calYearFocus = "";
     try {
       var storedYears = JSON.parse(sessionStorage.getItem("abh_cal_extra_years") || "[]");
       if (Array.isArray(storedYears)) {
         extraYears = storedYears.map(String).filter(function (y) { return /^\d{4}$/.test(y); });
       }
+      var storedFocus = sessionStorage.getItem("abh_cal_year_focus") || "";
+      if (/^\d{4}$/.test(storedFocus)) calYearFocus = storedFocus;
     } catch (err) {}
     var nowMonth = cal.getAttribute("data-now") || "";
     var maxMonth = cal.getAttribute("data-max-month") || nowMonth;
-    var todayIso = cal.getAttribute("data-today") || "";
+    var serverToday = cal.getAttribute("data-today") || "";
+    var todayIso = serverToday;
     var month = cal.getAttribute("data-month") || nowMonth;
     var monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
     var monthShort = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     function pad(n) { return n < 10 ? "0" + n : String(n); }
+    function calViewerToday() {
+      var d = new Date();
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    }
+    function calRememberTimezone() {
+      try {
+        var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+        if (!tz) return;
+        document.cookie = "abh_tz=" + encodeURIComponent(tz) + ";path=/;max-age=31536000;samesite=lax";
+      } catch (err) {}
+    }
+    function calShowPastSchedules() {
+      try {
+        return new URLSearchParams(window.location.search).get("past") === "1";
+      } catch (err) {
+        return false;
+      }
+    }
+    function calCreatedDay(row) {
+      return String((row && (row.viewing_created_at || row.created_at)) || "").slice(0, 10);
+    }
+    function calIsExpiredSchedule(row) {
+      var date = row && row.watched_at ? String(row.watched_at) : "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !todayIso || date >= todayIso) return false;
+      var created = calCreatedDay(row);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(created)) return false;
+      return created < date;
+    }
+    calRememberTimezone();
+    todayIso = calViewerToday();
+    nowMonth = todayIso.slice(0, 7) || nowMonth;
+    cal.setAttribute("data-today", todayIso);
+    cal.setAttribute("data-now", nowMonth);
     function shiftMonth(ym, delta) {
       var p = (ym || "").split("-");
       var y = parseInt(p[0], 10);
@@ -10057,7 +10430,12 @@ document.addEventListener("DOMContentLoaded", function () {
       month = ym;
       // The re-render replaces the cells the popup was anchored to.
       calHidePop();
+      var sx = window.scrollX || 0;
+      var sy = window.scrollY || 0;
       render();
+      // Rebuilding extras (year buckets, the undated cloud) must not yank the
+      // page down; the month arrows sit above the grid so a jump would hide them.
+      if (window.scrollTo) window.scrollTo(sx, sy);
     }
     function render() {
       var parts = month.split("-");
@@ -10104,6 +10482,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         yearSel.value = wantYear;
         yearSel.setAttribute("data-month", pad(m));
+        var yearFace = document.querySelector(".abh-log-cal-year-face");
+        if (yearFace) yearFace.textContent = wantYear;
       }
       cal.setAttribute("data-month", month);
       if (daysEl) daysEl.setAttribute("aria-label", heading);
@@ -10133,8 +10513,25 @@ document.addEventListener("DOMContentLoaded", function () {
           return String((a && a.year) || "").localeCompare(String((b && b.year) || ""));
         });
       }
-      function calChips(rows) {
-        return calSortTitleRows(rows).map(function (row) { return row && row.chip ? row.chip : ""; }).join("");
+      function calAddedKey(row) {
+        var updated = String(row && row.updated_at ? row.updated_at : "");
+        var added = String(row && row.created_at ? row.created_at : "");
+        return updated || added || "";
+      }
+      function calSortUndatedRows(rows) {
+        if (undatedSort !== "recent") return calSortTitleRows(rows);
+        return rows.slice().sort(function (a, b) {
+          var cmp = calAddedKey(b).localeCompare(calAddedKey(a));
+          if (cmp) return cmp;
+          var idb = parseInt(b && b.library_id, 10) || 0;
+          var ida = parseInt(a && a.library_id, 10) || 0;
+          if (idb !== ida) return idb - ida;
+          return calTitleKey(a).localeCompare(calTitleKey(b), undefined, { sensitivity: "base" });
+        });
+      }
+      function calChips(rows, mode) {
+        var sorted = mode === "undated" ? calSortUndatedRows(rows) : calSortTitleRows(rows);
+        return sorted.map(function (row) { return row && row.chip ? row.chip : ""; }).join("");
       }
       var byDay = {};
       var monthOnly = [];
@@ -10146,11 +10543,15 @@ document.addEventListener("DOMContentLoaded", function () {
         var chip = row && row.chip ? row.chip : "";
         if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
           if (date.slice(0, 7) !== month) return;
+          if (calIsExpiredSchedule(row) && !calShowPastSchedules()) return;
           var day = date.slice(8, 10);
           if (!byDay[day]) byDay[day] = [];
           byDay[day].push(chip);
-        } else if (date === month) monthOnly.push(row);
-        else if (/^\d{4}$/.test(date)) {
+        } else if (/^\d{4}-\d{2}$/.test(date)) {
+          if (date === month) monthOnly.push(row);
+          var monthYear = date.slice(0, 4);
+          if (!years[monthYear]) years[monthYear] = [];
+        } else if (/^\d{4}$/.test(date)) {
           if (!years[date]) years[date] = [];
           years[date].push(row);
         } else if (date === "") {
@@ -10190,18 +10591,64 @@ document.addEventListener("DOMContentLoaded", function () {
         var yearKeys = Object.keys(years).sort(function (a, b) {
           return b.localeCompare(a);
         });
-        ex += calAddYearHtml(yearKeys);
-        if (monthOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime this month</h3>' + calChips(monthOnly) + "</div>";
-        yearKeys.forEach(function (yk) {
-          var rows = years[yk] || [];
-          ex += calYearBucketHtml(yk, calChips(rows), !rows.length);
-        });
-        if (undated.length) ex += '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date (' + undated.length + ")</h3>" + calChips(undated) + "</div>";
+        ex += calAddYearHtml();
+        if (monthOnly.length) ex += calMonthBucketHtml(calChips(monthOnly), monthOnly.length);
+        if (yearKeys.length) {
+          var yearHtml = "";
+          yearKeys.forEach(function (yk) {
+            var rows = years[yk] || [];
+            yearHtml += calYearBucketHtml(yk, calChips(rows), !rows.length && extraYears.indexOf(yk) !== -1 && !calYearHasMonthOnly(yk), rows.length);
+          });
+          ex += '<div class="abh-log-cal-years">' +
+            '<button type="button" class="abh-log-cal-years-prev" aria-label="Previous year"><span aria-hidden="true">‹</span></button>' +
+            '<button type="button" class="abh-log-cal-years-next" aria-label="Next year"><span aria-hidden="true">›</span></button>' +
+            '<div class="abh-log-cal-years-track">' + yearHtml + "</div></div>";
+        }
+        if (undated.length) ex += calUndatedHtml(calChips(undated, "undated"), undated.length, yearKeys);
         extras.innerHTML = ex;
         calEnsureHandles();
         calPaintSelected();
+        calSnapYear(calYearFocus, true, true);
       }
+      calSyncSummary();
       replaceUrl(month);
+    }
+    function calSyncSummary() {
+      var dated = 0;
+      var sched = 0;
+      items.forEach(function (row) {
+        var date = row && row.watched_at ? String(row.watched_at) : "";
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.slice(0, 7) !== month) return;
+        if (todayIso && date < todayIso) {
+          if (!calIsExpiredSchedule(row)) dated += 1;
+          return;
+        }
+        var isSched = !!(row && (row.scheduled === 1 || row.scheduled === true));
+        if (!isSched && row && row.chip && row.chip.indexOf("is-scheduled") !== -1) isSched = true;
+        if (isSched) sched += 1;
+        else dated += 1;
+      });
+      var n = dated;
+      var root = document.querySelector(".abh-log-cal-summary");
+      if (!root) return;
+      var datedEl = root.querySelector(".abh-log-cal-stat-dated") || root.querySelectorAll(".abh-log-cal-stat")[0];
+      var schedEl = root.querySelector(".abh-log-cal-stat-sched") || root.querySelectorAll(".abh-log-cal-stat")[1];
+      if (datedEl) datedEl.textContent = n === 1 ? "1 with watch date" : n + " with watch dates";
+      if (schedEl) {
+        schedEl.textContent = sched === 1 ? "1 scheduled" : sched + " scheduled";
+        var quiet = !!(nowMonth && month < nowMonth);
+        schedEl.classList.toggle("is-quiet", quiet);
+        schedEl.setAttribute("aria-hidden", quiet ? "true" : "false");
+        schedEl.hidden = false;
+      }
+      var past = document.querySelector(".abh-log-cal-filter");
+      if (past && past.href) {
+        try {
+          var url = new URL(past.getAttribute("href"), window.location.href);
+          url.searchParams.set("month", month);
+          past.setAttribute("href", url.pathname + "?" + url.searchParams.toString());
+        } catch (err) {}
+      }
     }
     // A day cell only has room for one film, so the cell shows its first film
     // and a More… opener for the films it hides. The opener is the only way in
@@ -10310,6 +10757,9 @@ document.addEventListener("DOMContentLoaded", function () {
       var pop = calEnsurePop();
       pop.innerHTML = '<p class="abh-log-cal-pop-head">' + calPrettyDate(iso) + '</p>' +
         '<div class="abh-log-cal-pop-list">' + chips.join("") + '</div>';
+      pop.querySelectorAll(".abh-log-cal-item[data-entry-id]").forEach(function (el) {
+        calEnsureDateClear(el);
+      });
       pop.classList.add("is-open");
       calSetExpanded(popCell, false);
       popCell = cell;
@@ -10321,22 +10771,108 @@ document.addEventListener("DOMContentLoaded", function () {
       calSetExpanded(popCell, false);
       popCell = null;
     }
+    cal.addEventListener("scroll", function (event) {
+      if (!event.target || !event.target.classList || !event.target.classList.contains("abh-log-cal-years-track")) return;
+      var vis = calVisibleYearBucket();
+      if (vis) calRememberYearFocus(vis.getAttribute("data-year") || "");
+      calSyncYearNav();
+    }, true);
+    var calDragJustMoved = false;
     cal.addEventListener("click", function (event) {
-      var addOpen = typeof event.target.closest === "function"
-        ? event.target.closest(".abh-log-cal-add-year-open")
+      if (calDragJustMoved) {
+        calDragJustMoved = false;
+        if (typeof event.target.closest === "function" && (event.target.closest(".abh-log-cal-year-month") || event.target.closest(".abh-log-cal-day") || event.target.closest(".abh-log-cal-undated-year"))) {
+          event.preventDefault();
+          return;
+        }
+      }
+      var thisYear = typeof event.target.closest === "function"
+        ? event.target.closest(".abh-log-cal-this-year")
         : null;
-      if (addOpen && cal.contains(addOpen)) {
+      if (thisYear && cal.contains(thisYear)) {
         event.preventDefault();
-        calToggleAddYear();
+        calGoThisYear();
         return;
       }
-      var addOpt = typeof event.target.closest === "function"
-        ? event.target.closest(".abh-log-cal-add-year-opt")
+      var monthChip = typeof event.target.closest === "function"
+        ? event.target.closest(".abh-log-cal-year-month")
         : null;
-      if (addOpt && cal.contains(addOpt)) {
+      if (monthChip && cal.contains(monthChip)) {
         event.preventDefault();
-        calAddYear(addOpt.getAttribute("data-year") || "");
+        var pickYm = monthChip.getAttribute("data-month") || "";
+        var pickBucket = monthChip.closest('.abh-log-cal-bucket[data-kind="year"]');
+        var pickIds = calSelectedIdsInBucket(pickBucket);
+        if (pickIds.length) {
+          var pickYear = pickBucket ? (pickBucket.getAttribute("data-year") || "") : "";
+          if (calAssignIdsToMonth(pickIds, pickYm, pickYear, true)) return;
+          return;
+        }
+        setMonth(pickYm);
         return;
+      }
+      var yearChip = typeof event.target.closest === "function"
+        ? event.target.closest(".abh-log-cal-undated-year")
+        : null;
+      if (yearChip && cal.contains(yearChip)) {
+        event.preventDefault();
+        var pickYear = yearChip.getAttribute("data-year") || "";
+        var pickIds = calSelectedUndatedIds();
+        if (pickIds.length) {
+          calAssignIdsToYear(pickIds, pickYear, "");
+          return;
+        }
+        if (cal.querySelector('.abh-log-cal-bucket[data-kind="year"][data-year="' + pickYear + '"]')) {
+          calSnapYear(pickYear);
+        }
+        return;
+      }
+      var sortOpt = typeof event.target.closest === "function"
+        ? event.target.closest(".abh-log-cal-undated-sort-opt")
+        : null;
+      if (sortOpt && cal.contains(sortOpt)) {
+        event.preventDefault();
+        calSetUndatedSort(sortOpt.getAttribute("data-sort") || "alpha");
+        return;
+      }
+      var yearClear = typeof event.target.closest === "function"
+        ? event.target.closest(".abh-log-cal-year-clear")
+        : null;
+      if (yearClear && (cal.contains(yearClear) || (popEl && popEl.contains(yearClear)))) {
+        event.preventDefault();
+        var clearItem = yearClear.closest(".abh-log-cal-item[data-entry-id]");
+        if (clearItem) calRemoveDate(clearItem);
+        return;
+      }
+      var undatedPick = typeof event.target.closest === "function"
+        ? event.target.closest(".abh-log-cal-item.is-cal-drag[data-entry-id]")
+        : null;
+      if (undatedPick && cal.contains(undatedPick) && undatedPick.getAttribute("data-cal-dragged") !== "1") {
+        var inUndated = undatedPick.closest('.abh-log-cal-bucket[data-kind="undated"]');
+        if (inUndated && cal.contains(inUndated) && !event.target.closest(".abh-log-cal-handle")) {
+          event.preventDefault();
+          calSelectItem(undatedPick, { range: !!event.shiftKey });
+          return;
+        }
+      }
+      var yearPick = typeof event.target.closest === "function"
+        ? event.target.closest('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item[data-entry-id]')
+        : null;
+      if (yearPick && cal.contains(yearPick) && yearPick.getAttribute("data-cal-dragged") !== "1") {
+        if (!event.target.closest(".abh-log-cal-handle") && !event.target.closest(".abh-log-cal-year-clear")) {
+          event.preventDefault();
+          calSelectItem(yearPick, { range: !!event.shiftKey });
+          return;
+        }
+      }
+      var monthPick = typeof event.target.closest === "function"
+        ? event.target.closest('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item[data-entry-id]')
+        : null;
+      if (monthPick && cal.contains(monthPick) && monthPick.getAttribute("data-cal-dragged") !== "1") {
+        if (!event.target.closest(".abh-log-cal-handle")) {
+          event.preventDefault();
+          calSelectItem(monthPick, { range: !!event.shiftKey });
+          return;
+        }
       }
       var yearRm = typeof event.target.closest === "function"
         ? event.target.closest(".abh-log-cal-year-remove")
@@ -10345,6 +10881,49 @@ document.addEventListener("DOMContentLoaded", function () {
         event.preventDefault();
         calRemoveYear(yearRm.getAttribute("data-year") || "");
         return;
+      }
+      var yearPrev = typeof event.target.closest === "function"
+        ? event.target.closest(".abh-log-cal-years-prev")
+        : null;
+      if (yearPrev && cal.contains(yearPrev)) {
+        event.preventDefault();
+        calYearNudge(-1);
+        return;
+      }
+      var yearNext = typeof event.target.closest === "function"
+        ? event.target.closest(".abh-log-cal-years-next")
+        : null;
+      if (yearNext && cal.contains(yearNext)) {
+        event.preventDefault();
+        calYearNudge(1);
+        return;
+      }
+      var dayPick = typeof event.target.closest === "function"
+        ? event.target.closest(".abh-log-cal-day[data-date]")
+        : null;
+      if (dayPick && cal.contains(dayPick) && !dayPick.classList.contains("is-pad")) {
+        var dayBlocked = event.target.closest("a")
+          || event.target.closest("button.abh-log-cal-more")
+          || event.target.closest(".abh-log-cal-year-clear")
+          || event.target.closest(".abh-log-cal-handle");
+        if (!dayBlocked) {
+          var monthBucket = cal.querySelector('.abh-log-cal-bucket[data-kind="month"]');
+          var pickIds = calSelectedIdsInBucket(monthBucket);
+          var fromAt = month;
+          if (!pickIds.length) {
+            var yearKey = String(month || "").slice(0, 4);
+            var yearBucket = yearKey
+              ? cal.querySelector('.abh-log-cal-bucket[data-kind="year"][data-year="' + yearKey + '"]')
+              : null;
+            pickIds = calSelectedIdsInBucket(yearBucket);
+            fromAt = yearKey;
+          }
+          if (pickIds.length) {
+            event.preventDefault();
+            calAssignIdsToDay(pickIds, dayPick.getAttribute("data-date") || "", fromAt);
+            return;
+          }
+        }
       }
       var btn = typeof event.target.closest === "function"
         ? event.target.closest("button.abh-log-cal-more")
@@ -10361,8 +10940,14 @@ document.addEventListener("DOMContentLoaded", function () {
       calShowPop(cell);
     });
     document.addEventListener("click", function (event) {
-      if (typeof event.target.closest === "function" && !event.target.closest(".abh-log-cal-add-year")) {
-        calCloseAddYear();
+      var popClear = typeof event.target.closest === "function"
+        ? event.target.closest("#abh-log-cal-pop .abh-log-cal-year-clear")
+        : null;
+      if (popClear) {
+        event.preventDefault();
+        var popItem = popClear.closest(".abh-log-cal-item[data-entry-id]");
+        if (popItem) calRemoveDate(popItem);
+        return;
       }
       if (!calPopOpen()) return;
       if (typeof event.target.closest !== "function") return;
@@ -10373,7 +10958,6 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
-        calCloseAddYear();
         calClearSelected();
         calHidePop();
       }
@@ -10382,21 +10966,21 @@ document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("pointerdown", function (event) {
       if (event.button && event.button !== 0) return;
       if (!event.target || typeof event.target.closest !== "function") return;
-      if (event.target.closest(".abh-log-cal-handle")) return;
+      if (event.target.closest(".abh-log-cal-handle") || event.target.closest(".abh-log-cal-year-clear")) return;
       var item = event.target.closest(".abh-log-cal-item[data-entry-id]");
       if (item && cal.contains(item)) {
         var undated = item.closest('.abh-log-cal-bucket[data-kind="undated"]');
-        if (undated && cal.contains(undated)) {
-          event.preventDefault();
-          calSelectItem(item, {
-            range: !!event.shiftKey
-          });
-          return;
-        }
+        if (undated && cal.contains(undated)) return;
       }
-      if (!event.target.closest(".abh-log-cal-add-year") && !event.target.closest('.abh-log-cal-bucket[data-kind="undated"]')) {
-        calClearSelected();
+      if (event.target.closest(".abh-log-cal-years")
+        || event.target.closest(".abh-log-cal-year-bar")
+        || event.target.closest(".abh-log-cal-undated-sort")
+        || event.target.closest('.abh-log-cal-bucket[data-kind="undated"]')
+        || event.target.closest('.abh-log-cal-bucket[data-kind="month"]')
+        || event.target.closest(".abh-log-cal-days")) {
+        return;
       }
+      calClearSelected();
     }, true);
     function calAnchorInView(cell) {
       var r = cell.getBoundingClientRect();
@@ -10450,54 +11034,380 @@ document.addEventListener("DOMContentLoaded", function () {
         });
       }
     }
-    if (extraYears.length) render();
+    if (extraYears.length || undatedSort !== "recent" || (serverToday && serverToday !== todayIso)) render();
     else {
       calEnsureHandles();
       calPaintSelected();
+      calSyncYearNav();
+      calSyncSummary();
     }
-    function calAddYearHtml(haveYears) {
-      var have = {};
-      (haveYears || []).forEach(function (y) { have[String(y)] = true; });
-      extraYears.forEach(function (y) { have[String(y)] = true; });
-      var minY = parseInt(cal.getAttribute("data-year-min") || "1888", 10);
-      var maxY = parseInt(cal.getAttribute("data-year-max") || String(new Date().getFullYear() + 5), 10);
-      var opts = "";
-      var y;
-      for (y = maxY; y >= minY; y--) {
-        if (have[String(y)]) continue;
-        opts += '<button type="button" class="abh-log-cal-add-year-opt" data-year="' + y + '">' + y + "</button>";
-      }
-      return '<div class="abh-log-cal-add-year"><button type="button" class="abh-log-cal-add-year-open" aria-haspopup="listbox" aria-expanded="false" aria-label="Add year">+ Year</button>' +
-        '<div class="abh-log-cal-add-year-list" hidden role="listbox" aria-label="Years to add">' + opts + "</div></div>";
-    }
-    function calCloseAddYear() {
-      var wrap = cal.querySelector(".abh-log-cal-add-year");
-      if (!wrap) return;
-      wrap.classList.remove("is-open");
-      var open = wrap.querySelector(".abh-log-cal-add-year-open");
-      var list = wrap.querySelector(".abh-log-cal-add-year-list");
-      if (open) open.setAttribute("aria-expanded", "false");
-      if (list) list.hidden = true;
-    }
-    function calToggleAddYear() {
-      var wrap = cal.querySelector(".abh-log-cal-add-year");
-      if (!wrap) return;
-      var open = wrap.querySelector(".abh-log-cal-add-year-open");
-      var list = wrap.querySelector(".abh-log-cal-add-year-list");
-      var on = !wrap.classList.contains("is-open");
-      wrap.classList.toggle("is-open", on);
-      if (open) open.setAttribute("aria-expanded", on ? "true" : "false");
-      if (list) list.hidden = !on;
+    function calAddYearHtml() {
+      var nowY = calNowYear();
+      return '<div class="abh-log-cal-year-bar">' +
+        '<button type="button" class="abh-log-cal-this-year" data-year="' + nowY + '" aria-label="Show ' + nowY + '">' + nowY + "</button>" +
+        "</div>";
     }
     function calRememberExtraYears() {
       try { sessionStorage.setItem("abh_cal_extra_years", JSON.stringify(extraYears)); } catch (err) {}
     }
-    function calYearBucketHtml(year, chips, empty) {
+    function calYearsTrack() {
+      return cal.querySelector(".abh-log-cal-years-track");
+    }
+    function calYearBuckets() {
+      var track = calYearsTrack();
+      if (!track) return [];
+      return Array.prototype.slice.call(track.querySelectorAll('.abh-log-cal-bucket[data-kind="year"]'));
+    }
+    function calYearsSwipeable() {
+      var track = calYearsTrack();
+      return !!(track && track.scrollWidth > track.clientWidth + 8);
+    }
+    function calVisibleYearBucket() {
+      var track = calYearsTrack();
+      var buckets = calYearBuckets();
+      if (!track || !buckets.length) return null;
+      var left = track.scrollLeft;
+      var best = buckets[0];
+      var bestD = Infinity;
+      buckets.forEach(function (bucket) {
+        var d = Math.abs(bucket.offsetLeft - left);
+        if (d < bestD) {
+          bestD = d;
+          best = bucket;
+        }
+      });
+      return best;
+    }
+    function calRememberYearFocus(year) {
+      calYearFocus = String(year || "");
+      try { sessionStorage.setItem("abh_cal_year_focus", calYearFocus); } catch (err) {}
+    }
+    function calSyncYearNav() {
+      var wrap = cal.querySelector(".abh-log-cal-years");
+      if (wrap) {
+        var buckets = calYearBuckets();
+        var cur = calVisibleYearBucket();
+        var i = buckets.indexOf(cur);
+        var prev = wrap.querySelector(".abh-log-cal-years-prev");
+        var next = wrap.querySelector(".abh-log-cal-years-next");
+        if (prev) prev.disabled = i <= 0;
+        if (next) next.disabled = i < 0 || i >= buckets.length - 1;
+        var thisBtn = cal.querySelector(".abh-log-cal-this-year");
+        if (thisBtn) {
+          var nowY = calNowYear();
+          thisBtn.classList.toggle("is-current", !!(cur && cur.getAttribute("data-year") === nowY));
+        }
+      }
+    }
+    function calSnapYear(year, instant, keepPage) {
+      var buckets = calYearBuckets();
+      if (!buckets.length) return;
+      var target = null;
       year = String(year || "");
-      var head = empty
-        ? '<div class="abh-log-cal-bucket-head"><h3>Sometime in ' + year + '</h3><button type="button" class="abh-log-cal-year-remove" data-year="' + year + '" aria-label="Remove ' + year + '">Remove</button></div>'
-        : "<h3>Sometime in " + year + "</h3>";
-      return '<div class="abh-log-cal-bucket" data-kind="year" data-year="' + year + '">' + head + (chips || "") + "</div>";
+      if (year) {
+        buckets.forEach(function (bucket) {
+          if (bucket.getAttribute("data-year") === year) target = bucket;
+        });
+      }
+      if (!target) target = buckets[0];
+      calRememberYearFocus(target.getAttribute("data-year") || "");
+      var track = calYearsTrack();
+      if (track) {
+        var left = target.offsetLeft;
+        if (instant) {
+          var snap = track.style.scrollSnapType;
+          var behave = track.style.scrollBehavior;
+          track.style.scrollSnapType = "none";
+          track.style.scrollBehavior = "auto";
+          track.scrollLeft = left;
+          track.style.scrollSnapType = snap;
+          track.style.scrollBehavior = behave;
+        } else if (track.scrollTo) {
+          track.scrollTo({ left: left, behavior: "smooth" });
+        } else {
+          track.scrollLeft = left;
+        }
+      }
+      calSyncYearNav();
+      if (!keepPage && !calYearsSwipeable() && target.scrollIntoView) {
+        target.scrollIntoView({ block: "nearest" });
+      }
+    }
+    function calNowYear() {
+      return String(nowMonth || "").slice(0, 4);
+    }
+    function calGoThisYear() {
+      var year = calNowYear();
+      if (!/^\d{4}$/.test(year)) return;
+      var have = calYearBuckets().some(function (bucket) {
+        return bucket.getAttribute("data-year") === year;
+      });
+      if (have) calSnapYear(year);
+      else calAddYear(year);
+    }
+    function calYearNudge(dir) {
+      var buckets = calYearBuckets();
+      var cur = calVisibleYearBucket();
+      var i = buckets.indexOf(cur);
+      if (i < 0) i = 0;
+      var next = buckets[i + dir];
+      if (!next) return;
+      calSnapYear(next.getAttribute("data-year") || "");
+    }
+    function calHaveYears(yearKeys) {
+      var have = {};
+      (yearKeys || []).forEach(function (year) {
+        year = String(year || "");
+        if (/^\d{4}$/.test(year)) have[year] = true;
+      });
+      extraYears.forEach(function (year) {
+        year = String(year || "");
+        if (/^\d{4}$/.test(year)) have[year] = true;
+      });
+      calYearBuckets().forEach(function (bucket) {
+        var year = bucket.getAttribute("data-year") || "";
+        if (/^\d{4}$/.test(year)) have[year] = true;
+      });
+      return have;
+    }
+    function calNowYear() {
+      var now = parseInt((cal.getAttribute("data-now") || "").slice(0, 4), 10);
+      return now > 0 ? now : new Date().getFullYear();
+    }
+    function calYearStampCount(year) {
+      year = String(year || "");
+      var n = 0;
+      items.forEach(function (row) {
+        var date = row && row.watched_at ? String(row.watched_at) : "";
+        if (date === year || date.slice(0, 4) === year) n += 1;
+      });
+      return n;
+    }
+    function calUndatedYearsHtml(yearKeys) {
+      var have = calHaveYears(yearKeys);
+      var minY = parseInt(cal.getAttribute("data-year-min") || "1888", 10);
+      var maxY = calNowYear();
+      var nowYear = String(maxY);
+      var html = '<div class="abh-log-cal-undated-years" role="list" aria-label="Years">';
+      var y;
+      for (y = maxY; y >= minY; y--) {
+        var year = String(y);
+        var cls = "abh-log-cal-undated-year";
+        if (have[year]) cls += " is-have";
+        if (year === nowYear) cls += " is-current";
+        html += '<button type="button" class="' + cls + '" data-year="' + year + '" role="listitem">' + year + " (" + calYearStampCount(year) + ")</button>";
+      }
+      return html + "</div>";
+    }
+    function calUndatedSortHtml() {
+      var alphaOn = undatedSort === "alpha";
+      var recentOn = undatedSort === "recent";
+      return '<div class="abh-log-cal-undated-sort" role="group" aria-label="Sort">' +
+        '<button type="button" class="abh-log-cal-undated-sort-opt' + (alphaOn ? " is-current" : "") + '" data-sort="alpha" aria-pressed="' + (alphaOn ? "true" : "false") + '">A-Z</button>' +
+        '<button type="button" class="abh-log-cal-undated-sort-opt' + (recentOn ? " is-current" : "") + '" data-sort="recent" aria-pressed="' + (recentOn ? "true" : "false") + '">Recently added</button>' +
+        "</div>";
+    }
+    function calUndatedHtml(chips, count, yearKeys) {
+      var head = '<div class="abh-log-cal-bucket-head"><h3>No watch date (' + count + ")</h3>" +
+        '<div class="abh-log-cal-bucket-tools">' + calUndatedSortHtml() + "</div></div>";
+      return '<div class="abh-log-cal-bucket" data-kind="undated">' + head +
+        '<div class="abh-log-cal-undated-body"><div class="abh-log-cal-undated-films">' + (chips || "") + "</div>" +
+        calUndatedYearsHtml(yearKeys) + "</div></div>";
+    }
+    function calSetUndatedSort(next) {
+      next = next === "recent" ? "recent" : "alpha";
+      if (undatedSort === next) return;
+      undatedSort = next;
+      render();
+    }
+    function calVisibleYear() {
+      if (/^\d{4}$/.test(calYearFocus) && cal.querySelector('.abh-log-cal-bucket[data-kind="year"][data-year="' + calYearFocus + '"]')) {
+        return calYearFocus;
+      }
+      var cur = calVisibleYearBucket();
+      var year = cur ? (cur.getAttribute("data-year") || "") : "";
+      return /^\d{4}$/.test(year) ? year : "";
+    }
+    function calSelectedUndatedIds() {
+      var ids = [];
+      calSelectedIds().forEach(function (id) {
+        var el = cal.querySelector('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item[data-entry-id="' + id + '"]');
+        if (el) ids.push(id);
+      });
+      return ids;
+    }
+    function calYearMoveConfirm(ids, year) {
+      if (ids.length === 1) {
+        var row = items.filter(function (it) { return String(it.library_id) === String(ids[0]); })[0];
+        var title = row && row.title ? String(row.title) : "this movie";
+        var ry = row && row.year ? " (" + row.year + ")" : "";
+        return window.confirm("Move " + title + ry + " to " + year + "?");
+      }
+      return window.confirm("Move " + ids.length + " movies to " + year + "?");
+    }
+    function calAssignIdsToYear(ids, year, fromAt) {
+      year = String(year || "");
+      fromAt = String(fromAt || "");
+      ids = ids || [];
+      if (!/^\d{4}$/.test(year) || parseInt(year, 10) > calNowYear() || !ids.length || year === fromAt) return false;
+      if (!calYearMoveConfirm(ids, year)) return false;
+      if (extraYears.indexOf(year) === -1 && !cal.querySelector('.abh-log-cal-bucket[data-kind="year"][data-year="' + year + '"]')) {
+        extraYears.push(year);
+        calRememberExtraYears();
+      }
+      calRememberYearFocus(year);
+      calStampYears(ids, year, fromAt);
+      ids.forEach(function (id) {
+        calSaveYear(id, year, fromAt);
+      });
+      calSnapYear(year, true);
+      return true;
+    }
+    function calYearMonthMax(year) {
+      year = String(year || "");
+      var nowY = String(calNowYear());
+      var nowM = parseInt(String(nowMonth || "").slice(5, 7), 10) || 12;
+      if (!/^\d{4}$/.test(year) || parseInt(year, 10) > parseInt(nowY, 10)) return 0;
+      return year === nowY ? nowM : 12;
+    }
+    function calMonthOnlyCount(ym) {
+      ym = String(ym || "");
+      var n = 0;
+      items.forEach(function (row) {
+        var date = row && row.watched_at ? String(row.watched_at) : "";
+        if (date === ym || (date.slice(0, 7) === ym && /^\d{4}-\d{2}-\d{2}$/.test(date))) n += 1;
+      });
+      return n;
+    }
+    function calYearHasMonthOnly(year) {
+      var n = 0;
+      var i;
+      for (i = 1; i <= 12; i++) n += calMonthOnlyCount(year + "-" + pad(i));
+      return n > 0;
+    }
+    function calYearMonthsHtml(year) {
+      year = String(year || "");
+      var max = calYearMonthMax(year);
+      if (max < 1) return "";
+      var view = String(month || "");
+      var html = '<div class="abh-log-cal-year-months" role="list" aria-label="Months in ' + year + '">';
+      var m;
+      for (m = 1; m <= max; m++) {
+        var ym = year + "-" + pad(m);
+        var cls = "abh-log-cal-year-month";
+        if (ym === view) cls += " is-current";
+        html += '<button type="button" class="' + cls + '" data-month="' + ym + '" role="listitem">' + monthShort[m - 1] + " (" + calMonthOnlyCount(ym) + ")</button>";
+      }
+      return html + "</div>";
+    }
+    function calMonthBucketTitle(count) {
+      var parts = String(month || "").split("-");
+      var y = parseInt(parts[0], 10);
+      var m = parseInt(parts[1], 10);
+      var name = monthNames[m - 1] || "";
+      var label = name && y ? ("Sometime in " + name + ", " + y) : "Sometime this month";
+      return label + " (" + count + ")";
+    }
+    function calMonthBucketHtml(chips, count) {
+      var head = '<div class="abh-log-cal-bucket-head"><h3>' + calMonthBucketTitle(count) + "</h3></div>";
+      return '<div class="abh-log-cal-bucket" data-kind="month">' + head + (chips || "") + "</div>";
+    }
+    function calSelectedIdsInBucket(bucket) {
+      if (!bucket) return [];
+      return calSelectedIds().filter(function (id) {
+        return !!bucket.querySelector('.abh-log-cal-item[data-entry-id="' + id + '"]');
+      });
+    }
+    function calJumpToCalendar() {
+      var target = document.querySelector(".abh-library-loop-head-cal")
+        || document.querySelector(".abh-log-cal-nav")
+        || cal.querySelector(".abh-log-cal-days")
+        || cal;
+      if (!target || !target.getBoundingClientRect) return;
+      var top = (window.pageYOffset || 0) + target.getBoundingClientRect().top;
+      window.scrollTo(0, Math.max(0, top - 8));
+    }
+    function calMonthMoveConfirm(ids, ym) {
+      var parts = String(ym || "").split("-");
+      var y = parseInt(parts[0], 10);
+      var m = parseInt(parts[1], 10);
+      var label = (monthNames[m - 1] || "") + (y ? (", " + y) : "");
+      if (ids.length === 1) {
+        var row = items.filter(function (it) { return String(it.library_id) === String(ids[0]); })[0];
+        var title = row && row.title ? String(row.title) : "this movie";
+        var ry = row && row.year ? " (" + row.year + ")" : "";
+        return window.confirm("Move " + title + ry + " to " + label + "?");
+      }
+      return window.confirm("Move " + ids.length + " movies to " + label + "?");
+    }
+    function calDayLabel(iso) {
+      var p = String(iso || "").split("-");
+      var y = parseInt(p[0], 10);
+      var m = parseInt(p[1], 10);
+      var d = parseInt(p[2], 10);
+      var name = monthNames[m - 1] || "";
+      if (!name || !y || !d) return String(iso || "");
+      return name + " " + d + ", " + y;
+    }
+    function calDayMoveConfirm(ids, iso) {
+      var label = calDayLabel(iso);
+      var future = !!(todayIso && /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) && String(iso) > todayIso);
+      var who;
+      if (ids.length === 1) {
+        var row = items.filter(function (it) { return String(it.library_id) === String(ids[0]); })[0];
+        var title = row && row.title ? String(row.title) : "this movie";
+        var ry = row && row.year ? " (" + row.year + ")" : "";
+        who = title + ry;
+      } else {
+        who = ids.length + " movies";
+      }
+      if (future) {
+        return window.confirm("Schedule " + who + " on " + label + "?");
+      }
+      return window.confirm("Move " + who + " to " + label + "?");
+    }
+    function calAssignIdsToDay(ids, iso, fromAt) {
+      iso = String(iso || "");
+      fromAt = String(fromAt || "");
+      ids = ids || [];
+      if (!ids.length || !calCanDropOnDay(fromAt, iso)) return false;
+      if (!calDayMoveConfirm(ids, iso)) return false;
+      calStampYears(ids, iso, fromAt);
+      ids.forEach(function (id) {
+        calSaveYear(id, iso, fromAt);
+      });
+      return true;
+    }
+    function calAssignIdsToMonth(ids, ym, year, jump) {
+      ym = String(ym || "");
+      year = String(year || "");
+      ids = ids || [];
+      if (!/^\d{4}-\d{2}$/.test(ym) || !ids.length) return false;
+      if (year && ym.slice(0, 4) !== year) return false;
+      if (parseInt(ym.slice(5, 7), 10) > calYearMonthMax(ym.slice(0, 4))) return false;
+      if (!calMonthMoveConfirm(ids, ym)) return false;
+      var fromYear = year || ym.slice(0, 4);
+      calStampYears(ids, ym, fromYear);
+      ids.forEach(function (id) {
+        calSaveYear(id, ym, fromYear);
+      });
+      if (jump) {
+        if (ym !== month) setMonth(ym);
+        calJumpToCalendar();
+      }
+      return true;
+    }
+    function calYearBucketHtml(year, chips, empty, count) {
+      year = String(year || "");
+      count = count || 0;
+      var title = "Sometime in " + year + " (" + count + ")";
+      var tools = empty
+        ? '<button type="button" class="abh-log-cal-year-remove" data-year="' + year + '" aria-label="Remove ' + year + '">Remove</button>'
+        : "";
+      var head = '<div class="abh-log-cal-bucket-head"><h3>' + title + "</h3>" +
+        (tools ? '<div class="abh-log-cal-bucket-tools">' + tools + "</div>" : "") + "</div>";
+      return '<div class="abh-log-cal-bucket" data-kind="year" data-year="' + year + '">' + head +
+        '<div class="abh-log-cal-year-films">' + (chips || "") + "</div>" + calYearMonthsHtml(year) + "</div>";
     }
     function calRemoveYear(year) {
       year = String(year || "");
@@ -10514,29 +11424,87 @@ document.addEventListener("DOMContentLoaded", function () {
       if (extraYears.indexOf(year) === -1) extraYears.push(year);
       calRememberExtraYears();
       render();
-      var bucket = cal.querySelector('.abh-log-cal-bucket[data-kind="year"][data-year="' + year + '"]');
-      if (bucket && bucket.scrollIntoView) bucket.scrollIntoView({ block: "nearest" });
+      calSnapYear(year);
     }
     function calEnsureHandles() {
       var grip = '<svg viewBox="0 0 12 20" aria-hidden="true" focusable="false"><circle cx="3" cy="4" r="1.5"/><circle cx="9" cy="4" r="1.5"/><circle cx="3" cy="10" r="1.5"/><circle cx="9" cy="10" r="1.5"/><circle cx="3" cy="16" r="1.5"/><circle cx="9" cy="16" r="1.5"/></svg>';
-      var bucket = cal.querySelector('.abh-log-cal-bucket[data-kind="undated"]');
-      if (!bucket) return;
-      bucket.querySelectorAll(".abh-log-cal-item[data-entry-id]").forEach(function (el) {
-        el.classList.add("is-cal-drag");
-        var nameLink = el.querySelector("a.abh-log-cal-name");
-        if (nameLink) {
-          var name = document.createElement("span");
-          name.className = "abh-log-cal-name";
-          name.innerHTML = nameLink.innerHTML;
-          nameLink.parentNode.replaceChild(name, nameLink);
+      var undated = cal.querySelector('.abh-log-cal-bucket[data-kind="undated"]');
+      if (undated) {
+        undated.querySelectorAll(".abh-log-cal-item[data-entry-id]").forEach(function (el) {
+          el.classList.add("is-cal-drag");
+          var nameLink = el.querySelector("a.abh-log-cal-name");
+          if (nameLink) {
+            var name = document.createElement("span");
+            name.className = "abh-log-cal-name";
+            name.innerHTML = nameLink.innerHTML;
+            nameLink.parentNode.replaceChild(name, nameLink);
+          }
+          if (!el.querySelector(".abh-log-cal-handle")) {
+            var undatedBtn = document.createElement("button");
+            undatedBtn.type = "button";
+            undatedBtn.className = "abh-log-cal-handle";
+            undatedBtn.setAttribute("aria-label", "Move to a year");
+            undatedBtn.innerHTML = grip;
+            el.insertBefore(undatedBtn, el.firstChild);
+          }
+        });
+      }
+      cal.querySelectorAll('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item[data-entry-id]').forEach(function (el) {
+        el.classList.add("is-cal-year-move");
+        var yearNameLink = el.querySelector("a.abh-log-cal-name");
+        if (yearNameLink) {
+          var yearName = document.createElement("span");
+          yearName.className = "abh-log-cal-name";
+          yearName.innerHTML = yearNameLink.innerHTML;
+          yearNameLink.parentNode.replaceChild(yearName, yearNameLink);
         }
-        if (el.querySelector(".abh-log-cal-handle")) return;
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "abh-log-cal-handle";
-        btn.setAttribute("aria-label", "Move to a year");
-        btn.innerHTML = grip;
-        el.insertBefore(btn, el.firstChild);
+        if (!el.querySelector(".abh-log-cal-handle")) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "abh-log-cal-handle";
+          btn.setAttribute("aria-label", "Move to another year or no date");
+          btn.innerHTML = grip;
+          el.insertBefore(btn, el.firstChild);
+        }
+        calEnsureDateClear(el);
+      });
+      cal.querySelectorAll(".abh-log-cal-day .abh-log-cal-item[data-entry-id]").forEach(function (el) {
+        var at = el.getAttribute("data-watched-at") || "";
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(at)) return;
+        el.classList.add("is-cal-day-move");
+        if (!el.querySelector(".abh-log-cal-handle")) {
+          var dayBtn = document.createElement("button");
+          dayBtn.type = "button";
+          dayBtn.className = "abh-log-cal-handle";
+          dayBtn.setAttribute("aria-label", "Move to another day this month");
+          dayBtn.innerHTML = grip;
+          el.insertBefore(dayBtn, el.firstChild);
+        }
+        calEnsureDateClear(el);
+      });
+      if (popEl) {
+        popEl.querySelectorAll(".abh-log-cal-item[data-entry-id]").forEach(function (el) {
+          calEnsureDateClear(el);
+        });
+      }
+      cal.querySelectorAll('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item[data-entry-id]').forEach(function (el) {
+        el.classList.add("is-cal-month-move");
+        var monthNameLink = el.querySelector("a.abh-log-cal-name");
+        if (monthNameLink) {
+          var monthName = document.createElement("span");
+          monthName.className = "abh-log-cal-name";
+          monthName.innerHTML = monthNameLink.innerHTML;
+          monthNameLink.parentNode.replaceChild(monthName, monthNameLink);
+        }
+        if (!el.querySelector(".abh-log-cal-handle")) {
+          var monthBtn = document.createElement("button");
+          monthBtn.type = "button";
+          monthBtn.className = "abh-log-cal-handle";
+          monthBtn.setAttribute("aria-label", "Move to a date on the calendar");
+          monthBtn.innerHTML = grip;
+          el.insertBefore(monthBtn, el.firstChild);
+        }
+        calEnsureDateClear(el);
       });
     }
     function calAjaxMeta() {
@@ -10547,14 +11515,61 @@ document.addEventListener("DOMContentLoaded", function () {
       };
     }
     function calClearDrop() {
-      cal.querySelectorAll(".abh-log-cal-bucket.is-drop").forEach(function (el) {
+      cal.querySelectorAll(".abh-log-cal-bucket.is-drop, .abh-log-cal-year-month.is-drop, .abh-log-cal-undated-year.is-drop, .abh-log-cal-day.is-drop").forEach(function (el) {
         el.classList.remove("is-drop");
       });
     }
-    function calYearBucketAt(x, y) {
+    function calDayAt(x, y) {
       var el = document.elementFromPoint(x, y);
       if (!el || typeof el.closest !== "function") return null;
+      var day = el.closest(".abh-log-cal-day[data-date]");
+      if (!day || !cal.contains(day) || day.classList.contains("is-pad")) return null;
+      var iso = day.getAttribute("data-date") || "";
+      return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? day : null;
+    }
+    function calCanDropOnDay(from, iso) {
+      from = String(from || "");
+      iso = String(iso || "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso === from) return false;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(from)) return iso.slice(0, 7) === from.slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(from)) return iso.slice(0, 7) === from;
+      if (/^\d{4}$/.test(from)) return iso.slice(0, 4) === from;
+      return false;
+    }
+    function calMonthBucketAt(x, y) {
+      var el = document.elementFromPoint(x, y);
+      if (!el || typeof el.closest !== "function") return null;
+      var bucket = el.closest('.abh-log-cal-bucket[data-kind="month"]');
+      return bucket && cal.contains(bucket) ? bucket : null;
+    }
+    function calMonthChipAt(x, y) {
+      var el = document.elementFromPoint(x, y);
+      if (!el || typeof el.closest !== "function") return null;
+      var chip = el.closest(".abh-log-cal-year-month");
+      return chip && cal.contains(chip) ? chip : null;
+    }
+    function calUndatedYearAt(x, y) {
+      var el = document.elementFromPoint(x, y);
+      if (!el || typeof el.closest !== "function") return null;
+      var chip = el.closest(".abh-log-cal-undated-year");
+      return chip && cal.contains(chip) ? chip : null;
+    }
+    function calYearBucketAt(x, y) {
+      if (calMonthChipAt(x, y)) return null;
+      var el = document.elementFromPoint(x, y);
+      if (!el || typeof el.closest !== "function") return null;
+      var years = el.closest(".abh-log-cal-years");
+      if (years && cal.contains(years) && calYearsSwipeable()) {
+        return calVisibleYearBucket();
+      }
       var bucket = el.closest('.abh-log-cal-bucket[data-kind="year"]');
+      return bucket && cal.contains(bucket) ? bucket : null;
+    }
+    function calUndatedBucketAt(x, y) {
+      if (calUndatedYearAt(x, y)) return null;
+      var el = document.elementFromPoint(x, y);
+      if (!el || typeof el.closest !== "function") return null;
+      var bucket = el.closest('.abh-log-cal-bucket[data-kind="undated"]');
       return bucket && cal.contains(bucket) ? bucket : null;
     }
     function calSelectedIds() {
@@ -10566,12 +11581,47 @@ document.addEventListener("DOMContentLoaded", function () {
       return Array.prototype.slice.call(bucket.querySelectorAll(".abh-log-cal-item.is-cal-drag[data-entry-id]"));
     }
     function calPaintSelected() {
-      cal.querySelectorAll(".abh-log-cal-item.is-cal-drag[data-entry-id]").forEach(function (el) {
+      cal.querySelectorAll('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item[data-entry-id], .abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item[data-entry-id], .abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item[data-entry-id]').forEach(function (el) {
         var id = el.getAttribute("data-entry-id") || "";
         var on = !!calSelected[id];
         el.classList.toggle("is-cal-selected", on);
         el.setAttribute("aria-selected", on ? "true" : "false");
       });
+      var daysEl = cal.querySelector(".abh-log-cal-days");
+      var canDay = calSelectedIdsInBucket(cal.querySelector('.abh-log-cal-bucket[data-kind="month"]')).length > 0;
+      if (!canDay) {
+        var yearKey = String(month || "").slice(0, 4);
+        var yearBucket = yearKey
+          ? cal.querySelector('.abh-log-cal-bucket[data-kind="year"][data-year="' + yearKey + '"]')
+          : null;
+        canDay = calSelectedIdsInBucket(yearBucket).length > 0;
+      }
+      if (daysEl) daysEl.classList.toggle("is-cal-assign", canDay);
+    }
+    function calItemScope(item) {
+      if (!item || !cal.contains(item)) return "";
+      var yearBucket = item.closest('.abh-log-cal-bucket[data-kind="year"]');
+      if (yearBucket && cal.contains(yearBucket)) return "year:" + (yearBucket.getAttribute("data-year") || "");
+      var undated = item.closest('.abh-log-cal-bucket[data-kind="undated"]');
+      if (undated && cal.contains(undated)) return "undated";
+      var monthBucket = item.closest('.abh-log-cal-bucket[data-kind="month"]');
+      if (monthBucket && cal.contains(monthBucket)) return "month";
+      return "";
+    }
+    function calItemsInScope(scope) {
+      if (scope === "undated") return calUndatedItems();
+      if (scope === "month") {
+        var monthBucket = cal.querySelector('.abh-log-cal-bucket[data-kind="month"]');
+        if (!monthBucket) return [];
+        return Array.prototype.slice.call(monthBucket.querySelectorAll(".abh-log-cal-item[data-entry-id]"));
+      }
+      if (scope && scope.indexOf("year:") === 0) {
+        var year = scope.slice(5);
+        var bucket = cal.querySelector('.abh-log-cal-bucket[data-kind="year"][data-year="' + year + '"]');
+        if (!bucket) return [];
+        return Array.prototype.slice.call(bucket.querySelectorAll(".abh-log-cal-item[data-entry-id]"));
+      }
+      return [];
     }
     function calClearSelected() {
       calSelected = {};
@@ -10580,10 +11630,20 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function calSelectItem(item, opts) {
       var id = item.getAttribute("data-entry-id") || "";
-      if (!id) return;
+      var scope = calItemScope(item);
+      if (!id || !scope) return;
       opts = opts || {};
+      var existing = calSelectedIds();
+      var same = !existing.length || existing.every(function (eid) {
+        var el = cal.querySelector('.abh-log-cal-item[data-entry-id="' + eid + '"]');
+        return el && calItemScope(el) === scope;
+      });
+      if (!same) {
+        calSelected = {};
+        calSelectAnchor = "";
+      }
       if (opts.range && calSelectAnchor) {
-        var list = calUndatedItems();
+        var list = calItemsInScope(scope);
         var a = -1;
         var b = -1;
         list.forEach(function (el, i) {
@@ -10602,28 +11662,86 @@ document.addEventListener("DOMContentLoaded", function () {
           return;
         }
       }
-      if (calSelected[id]) delete calSelected[id];
-      else calSelected[id] = true;
+      if (calSelected[id]) {
+        delete calSelected[id];
+        calSelectAnchor = "";
+        calPaintSelected();
+        if (item.blur) item.blur();
+        var focused = document.activeElement;
+        if (focused && item.contains(focused) && focused.blur) focused.blur();
+        return;
+      }
+      calSelected[id] = true;
       calSelectAnchor = id;
       calPaintSelected();
     }
-    function calStampYear(entryId, year, skipRender) {
+    function calIsLooseAt(at) {
+      at = String(at || "");
+      return at === "" || /^\d{4}$/.test(at) || /^\d{4}-\d{2}$/.test(at);
+    }
+    function calTimerHtml() {
+      return '<span class="abh-log-cal-timer" title="Scheduled"><svg class="abh-library-action-svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="7.4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9 3.2h6M12 3.2v2.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M12 13V8.8M12 13l3.4 2.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="screen-reader-text">Scheduled</span></span>';
+    }
+    function calScheduleMarkHtml() {
+      return calTimerHtml();
+    }
+    function calRewriteChip(chip, year) {
+      chip = String(chip || "");
+      chip = chip.replace(/\s*is-cal-drag/g, "").replace(/\s*is-cal-year-move/g, "").replace(/\s*is-cal-month-move/g, "").replace(/\s*is-cal-day-move/g, "").replace(/\s*is-cal-dragging/g, "").replace(/\s*is-cal-selected/g, "").replace(/\s*is-scheduled/g, "").replace(/\s*is-planned/g, "");
+      chip = chip.replace(/<button type="button" class="abh-log-cal-handle"[^>]*>[\s\S]*?<\/button>/g, "");
+      chip = chip.replace(/<button type="button" class="abh-log-cal-year-clear"[^>]*>[\s\S]*?<\/button>/g, "");
+      chip = chip.replace(/<span class="abh-log-cal-timer"[^>]*>[\s\S]*?<span class="screen-reader-text">[\s\S]*?<\/span><\/span>/g, "");
+      if (/data-watched-at="[^"]*"/.test(chip)) {
+        chip = chip.replace(/data-watched-at="[^"]*"/, 'data-watched-at="' + year + '"');
+      } else {
+        chip = chip.replace("class=\"abh-log-cal-item", 'data-watched-at="' + year + '" class="abh-log-cal-item');
+      }
+      var futureDay = /^\d{4}-\d{2}-\d{2}$/.test(year) && todayIso && year > todayIso;
+      if (year === "") chip = chip.replace("abh-log-cal-item", "abh-log-cal-item is-cal-drag");
+      else if (/^\d{4}$/.test(year)) chip = chip.replace("abh-log-cal-item", "abh-log-cal-item is-cal-year-move");
+      else if (/^\d{4}-\d{2}$/.test(year)) chip = chip.replace("abh-log-cal-item", "abh-log-cal-item is-cal-month-move");
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(year)) chip = chip.replace("abh-log-cal-item", "abh-log-cal-item is-cal-day-move" + (futureDay ? " is-scheduled is-planned" : ""));
+      if (futureDay) {
+        chip = chip.replace(/(class="abh-log-cal-item[^"]*"[^>]*>)/, "$1" + calScheduleMarkHtml());
+      }
+      return chip;
+    }
+    function calStampYear(entryId, year, skipRender, fromAt) {
       var id = String(entryId || "");
+      var from = fromAt === undefined ? null : String(fromAt || "");
       items.forEach(function (row) {
         if (!row || String(row.library_id || "") !== id) return;
-        if (String(row.watched_at || "") !== "") return;
-        row.watched_at = year;
-        if (row.chip) {
-          row.chip = String(row.chip).replace(/\s*is-cal-drag/g, "").replace(/\s*is-cal-dragging/g, "").replace(/\s*is-cal-selected/g, "");
-          row.chip = String(row.chip).replace(/<button type="button" class="abh-log-cal-handle"[^>]*>[\s\S]*?<\/button>/, "");
-          row.chip = String(row.chip).replace(/data-watched-at="[^"]*"/, 'data-watched-at="' + year + '"');
+        var at = String(row.watched_at || "");
+        if (from !== null) {
+          if (at !== from) return;
+        } else if (!calIsLooseAt(at)) {
+          return;
         }
+        row.watched_at = year;
+        row.scheduled = (/^\d{4}-\d{2}-\d{2}$/.test(year) && todayIso && year > todayIso) ? 1 : 0;
+        if (row.chip) row.chip = calRewriteChip(row.chip, year);
       });
       if (!skipRender) render();
     }
-    function calStampYears(ids, year) {
+    function calEnsureDateClear(el) {
+      if (!el || el.querySelector(".abh-log-cal-year-clear")) return;
+      var clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "abh-log-cal-year-clear";
+      clear.setAttribute("aria-label", "Remove watch date");
+      clear.textContent = "✕";
+      el.appendChild(clear);
+    }
+    function calRemoveDate(item) {
+      var id = item.getAttribute("data-entry-id") || "";
+      var from = item.getAttribute("data-watched-at") || "";
+      if (!id || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(from)) return;
+      calStampYear(id, "", false, from);
+      calSaveYear(id, "", from);
+    }
+    function calStampYears(ids, year, fromAt) {
       (ids || []).forEach(function (id) {
-        calStampYear(id, year, true);
+        calStampYear(id, year, true, fromAt);
         delete calSelected[id];
       });
       render();
@@ -10636,6 +11754,7 @@ document.addEventListener("DOMContentLoaded", function () {
       body.set("nonce", meta.nonce);
       body.set("entry_id", String(entryId));
       body.set("year", String(year));
+      body.set("from", String(undoAt || ""));
       fetch(meta.ajax, {
         method: "POST",
         credentials: "same-origin",
@@ -10648,16 +11767,141 @@ document.addEventListener("DOMContentLoaded", function () {
           if (!row || String(row.library_id || "") !== String(entryId)) return;
           if (String(row.watched_at || "") !== String(year)) return;
           row.watched_at = undoAt;
-          if (undoAt === "" && row.chip) {
-            row.chip = String(row.chip).replace("abh-log-cal-item", "abh-log-cal-item is-cal-drag");
-            row.chip = String(row.chip).replace(/data-watched-at="[^"]*"/, 'data-watched-at=""');
-          }
+          if (row.chip) row.chip = calRewriteChip(row.chip, undoAt);
         });
         render();
       });
     }
+    function calScrollRoots() {
+      var roots = [];
+      var el = cal.parentElement;
+      while (el && el !== document.body && el !== document.documentElement) {
+        var style = window.getComputedStyle(el);
+        var oy = style.overflowY;
+        if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 4) {
+          roots.push(el);
+        }
+        el = el.parentElement;
+      }
+      roots.push(document.scrollingElement || document.documentElement);
+      return roots;
+    }
+    function calRootCanScroll(node, dir) {
+      var top = 0;
+      var max = 0;
+      if (node === document.documentElement || node === document.body || node === document.scrollingElement) {
+        var root = document.scrollingElement || document.documentElement;
+        top = root.scrollTop;
+        max = root.scrollHeight - root.clientHeight;
+      } else {
+        top = node.scrollTop;
+        max = node.scrollHeight - node.clientHeight;
+      }
+      if (dir < 0) return top > 0;
+      return top < max - 1;
+    }
+    function calScrollRootBy(node, step) {
+      if (node === document.documentElement || node === document.body || node === document.scrollingElement) {
+        window.scrollBy(0, step);
+        return;
+      }
+      node.scrollTop += step;
+    }
+    function calStopDragScroll(drag) {
+      drag = drag || calDrag;
+      if (!drag) return;
+      drag.scrollDir = 0;
+      if (drag.scrollRaf) {
+        cancelAnimationFrame(drag.scrollRaf);
+        drag.scrollRaf = 0;
+      }
+    }
+    function calPaintDropAt(x, y) {
+      calClearDrop();
+      var from = calDrag ? (calDrag.watchedAt || "") : "";
+      if (calDrag) {
+        var hoverDay = calDayAt(x, y);
+        if (hoverDay && calCanDropOnDay(from, hoverDay.getAttribute("data-date") || "")) {
+          hoverDay.classList.add("is-drop");
+          return hoverDay;
+        }
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+        var sameChip = calMonthChipAt(x, y);
+        var sameYm = sameChip ? (sameChip.getAttribute("data-month") || "") : "";
+        if (sameYm === from.slice(0, 7)) {
+          sameChip.classList.add("is-drop");
+          return sameChip;
+        }
+        var monthDrop = calMonthBucketAt(x, y);
+        if (monthDrop) monthDrop.classList.add("is-drop");
+        return monthDrop;
+      }
+      var monthChip = calMonthChipAt(x, y);
+      if (monthChip) {
+        monthChip.classList.add("is-drop");
+        return monthChip;
+      }
+      var yearChip = calUndatedYearAt(x, y);
+      if (yearChip) {
+        yearChip.classList.add("is-drop");
+        return yearChip;
+      }
+      var yearBucket = calYearBucketAt(x, y);
+      if (yearBucket) {
+        yearBucket.classList.add("is-drop");
+        return yearBucket;
+      }
+      var undatedBucket = calUndatedBucketAt(x, y);
+      if (undatedBucket) {
+        undatedBucket.classList.add("is-drop");
+        return undatedBucket;
+      }
+      var monthBucket = calMonthBucketAt(x, y);
+      if (monthBucket) monthBucket.classList.add("is-drop");
+      return monthBucket;
+    }
+    function calDragAutoScroll(x, y) {
+      if (!calDrag || !calDrag.moved) return;
+      var edge = 88;
+      var vh = window.innerHeight || 0;
+      var dir = 0;
+      var amp = 0;
+      if (y < edge) {
+        dir = -1;
+        amp = (edge - y) / edge;
+      } else if (y > vh - edge) {
+        dir = 1;
+        amp = (y - (vh - edge)) / edge;
+      }
+      if (!dir || calYearBucketAt(x, y) || calUndatedBucketAt(x, y)) {
+        calStopDragScroll();
+        return;
+      }
+      calDrag.scrollDir = dir;
+      calDrag.scrollAmp = Math.min(1, Math.max(0.2, amp));
+      if (calDrag.scrollRaf) return;
+      var tick = function () {
+        if (!calDrag || !calDrag.moved || !calDrag.scrollDir) {
+          if (calDrag) calDrag.scrollRaf = 0;
+          return;
+        }
+        var step = Math.round(calDrag.scrollAmp * 22) * calDrag.scrollDir;
+        calScrollRoots().forEach(function (node) {
+          if (calRootCanScroll(node, calDrag.scrollDir)) calScrollRootBy(node, step);
+        });
+        calPaintDropAt(calDrag.lastX, calDrag.lastY);
+        if (calYearBucketAt(calDrag.lastX, calDrag.lastY) || calMonthChipAt(calDrag.lastX, calDrag.lastY) || calDayAt(calDrag.lastX, calDrag.lastY)) {
+          calStopDragScroll();
+          return;
+        }
+        calDrag.scrollRaf = requestAnimationFrame(tick);
+      };
+      calDrag.scrollRaf = requestAnimationFrame(tick);
+    }
     function calEndDrag(event) {
       if (!calDrag) return;
+      calStopDragScroll();
       var state = calDrag;
       calDrag = null;
       if (state.ghost && state.ghost.parentNode) state.ghost.parentNode.removeChild(state.ghost);
@@ -10672,15 +11916,58 @@ document.addEventListener("DOMContentLoaded", function () {
       document.removeEventListener("pointerup", calEndDrag);
       document.removeEventListener("pointercancel", calEndDrag);
       if (!state.moved) return;
+      calDragJustMoved = true;
       if (event) event.preventDefault();
+      var monthChip = event ? calMonthChipAt(event.clientX, event.clientY) : null;
+      var ym = monthChip ? (monthChip.getAttribute("data-month") || "") : "";
+      var yearChip = event ? calUndatedYearAt(event.clientX, event.clientY) : null;
+      var chipYear = yearChip ? (yearChip.getAttribute("data-year") || "") : "";
       var bucket = event ? calYearBucketAt(event.clientX, event.clientY) : null;
       var year = bucket ? (bucket.getAttribute("data-year") || "") : "";
+      var undatedBucket = event ? calUndatedBucketAt(event.clientX, event.clientY) : null;
+      var fromYear = state.watchedAt || "";
       var ids = state.ids || [];
-      if (!year || !ids.length) return;
-      calStampYears(ids, year);
-      ids.forEach(function (id) {
-        calSaveYear(id, year, "");
-      });
+      if (!ids.length) return;
+      var day = event ? calDayAt(event.clientX, event.clientY) : null;
+      var iso = day ? (day.getAttribute("data-date") || "") : "";
+      if (calCanDropOnDay(fromYear, iso)) {
+        calAssignIdsToDay(ids, iso, fromYear);
+        return;
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(fromYear)) {
+        var monthOnlyTo = "";
+        if (event && calMonthBucketAt(event.clientX, event.clientY)) monthOnlyTo = fromYear.slice(0, 7);
+        else if (ym === fromYear.slice(0, 7)) monthOnlyTo = ym;
+        if (monthOnlyTo) {
+          calStampYears(ids, monthOnlyTo, fromYear);
+          ids.forEach(function (id) {
+            calSaveYear(id, monthOnlyTo, fromYear);
+          });
+        }
+        return;
+      }
+      if (/^\d{4}-\d{2}$/.test(ym) && ym !== fromYear) {
+        calAssignIdsToMonth(ids, ym, "", false);
+        return;
+      }
+      if (/^\d{4}$/.test(chipYear) && chipYear !== fromYear) {
+        calAssignIdsToYear(ids, chipYear, fromYear);
+        return;
+      }
+      if (year && year !== fromYear) {
+        calRememberYearFocus(year);
+        calStampYears(ids, year, fromYear);
+        ids.forEach(function (id) {
+          calSaveYear(id, year, fromYear);
+        });
+        return;
+      }
+      if (undatedBucket && /^\d{4}$/.test(fromYear)) {
+        calStampYears(ids, "", fromYear);
+        ids.forEach(function (id) {
+          calSaveYear(id, "", fromYear);
+        });
+      }
     }
     function calDragMove(event) {
       if (!calDrag) return;
@@ -10689,6 +11976,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!calDrag.moved && (dx * dx + dy * dy) < 64) return;
       if (!calDrag.moved) {
         calDrag.moved = true;
+        if (popEl && calDrag.item && popEl.contains(calDrag.item) && typeof calHidePop === "function") calHidePop();
         try { calDrag.item.setPointerCapture(calDrag.pointerId); } catch (err) {}
         (calDrag.items || []).forEach(function (el) {
           if (el) el.classList.add("is-cal-dragging");
@@ -10707,30 +11995,53 @@ document.addEventListener("DOMContentLoaded", function () {
         calDrag.ghost = ghost;
       }
       event.preventDefault();
+      calDrag.lastX = event.clientX;
+      calDrag.lastY = event.clientY;
       if (calDrag.ghost) {
         calDrag.ghost.style.left = Math.round(event.clientX - calDrag.ox) + "px";
         calDrag.ghost.style.top = Math.round(event.clientY - calDrag.oy) + "px";
       }
-      calClearDrop();
-      var bucket = calYearBucketAt(event.clientX, event.clientY);
-      if (bucket) bucket.classList.add("is-drop");
+      calPaintDropAt(event.clientX, event.clientY);
+      calDragAutoScroll(event.clientX, event.clientY);
     }
     function calDragPointerDown(event) {
+      if (window.matchMedia && !window.matchMedia("(min-width:701px)").matches) return;
       if (event.button && event.button !== 0) return;
       if (!event.target || typeof event.target.closest !== "function") return;
+      if (event.target.closest(".abh-log-cal-year-clear") || event.target.closest("button.abh-log-cal-more")) return;
       var handle = event.target.closest(".abh-log-cal-handle");
-      if (!handle || !cal.contains(handle)) return;
-      var item = handle.closest(".abh-log-cal-item.is-cal-drag[data-entry-id]");
-      if (!item || !cal.contains(item)) return;
-      var undated = item.closest('.abh-log-cal-bucket[data-kind="undated"]');
-      if (!undated || !cal.contains(undated)) return;
-      event.preventDefault();
+      var item = null;
+      var fromHandle = false;
+      if (handle && cal.contains(handle)) {
+        item = handle.closest(".abh-log-cal-item[data-entry-id]");
+        fromHandle = true;
+      } else {
+        var dayItem = event.target.closest(".abh-log-cal-day .abh-log-cal-item[data-entry-id]");
+        if (!dayItem && popEl) dayItem = event.target.closest("#abh-log-cal-pop .abh-log-cal-item[data-entry-id]");
+        if (dayItem && (cal.contains(dayItem) || (popEl && popEl.contains(dayItem)))) {
+          var dayAt = dayItem.getAttribute("data-watched-at") || "";
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dayAt)) item = dayItem;
+        }
+      }
+      if (!item) return;
+      if (fromHandle) {
+        if (!cal.contains(item) && !(popEl && popEl.contains(item))) return;
+        var undated = item.closest('.abh-log-cal-bucket[data-kind="undated"]');
+        var yearBucket = item.closest('.abh-log-cal-bucket[data-kind="year"]');
+        var monthBucket = item.closest('.abh-log-cal-bucket[data-kind="month"]');
+        var dayCell = item.closest(".abh-log-cal-day");
+        var inPop = !!(popEl && popEl.contains(item));
+        if ((!undated || !cal.contains(undated)) && (!yearBucket || !cal.contains(yearBucket)) && (!monthBucket || !cal.contains(monthBucket)) && (!dayCell || !cal.contains(dayCell)) && !inPop) return;
+        event.preventDefault();
+      }
       var box = item.getBoundingClientRect();
       var entryId = item.getAttribute("data-entry-id") || "";
       var ids = (entryId && calSelected[entryId]) ? calSelectedIds() : (entryId ? [entryId] : []);
       var dragItems = ids.map(function (id) {
-        return cal.querySelector('.abh-log-cal-item.is-cal-drag[data-entry-id="' + id + '"]');
+        if (item.getAttribute("data-entry-id") === id) return item;
+        return cal.querySelector('.abh-log-cal-item[data-entry-id="' + id + '"]');
       }).filter(Boolean);
+      if (!dragItems.length && item) dragItems = [item];
       calDrag = {
         item: item,
         items: dragItems,
@@ -10743,7 +12054,12 @@ document.addEventListener("DOMContentLoaded", function () {
         ox: event.clientX - box.left,
         oy: event.clientY - box.top,
         moved: false,
-        ghost: null
+        ghost: null,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        scrollDir: 0,
+        scrollAmp: 0,
+        scrollRaf: 0
       };
       document.addEventListener("pointermove", calDragMove, { passive: false });
       document.addEventListener("pointerup", calEndDrag);

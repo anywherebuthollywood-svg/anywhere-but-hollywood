@@ -5198,28 +5198,28 @@ body.single-movie .movie-writeup-sources li a:focus {
   flex-wrap: wrap;
 }
 
-.controls-bar-viewings .abh-log-cal-year-form {
+.abh-library-loop-head-cal > .abh-log-cal-year-form {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
 }
 
-.controls-bar-viewings .abh-log-cal-nav {
-  display: flex;
+.abh-library-loop-head-cal .abh-log-cal-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   width: 100%;
   margin: 0;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 8px 16px;
 }
 
-.controls-bar-viewings .abh-log-cal-heading {
-  flex: 1 1 auto;
+.abh-library-loop-head-cal .abh-log-cal-heading {
+  flex: 0 1 auto;
   justify-content: center;
 }
 
-.controls-bar-viewings .abh-log-cal-prev,
-.controls-bar-viewings .abh-log-cal-next {
+.abh-library-loop-head-cal .abh-log-cal-prev,
+.abh-library-loop-head-cal .abh-log-cal-next {
   flex: 0 0 auto;
 }
 
@@ -6233,19 +6233,21 @@ body.abh-profile .content-area {
     flex: 0 0 auto;
   }
 
-  .controls-bar-viewings .abh-log-cal-year-form {
+  .abh-library-loop-head-cal > .abh-log-cal-year-form {
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
   }
 
-  .controls-bar-viewings .abh-log-cal-nav {
+  .abh-library-loop-head-cal .abh-log-cal-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     flex-wrap: nowrap;
     width: 100%;
     gap: 6px;
   }
 
-  .controls-bar-viewings .abh-log-cal-heading {
+  .abh-library-loop-head-cal .abh-log-cal-heading {
     flex-wrap: nowrap;
     gap: 0.25rem;
   }
@@ -6787,11 +6789,8 @@ html[data-abh-theme="dark"] body.single-movie #comments #respond .logged-in-as {
 }
 
 .abh-log-cal-item:hover,
-.abh-log-cal-item:focus-within,
-.abh-log-cal-item:active,
 .abh-log-cal-item.is-cal-selected,
 .page .content-area .abh-log-cal-item:hover,
-.page .content-area .abh-log-cal-item:focus-within,
 .page .content-area .abh-log-cal-item.is-cal-selected {
   color: #F4C15A !important;
   box-shadow: inset 0 0 0 2px #F4C15A;
@@ -6801,10 +6800,6 @@ html[data-abh-theme="dark"] body.single-movie #comments #respond .logged-in-as {
 .abh-log-cal-item:hover a.abh-log-cal-name,
 .abh-log-cal-item:hover .abh-log-cal-title,
 .abh-log-cal-item:hover .abh-log-cal-item-year,
-.abh-log-cal-item:focus-within .abh-log-cal-name,
-.abh-log-cal-item:focus-within a.abh-log-cal-name,
-.abh-log-cal-item:active .abh-log-cal-name,
-.abh-log-cal-item:active a.abh-log-cal-name,
 .abh-log-cal-item.is-cal-selected .abh-log-cal-name,
 .abh-log-cal-item.is-cal-selected a.abh-log-cal-name,
 .abh-log-cal-item.is-cal-selected .abh-log-cal-title,
@@ -6813,14 +6808,9 @@ html[data-abh-theme="dark"] body.single-movie #comments #respond .logged-in-as {
 .page .content-area .entry-content .abh-log-cal-item:hover a.abh-log-cal-name,
 .page .content-area .entry-content .abh-log-cal-item.is-cal-selected a.abh-log-cal-name,
 html[data-abh-theme="dark"] .entry-content .abh-log-cal-item:hover a.abh-log-cal-name,
-html[data-abh-theme="dark"] .entry-content .abh-log-cal-item:focus-within a.abh-log-cal-name,
 html[data-abh-theme="dark"] .entry-content .abh-log-cal-item.is-cal-selected a.abh-log-cal-name,
 html[data-abh-theme="dark"] .entry-content a.abh-log-cal-name:hover,
-html[data-abh-theme="dark"] .entry-content a.abh-log-cal-name:focus,
-html[data-abh-theme="dark"] .entry-content a.abh-log-cal-name:active,
-html[data-abh-theme="dark"] .page .content-area a.abh-log-cal-name:hover,
-html[data-abh-theme="dark"] .page .content-area a.abh-log-cal-name:focus,
-html[data-abh-theme="dark"] .page .content-area a.abh-log-cal-name:active {
+html[data-abh-theme="dark"] .page .content-area a.abh-log-cal-name:hover {
   color: #F4C15A !important;
 }
 
