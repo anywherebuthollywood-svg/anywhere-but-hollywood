@@ -7052,11 +7052,7 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	}
 	$html .= '</div>';
 	if ( ! $items && abh_library_search_query() === '' ) {
-		if ( is_user_logged_in() && function_exists( 'abh_library_saved_title_count' ) && abh_library_saved_title_count() < 1 && function_exists( 'abh_library_first_run_markup' ) ) {
-			$html .= abh_library_first_run_markup();
-		} else {
 		$html .= '<p class="library-search-empty">No watched films yet. Mark a movie watched in your journal to start the list.</p>';
-		}
 	}
 	$payload        = array();
 	$payload_by_day = array();
