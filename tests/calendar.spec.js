@@ -313,7 +313,8 @@ test.describe('library calendar', { tag: '@local' }, () => {
     expect(Math.abs((headBox.x + headBox.width / 2) - (coreBox.x + coreBox.width / 2))).toBeLessThan(24);
     const yearBox = await nav.locator('.abh-log-cal-year-face').boundingBox();
     expect(yearBox).toBeTruthy();
-    expect(Math.abs(yearBox.y - headingBox.y)).toBeLessThan(6);
+    // Phone month/year wraps get extra padding; desktop keeps them on one baseline.
+    expect(Math.abs(yearBox.y - headingBox.y)).toBeLessThan(phone ? 16 : 6);
     const chrome = await page.evaluate(() => {
       const clear = (c) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
       return {
@@ -340,6 +341,26 @@ test.describe('library calendar', { tag: '@local' }, () => {
     expect(cardChrome.filter).toMatch(/drop-shadow/);
     expect(cardChrome.gap).toBeGreaterThan(-4);
     expect(cardChrome.gap).toBeLessThan(phone ? 56 : 28);
+  });
+
+  test('an empty calendar shows the journal empty copy, not first-run Picks', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const cal = await openCalendar(page);
+    const nav = calNav(page);
+    const phone = ((page.viewportSize() || {}).width || 1280) <= 720;
+    await expect(page.locator('.abh-library-first-run')).toHaveCount(0);
+    await expect(page.getByText('Love any of these and your personal picks will appear')).toHaveCount(0);
+    await expect(page.locator('.library-search-empty')).toHaveText(
+      'No watched films yet. Mark a movie watched in your journal to start the list.'
+    );
+    await expect(cal.locator('.abh-log-cal-day').first()).toBeVisible();
+    if (phone) {
+      await expect(nav.locator('.abh-log-cal-filter-short')).toBeVisible();
+      await expect(nav.locator('.abh-log-cal-filter-full')).toBeHidden();
+    } else {
+      await expect(nav.locator('.abh-log-cal-filter-full')).toBeVisible();
+      await expect(nav.locator('.abh-log-cal-filter-short')).toBeHidden();
+    }
   });
 
   test('phone chrome stacks dates under picks without overlap', async ({ page }) => {
