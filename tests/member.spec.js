@@ -2074,6 +2074,19 @@ test.describe('member', () => {
     const avail = page.getByRole('group', { name: 'Viewing options' });
     await expect(avail).toBeVisible();
     const compactAvail = (page.viewportSize()?.width ?? 1280) <= 768;
+    const followAvail = async (name) => {
+      await revealLibraryAvail(page);
+      const link = avail.getByRole('link', { name, exact: true });
+      await expect(link).toBeVisible();
+      if (compactAvail) {
+        const href = await link.getAttribute('href');
+        expect(href).toBeTruthy();
+        await page.goto(href);
+        await revealLibraryAvail(page);
+        return;
+      }
+      await link.click();
+    };
     const cardBox = await page.locator('#primary').boundingBox();
     const titleBox = await page.locator('.abh-library-loop-head').boundingBox();
     expect(cardBox).toBeTruthy();
@@ -2115,13 +2128,13 @@ test.describe('member', () => {
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toHaveClass(/is-current/);
     await expect(page).not.toHaveURL(/avail=/);
 
-    await avail.getByRole('link', { name: 'Streams here', exact: true }).click();
+    await followAvail('Streams here');
     await expect(page).toHaveURL(/unwatched=1/);
     await expect(page).toHaveURL(/avail=any/);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).not.toHaveClass(/is-current/);
     await expect(mineChip).toHaveCSS('color', 'rgba(154, 175, 187, 0.22)');
 
-    await avail.getByRole('link', { name: 'Streams here', exact: true }).click();
+    await followAvail('Streams here');
     await expect(page).toHaveURL(/avail=local/);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toHaveClass(/is-current/);
     await expect(avail.locator('.library-avail-opt.is-current .abh-avail-icon')).toHaveCSS(
@@ -2145,13 +2158,14 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/avail=local(?!-mine)/);
     await expect(mineChip).toHaveAttribute('aria-checked', 'false');
 
-    await avail.getByRole('link', { name: 'Physical media', exact: true }).click();
+    await revealLibraryAvail(page);
+    await followAvail('Physical media');
     await expect(page).toHaveURL(/avail=local(%2C|,)disc/);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toHaveClass(/is-current/);
     await expect(avail.getByRole('link', { name: 'Physical media', exact: true })).toHaveClass(/is-current/);
     await expect(avail.getByRole('link', { name: 'Streams abroad', exact: true })).not.toHaveClass(/is-current/);
 
-    await avail.getByRole('link', { name: 'Streams here', exact: true }).click();
+    await followAvail('Streams here');
     await expect(page).toHaveURL(/avail=disc/);
     await expect(page).not.toHaveURL(/avail=local/);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).not.toHaveClass(/is-current/);
@@ -2162,11 +2176,11 @@ test.describe('member', () => {
     const discOnlyBox = await discOnly.boundingBox();
     expect(discOnlyBox && discOnlyBox.width).toBeGreaterThan(24);
 
-    await avail.getByRole('link', { name: 'Physical media', exact: true }).click();
+    await followAvail('Physical media');
     await expect(page).toHaveURL(/avail=any/);
     await expect(avail.getByRole('link', { name: 'Physical media', exact: true })).not.toHaveClass(/is-current/);
 
-    await avail.getByRole('link', { name: 'Streams abroad', exact: true }).click();
+    await followAvail('Streams abroad');
     await expect(page).toHaveURL(/avail=intl/);
     await expect(avail.getByRole('link', { name: 'Streams abroad', exact: true })).toHaveClass(/is-current/);
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toBeVisible();

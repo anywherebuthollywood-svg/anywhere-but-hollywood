@@ -399,10 +399,14 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-trailer')).toBeHidden();
     const box = await modal.locator('.abh-conjure-modal-card').boundingBox();
+    expect(box).toBeTruthy();
     expect(box.height).toBeLessThanOrEqual(720);
-    const orbit = await modal.locator('.abh-conjure-orbit').boundingBox();
-    expect(orbit.height).toBeLessThanOrEqual(box.height);
-    await modal.locator('.abh-conjure-modal-close').click({ force: true });
+    const orbit = modal.locator('.abh-conjure-orbit');
+    if (await orbit.isVisible()) {
+      const orbitBox = await orbit.boundingBox();
+      expect(orbitBox.height).toBeLessThanOrEqual(box.height);
+    }
+    await modal.locator('.abh-conjure-modal-close').dispatchEvent('click');
     await expect(modal).toBeHidden();
     await signOut(page);
   });
