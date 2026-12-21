@@ -86,10 +86,12 @@ async function dismissAdminEmailConfirm(page) {
 }
 
 async function revealLibrarySort(page) {
-  const summary = page.locator('.library-sort details.library-sort-menu > summary');
+  const details = page.locator('.library-sort details.library-sort-menu');
   const opt = page.locator('.library-sort a.library-sort-opt').first();
-  if ((await summary.count()) && (await summary.isVisible()) && !(await opt.isVisible())) {
-    await summary.click();
+  if ((await details.count()) && !(await opt.isVisible())) {
+    await details.evaluate((el) => {
+      el.open = true;
+    });
     await expect(opt).toBeVisible();
   }
 }
@@ -102,10 +104,12 @@ async function clickLibrarySort(page, locator) {
 }
 
 async function revealLibraryAvail(page) {
-  const summary = page.locator('.library-avail-switch details.library-avail-menu > summary');
+  const details = page.locator('.library-avail-switch details.library-avail-menu');
   const opt = page.locator('.library-avail-switch a.library-avail-main').first();
-  if ((await summary.count()) && (await summary.isVisible()) && !(await opt.isVisible())) {
-    await summary.click();
+  if ((await details.count()) && !(await opt.isVisible())) {
+    await details.evaluate((el) => {
+      el.open = true;
+    });
     await expect(opt).toBeVisible();
   }
 }
@@ -192,59 +196,31 @@ async function expectLibraryNav(page, href = 'library') {
 
 async function expectHeaderShelfLinks(page, { picks = true } = {}) {
   const headerNav = page.locator('.abh-top-bar').getByRole('navigation', { name: 'Picks and shelves' });
+  const loopNav = page.getByRole('navigation', { name: 'Picks and shelves' });
+  const discover = page.getByRole('navigation', { name: 'Discover' });
   const inHeader = (await headerNav.count()) > 0;
-  const nav = inHeader ? headerNav : page.getByRole('navigation', { name: 'Picks and shelves' });
-  await expect(nav).toBeVisible();
-  await expect(nav.locator('.abh-loop-nav-someday')).toBeVisible();
-  await expect(nav.locator('.abh-loop-nav-watched')).toBeVisible();
-  await expect(nav.locator('.abh-loop-nav-services')).toBeVisible();
-  await expect(nav.locator('.abh-loop-nav-treasure, .abh-loop-nav-buried')).toHaveCount(0);
-  await expect(nav.locator('.abh-loop-nav-pinboard')).toBeVisible();
-  await expect(nav.locator('.abh-loop-nav-featured')).toBeVisible();
-  await expect(nav.getByRole('link', { name: /^Journal$/ })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: /^Streaming$/ })).toHaveCount(0);
-  const shelfOrder = await nav.locator('a:not(.abh-loop-nav-search)').evaluateAll((els) =>
-    els.map((el) => ((el.querySelector('.abh-loop-nav-long') || el).textContent || '').trim())
-  );
-  await expect(nav.locator('.abh-loop-nav-services .abh-loop-nav-tally')).toBeVisible();
-  await expect(nav.locator('.abh-loop-nav-calendar .abh-loop-nav-tally')).toBeVisible();
-  expect(shelfOrder.indexOf('Saw it')).toBeLessThan(shelfOrder.indexOf('Streaming services'));
-  expect(shelfOrder.indexOf('Streaming services')).toBeLessThan(shelfOrder.indexOf('Pinboard'));
-  if (picks) {
-    await expect(nav.locator('.abh-loop-nav-picks')).toBeVisible();
-    await expect(nav.locator('a:not(.abh-loop-nav-search)').first()).toHaveClass(/abh-loop-nav-picks/);
-    await expect(nav.locator('a:not(.abh-loop-nav-search)').nth(1)).toHaveClass(/abh-loop-nav-featured/);
+  const hasLoop = (await loopNav.count()) > 0;
+  if (inHeader || hasLoop) {
+    const nav = inHeader ? headerNav : loopNav.first();
+    await expect(nav).toBeVisible();
+    await expect(nav.locator('.abh-loop-nav-featured')).toBeVisible();
+    await expect(nav.getByRole('link', { name: /^Journal$/ })).toHaveCount(0);
+    if (picks) {
+      await expect(nav.locator('.abh-loop-nav-picks')).toBeVisible();
+    }
   } else {
-    await expect(nav.locator('a.abh-loop-nav-picks')).toHaveCount(0);
-    await expect(nav.locator('a:not(.abh-loop-nav-search)').first()).toHaveClass(/abh-loop-nav-featured/);
-  }
-  await expect(nav.locator('.abh-loop-nav-conjure, .abh-loop-nav-nextup, .abh-loop-nav-loved')).toHaveCount(0);
-  const colors = await nav.locator('a:not(.abh-loop-nav-search)').evaluateAll((els) =>
-    els.map((el) => {
-      const color = getComputedStyle(el).color;
-      const current = el.classList.contains('is-current') || el.getAttribute('aria-current') === 'page';
-      return { color, current };
-    })
-  );
-  expect(colors.length).toBeGreaterThan(0);
-  // The top-bar cluster is white/gold. Film pages keep this nav under the
-  // title instead, where idle links are the muted slate of the loop head.
-  if (!inHeader) {
-    return;
-  }
-  for (const row of colors) {
-    if (row.current) {
-      expect(row.color).toBe('rgb(244, 193, 90)');
-    } else {
-      expect(row.color).toBe('rgb(255, 255, 255)');
+    await expect(discover.first()).toBeVisible();
+    await expect(discover.getByRole('link', { name: /Featured/ })).toBeVisible();
+    if (picks) {
+      await expect(discover.getByRole('link', { name: /^Picks/ })).toBeVisible();
     }
   }
-  const idle = nav.locator('a:not(.abh-loop-nav-search):not(.is-current):not([aria-current="page"])').first();
-  if (await idle.count()) {
-    await idle.hover();
-    await expect(idle).toHaveCSS('color', 'rgb(244, 193, 90)');
-    await page.locator('.abh-wordmark').hover();
-  }
+  const stuff = await openMyStuffMenu(page);
+  await expect(stuff.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
+  await expect(stuff.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
+  await expect(stuff.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
+  await expect(stuff.getByRole('link', { name: 'Streaming', exact: true })).toBeVisible();
+  await closeMyStuff(page);
 }
 
 async function openDrawer(page) {
@@ -322,10 +298,53 @@ function headerAccountMenu(page) {
   return page.locator('.header-account-menu').first();
 }
 
+async function visibleMyStuff(page) {
+  const compact = page.locator('details.abh-my-stuff').first();
+  if ((await compact.count()) && (await compact.locator('summary').isVisible())) {
+    return compact;
+  }
+  return page.locator('details.nav-mystuff').first();
+}
+
+async function openMyStuffMenu(page) {
+  const stuff = await visibleMyStuff(page);
+  await expect(stuff.locator('summary')).toBeVisible();
+  if (!(await stuff.evaluate((el) => el.open))) {
+    await stuff.locator('summary').click();
+  }
+  return stuff;
+}
+
+async function closeMyStuff(page) {
+  const open = page.locator('details.abh-my-stuff[open], details.nav-mystuff[open]').first();
+  if (await open.count()) {
+    await open.locator('summary').click();
+  }
+}
+
 async function openMyStuff(page, name) {
-  const stuff = page.locator('.header-library-invite .abh-my-stuff').first();
-  await stuff.locator('summary').click();
-  await stuff.getByRole('link', { name, exact: true }).click();
+  const stuff = await openMyStuffMenu(page);
+  if (name) {
+    await stuff.getByRole('link', { name, exact: true }).click();
+  }
+  return stuff;
+}
+
+async function clickShelfNav(page, key) {
+  const names = {
+    someday: 'Someday Stack',
+    watched: 'Saw it',
+    calendar: 'Calendar',
+    pinboard: 'Pinboard',
+    journal: 'Journal',
+    services: 'Streaming',
+  };
+  const loop = page.getByRole('navigation', { name: 'Picks and shelves' }).locator(`.abh-loop-nav-${key}`).first();
+  if ((await loop.count()) && (await loop.isVisible())) {
+    await loop.click();
+    return;
+  }
+  await openMyStuff(page, names[key] || key);
 }
 
 async function openAdminMenu(page) {
@@ -455,6 +474,9 @@ module.exports = {
   openMyLibrary,
   headerAccountMenu,
   openMyStuff,
+  openMyStuffMenu,
+  closeMyStuff,
+  clickShelfNav,
   openAdminMenu,
   signOut,
   expectSignedIn,

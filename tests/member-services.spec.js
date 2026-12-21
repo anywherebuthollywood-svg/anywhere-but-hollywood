@@ -50,7 +50,7 @@ async function expectChipsInsideCard(page) {
 }
 
 async function openYourServices(page) {
-  await page.getByRole('navigation', { name: 'Picks and shelves' }).locator('.abh-loop-nav-services').first().click();
+  await openMyStuff(page, 'Streaming');
 }
 
 test.describe('member streaming services', () => {

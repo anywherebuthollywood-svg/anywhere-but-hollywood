@@ -108,7 +108,16 @@ test.describe('account', () => {
 
     await signIn(page, VERIFIED, PASSWORD, { redirectTo: movieUrl });
     await expect(page).toHaveURL((url) => url.pathname === '/');
-    await page.goto(movieUrl);
+    const featured = page.locator('.abh-front-featured a[href*="/movie/"]').first();
+    const href = await featured.getAttribute('href');
+    expect(href).toBeTruthy();
+    await Promise.all([
+      page.waitForURL(/\/movie\//, { timeout: 20_000 }),
+      featured.click({ noWaitAfter: true }),
+    ]).catch(async () => {
+      await page.goto(href, { waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => {});
+    });
+    await expect(page).toHaveURL(/\/movie\//, { timeout: 20_000 });
     await expect(page.locator('.movie-page-hero-journal')).toBeVisible({ timeout: 20_000 });
     await expect(
       page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Saw it', exact: true })

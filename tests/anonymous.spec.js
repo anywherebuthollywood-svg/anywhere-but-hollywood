@@ -139,7 +139,7 @@ test('my library sends a logged-out visitor to sign in', { tag: '@anonymous' }, 
   await page.goto('/');
   await openMyLibrary(page);
   await expect(page).toHaveURL(/\/login\/?/);
-  expect(decodeURIComponent(page.url())).toContain('/library');
+  expect(decodeURIComponent(page.url())).toMatch(/redirect_to=https?:\/\/[^/]+\/(?:$|\?)/);
 });
 
 test('login page is served at /login and wp-login.php redirects there', { tag: '@anonymous' }, async ({ page, request }) => {
