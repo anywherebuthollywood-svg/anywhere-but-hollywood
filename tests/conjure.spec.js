@@ -659,6 +659,37 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
+  test('mobile Conjure blows the word cloud apart instead of spinning it', async ({ page }) => {
+    test.skip(!mobileNav(page), 'desktop keeps the radial spin');
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/');
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    await pickAVibe(modal);
+    await clickHub(modal);
+    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-casting/);
+    const names = await modal.locator('.abh-conjure-filters .abh-conjure-pills').evaluate((box) => {
+      const pills = [...box.querySelectorAll('.abh-conjure-pill')].filter((el) => {
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
+      });
+      const first = pills[0];
+      return {
+        wrap: getComputedStyle(box).animationName,
+        pill: first ? getComputedStyle(first).animationName : '',
+        blowX: first ? getComputedStyle(first).getPropertyValue('--abh-blow-x').trim() : '',
+      };
+    });
+    expect(names.wrap).not.toMatch(/orbit-cast/);
+    expect(names.pill).toMatch(/pill-blow/);
+    expect(names.blowX).toMatch(/-?\d+px/);
+    await modal.locator('.abh-conjure-modal-close').click({ force: true });
+    await signOut(page);
+  });
+
   test('dice on the cloud rolls a hand and the hub waits for a pick', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);

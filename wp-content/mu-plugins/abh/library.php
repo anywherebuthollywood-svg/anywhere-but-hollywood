@@ -6446,7 +6446,7 @@ function abh_library_log_cal_nav_markup( $month ) {
 	if ( ! in_array( $form_sort, array( 'date-down', 'date-up', 'added-down', 'added-up', 'alpha-a-z', 'alpha-z-a', 'note-a-z', 'note-z-a' ), true ) ) {
 		$form_sort = 'date-down';
 	}
-	$html   = '<form class="abh-log-cal-year-form" method="get" action="' . esc_url( abh_library_calendar_month_url( $month ) ) . '">';
+	$html   = '<form class="abh-log-cal-year-form" method="get" action="' . esc_url( abh_library_calendar_month_url( $month ) ) . '" autocomplete="off">';
 	$html  .= '<input type="hidden" name="view" value="viewings" />';
 	$html  .= '<input type="hidden" name="sort" value="' . esc_attr( $form_sort ) . '" />';
 	$html  .= '<input type="hidden" name="month" value="' . esc_attr( $month ) . '" />';
@@ -6457,22 +6457,19 @@ function abh_library_log_cal_nav_markup( $month ) {
 	$html .= '<div class="abh-log-cal-nav">';
 	$html .= '<div class="abh-log-cal-nav-core">';
 	$html .= '<a class="abh-log-cal-prev" href="' . esc_url( abh_library_calendar_month_url( $prev ) ) . '"><span aria-hidden="true">‹</span><span class="screen-reader-text">Previous month</span></a>';
-	$bounds    = function_exists( 'abh_library_viewings_year_bounds' ) ? abh_library_viewings_year_bounds( get_current_user_id(), $show_past ) : array( 'min' => (int) $month_year, 'max' => (int) wp_date( 'Y' ) );
-	$min_year = (int) $bounds['min'];
-	$max_year = (int) $bounds['max'];
-	$cur_year = (int) $month_year;
+	$bounds    = function_exists( 'abh_library_viewings_year_bounds' ) ? abh_library_viewings_year_bounds( get_current_user_id(), $show_past ) : array( 'min' => 1888, 'max' => (int) wp_date( 'Y' ) );
+	$cur_year  = (int) $month_year;
+	$min_year  = 1888;
+	$max_year  = max( (int) wp_date( 'Y' ), (int) $bounds['max'], $cur_year );
 	if ( $cur_year < $min_year ) {
 		$min_year = $cur_year;
-	}
-	if ( $cur_year > $max_year ) {
-		$max_year = $cur_year;
 	}
 	$caret = '<svg class="abh-log-cal-caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true" focusable="false"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 	$html .= '<h2 class="abh-log-cal-heading">';
 	$html .= '<label class="screen-reader-text" for="abh-log-cal-month">' . esc_html__( 'Month', 'abh' ) . '</label>';
 	$html .= '<span class="abh-log-cal-month-wrap">';
 	$html .= '<span class="abh-log-cal-month-face" aria-hidden="true"><span class="abh-log-cal-month-full">' . esc_html( $month_long ) . '</span><span class="abh-log-cal-month-short">' . esc_html( $month_short ) . '</span></span>' . $caret;
-	$html .= '<select id="abh-log-cal-month" name="calmonth">';
+	$html .= '<select id="abh-log-cal-month" name="calmonth" autocomplete="off">';
 	$max_m = 12;
 	if ( (string) $cur_year === substr( $now_month, 0, 4 ) ) {
 		$max_m = (int) substr( $now_month, 5, 2 );
@@ -6488,7 +6485,7 @@ function abh_library_log_cal_nav_markup( $month ) {
 	$html .= '<label class="screen-reader-text" for="abh-log-cal-year">Year</label>';
 	$html .= '<span class="abh-log-cal-year-wrap">';
 	$html .= '<span class="abh-log-cal-year-face" aria-hidden="true">' . esc_html( (string) $cur_year ) . '</span>' . $caret;
-	$html .= '<select id="abh-log-cal-year" name="calyear" data-month="' . esc_attr( substr( $month, 5, 2 ) ) . '">';
+	$html .= '<select id="abh-log-cal-year" name="calyear" autocomplete="off" data-month="' . esc_attr( substr( $month, 5, 2 ) ) . '">';
 	for ( $y = $max_year; $y >= $min_year; $y-- ) {
 		$html .= '<option value="' . esc_attr( (string) $y ) . '"' . selected( $y, $cur_year, false ) . '>' . esc_html( (string) $y ) . '</option>';
 	}
@@ -6815,6 +6812,12 @@ function abh_library_calendar_undate_button_html( $from ) {
 }
 }
 
+if ( ! function_exists( 'abh_library_calendar_bucket_count_html' ) ) {
+function abh_library_calendar_bucket_count_html( $n ) {
+	return '<span class="abh-log-cal-bucket-n"> (' . esc_html( (string) (int) $n ) . ')</span>';
+}
+}
+
 if ( ! function_exists( 'abh_library_calendar_year_bucket_markup' ) ) {
 function abh_library_calendar_year_bucket_markup( $year_key, $rows ) {
 	$year_key = (string) $year_key;
@@ -6822,7 +6825,7 @@ function abh_library_calendar_year_bucket_markup( $year_key, $rows ) {
 	/* translators: %s: year, e.g. "2025" */
 	$field = sprintf( __( 'Sometime in %s', 'abh' ), $year_key );
 	$html  = '<div class="abh-log-cal-bucket" data-kind="year" data-year="' . esc_attr( $year_key ) . '">';
-	$html .= '<div class="abh-log-cal-bucket-head"><h3><span class="abh-log-cal-year-field">' . esc_html( $field ) . '</span></h3>';
+	$html .= '<div class="abh-log-cal-bucket-head"><h3><span class="abh-log-cal-year-field">' . esc_html( $field ) . '</span>' . abh_library_calendar_bucket_count_html( count( $rows ) ) . '</h3>';
 	$html .= '<div class="abh-log-cal-bucket-tools">' . abh_library_calendar_move_here_html() . abh_library_calendar_undated_sort_markup( count( $rows ) ) . '</div></div>';
 	$html .= '<div class="abh-log-cal-year-films">';
 	foreach ( $rows as $row ) {
@@ -6848,11 +6851,10 @@ function abh_library_calendar_month_bucket_markup( $month, $rows ) {
 	} catch ( Exception $e ) {
 		return '';
 	}
-	/* translators: %s: month name and year, e.g. "July, 2025" */
-	$field  = sprintf( __( 'Sometime in %s', 'abh' ), $start->format( 'F, Y' ) );
+	$field  = 'Sometime in <span class="abh-log-cal-month-long">' . esc_html( $start->format( 'F' ) ) . '</span><span class="abh-log-cal-month-abbr">' . esc_html( $start->format( 'M' ) ) . '</span>, ' . esc_html( $start->format( 'Y' ) );
 	$html   = '<div class="abh-log-cal-open-month">';
 	$html  .= '<div class="abh-log-cal-bucket' . ( $rows ? '' : ' is-cal-empty' ) . '" data-kind="month" data-month="' . esc_attr( $month ) . '">';
-	$html  .= '<div class="abh-log-cal-bucket-head"><h3><span class="abh-log-cal-month-field">' . esc_html( $field ) . '</span></h3>';
+	$html  .= '<div class="abh-log-cal-bucket-head"><h3><span class="abh-log-cal-month-field">' . $field . '</span>' . abh_library_calendar_bucket_count_html( count( $rows ) ) . '</h3>';
 	$html  .= '<div class="abh-log-cal-bucket-tools">' . abh_library_calendar_move_here_html() . abh_library_calendar_undated_sort_markup( count( $rows ) ) . '</div></div>';
 	$html  .= '<div class="abh-log-cal-month-films">';
 	foreach ( $rows as $row ) {
@@ -7622,9 +7624,9 @@ add_action(
 		$css .= '@keyframes abh-spark{0%{opacity:1;transform:translate(0,0) scale(.3);}70%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1);}}';
 		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}38%{opacity:1;filter:blur(0)}100%{transform:rotate(340deg);opacity:0;filter:blur(7px)}}';
 		$css .= '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}';
-		$css .= '@keyframes abh-pill-vanish{to{opacity:0;filter:blur(5px);}}';
-		$css .= '@media (prefers-reduced-motion:reduce){.abh-conjure-spark{animation:none;opacity:0;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:0;filter:none;transform:none;}.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:none;}}';
-		$css .= '@media (max-width:720px){.abh-conjure-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}.abh-conjure-pill.is-parked{display:none!important;}.abh-conjure:not(.is-locked) .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-hub{position:relative;left:auto;top:auto;transform:none;margin:0 auto 16px;pointer-events:auto;flex:0 0 auto;}.abh-conjure-hub .abh-conjure-btn{pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-orbit{display:flex;flex-direction:column;align-items:center;min-height:0;pointer-events:none;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-cloud-lock{position:static;inset:auto;width:100%;z-index:auto;}.abh-conjure-tools{position:static;transform:none;width:100%;height:auto;padding:0 12px;margin:0 0 8px;display:flex;justify-content:space-between;}.abh-conjure-random,.abh-conjure-clear{position:static;left:auto;top:auto;transform:none;pointer-events:auto;}.abh-conjure-random:hover,.abh-conjure-clear:hover{transform:scale(1.06);}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:1;filter:none;transform:none;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:abh-pill-vanish .55s ease forwards;}}';
+		$css .= '@keyframes abh-pill-blow{0%{transform:translate(0,0) rotate(0deg) scale(1);opacity:1;filter:blur(0)}28%{opacity:1;filter:blur(0)}100%{transform:translate(var(--abh-blow-x,0px),var(--abh-blow-y,-56px)) rotate(var(--abh-blow-r,12deg)) scale(.82);opacity:0;filter:blur(6px)}}';
+		$css .= '@media (prefers-reduced-motion:reduce){.abh-conjure-spark{animation:none;opacity:0;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:0;filter:none;transform:none;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:none;opacity:0;}.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:none;}}';
+		$css .= '@media (max-width:720px){.abh-conjure-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}.abh-conjure-pill.is-parked{display:none!important;}.abh-conjure:not(.is-locked):not(.is-casting) .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-hub{position:relative;left:auto;top:auto;transform:none;margin:0 auto 16px;pointer-events:auto;flex:0 0 auto;}.abh-conjure-hub .abh-conjure-btn{pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-orbit{display:flex;flex-direction:column;align-items:center;min-height:0;pointer-events:none;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-cloud-lock{position:static;inset:auto;width:100%;z-index:auto;}.abh-conjure-tools{position:static;transform:none;width:100%;height:auto;padding:0 12px;margin:0 0 8px;display:flex;justify-content:space-between;}.abh-conjure-random,.abh-conjure-clear{position:static;left:auto;top:auto;transform:none;pointer-events:auto;}.abh-conjure-random:hover,.abh-conjure-clear:hover{transform:scale(1.06);}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:1;filter:none;transform:none;overflow:visible;}.abh-conjure.is-casting:not(.is-locked) .abh-conjure-filters .abh-conjure-pill{position:static;left:auto;top:auto;animation:abh-pill-blow .85s cubic-bezier(.15,.75,.25,1) forwards;pointer-events:none;will-change:transform,opacity,filter;}}';
 		$css .= '@media (max-width:720px){.abh-conjure.is-locked .abh-conjure-cloud{overflow:visible;min-height:320px;}.abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pills{display:block;width:auto;height:auto;}.abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pill{position:absolute!important;left:50%;top:50%;pointer-events:none;}}';
 		$css .= '.abh-conjure-shelf{display:block;width:100%;margin:0 0 8px;padding:0;overflow:visible;position:relative;z-index:2;clear:both;flex:0 0 auto;}';
 		$css .= '.abh-conjure-shelf .abh-shelf.is-home{width:100%!important;max-width:100%!important;margin:0;padding:0;position:relative;z-index:1;}';
@@ -8169,6 +8171,8 @@ add_action(
 		$css .= '.abh-log-cal-undate:disabled:hover,.abh-log-cal-undate:disabled:focus-visible{color:#7a8b95;}';
 		$css .= '.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-bucket-head,.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-bucket-head,.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-bucket-head{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem .5rem;}';
 		$css .= '.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-bucket-head h3,.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-bucket-head h3,.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-bucket-head h3{width:auto;max-width:none;margin:0;white-space:nowrap;flex:1 1 auto;}';
+		$css .= '.abh-log-cal-month-abbr{display:none;}';
+		$css .= '@media (max-width:720px){.abh-log-cal-month-long{display:none;}.abh-log-cal-month-abbr{display:inline;}}';
 		$css .= '.abh-log-cal-bucket-tools{display:flex;align-items:center;gap:.4rem;margin-left:auto;}';
 		$css .= '.abh-log-cal-bucket-foot{display:flex;justify-content:flex-end;position:relative;z-index:5;margin:.15rem 0 0;padding:0;}';
 		$css .= '.abh-log-cal-bucket.is-cal-empty .abh-log-cal-bucket-foot{margin-top:0;}';
@@ -8520,7 +8524,7 @@ add_action(
 		$css .= '.abh-log-cal-item.is-cal-selected{color:#F4C15A!important;box-shadow:inset 0 0 0 2px #F4C15A;}';
 		$css .= '.abh-log-cal-item.is-cal-selected .abh-log-cal-name,.abh-log-cal-item.is-cal-selected a.abh-log-cal-name,.abh-log-cal-item.is-cal-selected .abh-log-cal-title{color:#F4C15A!important;}';
 		$css .= '@media (hover:hover) and (pointer:fine){.abh-log-cal-item:hover{color:#F4C15A!important;box-shadow:inset 0 0 0 2px #F4C15A;}.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-item:hover a.abh-log-cal-name,.abh-log-cal-item:hover .abh-log-cal-title,.abh-log-cal-item:hover .abh-log-cal-item-year{color:#F4C15A!important;}}';
-		wp_register_style( 'abh-library', false, array(), '7.40' );
+		wp_register_style( 'abh-library', false, array(), '7.43' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -10476,6 +10480,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var calSelected = {};
     var calSelectAnchor = "";
     var calSelectStamp = { t: 0, id: "" };
+    var calPointerDownId = "";
     var calDrag = null;
     var calPickIso = "";
     var nowMonth = cal.getAttribute("data-now") || "";
@@ -11168,6 +11173,16 @@ document.addEventListener("DOMContentLoaded", function () {
       var name = monthNames[m - 1] || "";
       return name && y ? ("Sometime in " + name + ", " + y) : "Sometime this month";
     }
+    function calMonthFieldHtml(ym) {
+      ym = String(ym || month || "");
+      var parts = ym.split("-");
+      var y = parseInt(parts[0], 10);
+      var m = parseInt(parts[1], 10);
+      var name = monthNames[m - 1] || "";
+      var abbr = monthShort[m - 1] || "";
+      if (!name || !y) return "Sometime this month";
+      return "Sometime in <span class=\"abh-log-cal-month-long\">" + name + "</span><span class=\"abh-log-cal-month-abbr\">" + abbr + "</span>, " + y;
+    }
     function calCanDropOnMonth(from, ym) {
       from = calNormAt(from);
       ym = String(ym || "");
@@ -11618,8 +11633,32 @@ document.addEventListener("DOMContentLoaded", function () {
         '<button type="button" class="abh-log-cal-undated-sort-opt' + (alphaOn ? " is-current" : "") + '" data-sort="' + alphaVal + '" data-sort-a="alpha" data-sort-b="alpha-za" data-label-a="A-Z" data-label-b="Z-A" aria-pressed="' + (alphaOn ? "true" : "false") + '"' + dis + ">" + alphaLabel + "</button>" +
         "</div>";
     }
+    function calBucketCountHtml(n) {
+      return '<span class="abh-log-cal-bucket-n"> (' + n + ")</span>";
+    }
+    function calPaintBucketCount(bucket) {
+      if (!bucket) return;
+      var n = bucket.querySelectorAll(".abh-log-cal-item").length;
+      var h3 = bucket.querySelector(".abh-log-cal-bucket-head h3");
+      if (!h3) return;
+      var field = h3.querySelector(".abh-log-cal-year-field, .abh-log-cal-month-field");
+      var countEl = h3.querySelector(".abh-log-cal-bucket-n");
+      if (field) {
+        if (!countEl) {
+          countEl = document.createElement("span");
+          countEl.className = "abh-log-cal-bucket-n";
+          h3.appendChild(countEl);
+        }
+        countEl.textContent = " (" + n + ")";
+        return;
+      }
+      if (bucket.getAttribute("data-kind") === "undated") {
+        h3.textContent = "No watch date (" + n + ")";
+      }
+    }
     function calPaintBucketSort(bucket) {
       if (!bucket) return;
+      calPaintBucketCount(bucket);
       var sort = bucket.querySelector(".abh-log-cal-undated-sort");
       if (!sort) return;
       var n = bucket.querySelectorAll(".abh-log-cal-item").length;
@@ -11691,7 +11730,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var ym = String(month || "");
       card.setAttribute("data-month", ym);
       var field = card.querySelector(".abh-log-cal-month-field");
-      if (field) field.textContent = calMonthFieldLabel(ym);
+      if (field) field.innerHTML = calMonthFieldHtml(ym);
       var btn = card.querySelector(".abh-log-cal-undate");
       if (btn) calPaintUndateButton(btn, calMonthUndateFrom());
       var films = card.querySelector(".abh-log-cal-month-films");
@@ -11797,10 +11836,10 @@ document.addEventListener("DOMContentLoaded", function () {
       var ym = String(month || "");
       if (!/^\d{4}-\d{2}$/.test(ym)) return "";
       rows = rows || [];
-      var label = calMonthFieldLabel(ym);
+      var label = calMonthFieldHtml(ym);
       var remove = calMonthUndateFrom();
       return '<div class="abh-log-cal-open-month"><div class="abh-log-cal-bucket' + (rows.length ? "" : " is-cal-empty") + '" data-kind="month" data-month="' + ym + '">' +
-        '<div class="abh-log-cal-bucket-head"><h3><span class="abh-log-cal-month-field">' + label + "</span></h3>" +
+        '<div class="abh-log-cal-bucket-head"><h3><span class="abh-log-cal-month-field">' + label + "</span>" + calBucketCountHtml(rows.length) + "</h3>" +
         '<div class="abh-log-cal-bucket-tools"><span class="abh-log-cal-move-here" hidden>＋ Move here</span>' + calUndatedSortHtml("month", rows.length) + "</div></div>" +
         '<div class="abh-log-cal-month-films">' + calChips(rows, "month") + "</div>" +
         '<div class="abh-log-cal-bucket-foot"><button type="button" class="abh-log-cal-undate" disabled aria-label="Remove from ' + calEscAttr(remove) + '">' + calUndateButtonHtml(remove) + "</button></div>" +
@@ -11816,7 +11855,7 @@ document.addEventListener("DOMContentLoaded", function () {
       year = String(year || "");
       var title = "Sometime in " + year;
       var tools = '<span class="abh-log-cal-move-here" hidden>＋ Move here</span>' + calUndatedSortHtml("year", count);
-      var heading = '<span class="abh-log-cal-year-field">' + title + "</span>";
+      var heading = '<span class="abh-log-cal-year-field">' + title + "</span>" + calBucketCountHtml(count || 0);
       var head = '<div class="abh-log-cal-bucket-head"><h3>' + heading + "</h3>" +
         '<div class="abh-log-cal-bucket-tools">' + tools + "</div></div>";
       return '<div class="abh-log-cal-bucket" data-kind="year" data-year="' + year + '">' + head +
@@ -12119,7 +12158,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function calClearSelected() {
       calSelected = {};
       calSelectAnchor = "";
-      calSelectStamp = { t: 0, id: "" };
+      calSelectStamp = { t: 0, id: "", fromHandle: false };
       calPaintSelected();
     }
     function calSelectItem(item, opts) {
@@ -12130,7 +12169,8 @@ document.addEventListener("DOMContentLoaded", function () {
       var now = Date.now();
       // A handle tap selects on pointerup, then the click can land on the chip
       // that slid under the finger (assign bar / padding). Ignore that ghost.
-      if (!opts.range && calSelectStamp.id && calSelectStamp.id !== id && now - calSelectStamp.t < 450) {
+      // Chip taps (including a second film) always count.
+      if (!opts.range && calSelectStamp.fromHandle && calSelectStamp.id !== id && now - calSelectStamp.t < 450 && calPointerDownId !== id) {
         return;
       }
       var existing = calSelectedIds();
@@ -12140,11 +12180,6 @@ document.addEventListener("DOMContentLoaded", function () {
         return el && calItemScope(el) === scope;
       });
       if (!same) {
-        calSelected = {};
-        calSelectAnchor = "";
-      }
-      // On a phone a tap picks that film, not a stack of neighbors.
-      if (calIsPhone() && !opts.range && !calSelected[id]) {
         calSelected = {};
         calSelectAnchor = "";
       }
@@ -12171,7 +12206,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (calSelected[id]) {
         delete calSelected[id];
         calSelectAnchor = "";
-        calSelectStamp = { t: Date.now(), id: id };
+        calSelectStamp = { t: Date.now(), id: id, fromHandle: !!opts.fromHandle };
         calPaintSelected();
         if (item.blur) item.blur();
         var focused = document.activeElement;
@@ -12180,7 +12215,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       calSelected[id] = true;
       calSelectAnchor = id;
-      calSelectStamp = { t: Date.now(), id: id };
+      calSelectStamp = { t: Date.now(), id: id, fromHandle: !!opts.fromHandle };
       calPaintSelected();
     }
     function calIsLooseAt(at) {
@@ -12488,7 +12523,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!state.moved) {
         if (state.item) {
           state.item.setAttribute("data-cal-dragged", "1");
-          calSelectItem(state.item, { range: state.range });
+          calSelectItem(state.item, { range: state.range, fromHandle: true });
         }
         return;
       }
@@ -12635,6 +12670,11 @@ document.addEventListener("DOMContentLoaded", function () {
       document.addEventListener("pointerup", calEndDrag);
       document.addEventListener("pointercancel", calEndDrag);
     }
+    document.addEventListener("pointerdown", function (event) {
+      if (!event.target || typeof event.target.closest !== "function") return;
+      var down = event.target.closest(".abh-log-cal-item[data-entry-id]");
+      calPointerDownId = down ? (down.getAttribute("data-entry-id") || "") : "";
+    }, true);
     cal.addEventListener("click", function (event) {
       if (!event.target || typeof event.target.closest !== "function") return;
       var item = event.target.closest(".abh-log-cal-item[data-entry-id]");
