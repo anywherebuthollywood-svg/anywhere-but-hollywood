@@ -242,6 +242,8 @@ test.describe('account', () => {
     await signIn(page, VERIFIED, PASSWORD);
     await page.goto('/library/?view=viewings');
     await expect(page.locator('main .abh-first-run-prompt')).toHaveCount(0);
+    await expect(page.locator('.abh-library-first-run')).toHaveCount(0);
+    await expect(page.getByText('Love any of these and your personal picks will appear')).toHaveCount(0);
     await signOut(page);
   });
 
