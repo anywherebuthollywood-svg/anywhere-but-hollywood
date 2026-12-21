@@ -66,7 +66,7 @@ test('the front page opens with the Picks shelf', { tag: '@anonymous' }, async (
   expect(await tapes.count()).toBeLessThanOrEqual(20);
   await expect(page.locator('main .abh-recent-discuss')).toHaveCount(0);
 
-  await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+  await expect(page.locator('.abh-home-pinboard')).toHaveClass(/is-sample/);
   await expect(page.locator('.abh-my-catalog')).toBeVisible();
 
   await shelf.evaluate((el) => {

@@ -473,7 +473,7 @@ test.describe('pinboard', () => {
 
     await signIn(page, MEMBER);
     await page.goto('/');
-    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+    await expect(page.locator('.abh-home-pinboard')).toBeVisible();
     await page.goto('/library/?tab=pinboard');
     await expect(page.locator('.abh-library-pins.is-page .abh-profile-pin').first()).toBeVisible();
   });
@@ -511,8 +511,9 @@ test.describe('pinboard', () => {
 
     await signIn(page, MEMBER);
     await page.goto('/');
-    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
-    await page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' }).click();
+    await expect(page.locator('.abh-home-pinboard')).toBeVisible();
+    await expect(page.locator('.abh-home-pinboard')).not.toHaveClass(/is-sample/);
+    await page.locator('.abh-home-pinboard > h2 .abh-front-section-link').click();
     await expect(page).toHaveURL(/tab=pinboard/);
     await expect(page.locator('.abh-library-pins.is-page .abh-profile-collage-wrap')).toBeVisible();
   });
@@ -525,7 +526,8 @@ test.describe('pinboard', () => {
 
     await signIn(page, MEMBER);
     await page.goto('/');
-    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
+    await expect(page.locator('.abh-home-pinboard')).toBeVisible();
+    await expect(page.locator('.abh-home-pinboard')).not.toHaveClass(/is-sample/);
     await page.goto('/library/?tab=pinboard');
     await expect(page.locator('.abh-library-pins.is-page .abh-profile-pin')).toHaveCount(6);
   });
@@ -559,7 +561,7 @@ test.describe('pinboard', () => {
     seed({ ABH_PINS: 3, ABH_PLACED: 3, ABH_BOARD_H: 129, ABH_FRAME_Y: 0 });
     await signIn(page, MEMBER);
     await page.goto('/');
-    const hit = page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' });
+    const hit = page.locator('.abh-home-pinboard .abh-home-pinboard-hit');
     await expect(hit).toHaveAttribute('href', /tab=pinboard/);
     await hit.click();
     await expect(page).toHaveURL(/tab=pinboard/);
@@ -570,8 +572,11 @@ test.describe('pinboard', () => {
     seed({ ABH_PINS: 0 });
     await signIn(page, MEMBER);
     await page.goto('/');
-    await expect(page.locator('.abh-home-pinboard')).toHaveCount(0);
-    const hit = page.locator('.abh-my-catalog__links a', { hasText: 'Pinboard' });
+    const board = page.locator('.abh-home-pinboard');
+    await expect(board).toBeVisible();
+    await expect(board).not.toHaveClass(/is-sample/);
+    await expect(board.locator('.abh-home-pinboard-empty')).toBeVisible();
+    const hit = page.locator('.abh-home-pinboard .abh-home-pinboard-hit');
     await expect(hit).toHaveAttribute('href', /tab=pinboard/);
     await hit.click();
     await expect(page).toHaveURL(/tab=pinboard/);

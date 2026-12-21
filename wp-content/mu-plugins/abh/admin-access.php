@@ -62,7 +62,7 @@ add_filter(
 		if ( abh_user_can_use_wp_admin( $user ) ) {
 			return $redirect_to;
 		}
-		return function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url( $requested ) : home_url( '/' );
+		return home_url( '/' );
 	},
 	99,
 	3

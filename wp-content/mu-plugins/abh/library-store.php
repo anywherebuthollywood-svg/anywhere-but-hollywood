@@ -1158,7 +1158,43 @@ function abh_library_parse_watched_at_parts( $value ) {
 }
 
 /**
- * True when a journal date is after today (site timezone).
+ * IANA timezone for calendar "today": the browser cookie when valid, else the site.
+ *
+ * @return DateTimeZone
+ */
+function abh_library_viewer_timezone() {
+	$raw = '';
+	if ( isset( $_COOKIE['abh_tz'] ) && is_string( $_COOKIE['abh_tz'] ) ) {
+		$raw = wp_unslash( $_COOKIE['abh_tz'] );
+	}
+	$raw = is_string( $raw ) ? trim( $raw ) : '';
+	if ( $raw !== '' && in_array( $raw, timezone_identifiers_list(), true ) ) {
+		try {
+			return new DateTimeZone( $raw );
+		} catch ( Exception $e ) {
+			// Fall through to the site zone.
+		}
+	}
+	return function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+}
+
+/**
+ * Today's date for schedule vs past (viewer timezone, else site).
+ *
+ * @param string $format DateTime format. Default Y-m-d.
+ * @return string
+ */
+function abh_library_viewer_today( $format = 'Y-m-d' ) {
+	$format = is_string( $format ) && $format !== '' ? $format : 'Y-m-d';
+	try {
+		return ( new DateTimeImmutable( 'now', abh_library_viewer_timezone() ) )->format( $format );
+	} catch ( Exception $e ) {
+		return function_exists( 'wp_date' ) ? (string) wp_date( $format ) : gmdate( $format );
+	}
+}
+
+/**
+ * True when a journal date is after today (viewer timezone).
  * Year-only / year-month use the coarsest bound that is still clearly upcoming.
  */
 function abh_library_watched_at_is_future( $value ) {
@@ -1167,12 +1203,12 @@ function abh_library_watched_at_is_future( $value ) {
 		return false;
 	}
 	if ( preg_match( '/^\d{4}$/', $date ) ) {
-		return (int) $date > (int) wp_date( 'Y' );
+		return (int) $date > (int) abh_library_viewer_today( 'Y' );
 	}
 	if ( preg_match( '/^\d{4}-\d{2}$/', $date ) ) {
-		return $date > wp_date( 'Y-m' );
+		return $date > abh_library_viewer_today( 'Y-m' );
 	}
-	return $date > wp_date( 'Y-m-d' );
+	return $date > abh_library_viewer_today();
 }
 
 /**
@@ -1187,12 +1223,12 @@ function abh_library_watched_at_is_active_or_future( $value ) {
 		return false;
 	}
 	if ( preg_match( '/^\d{4}$/', $date ) ) {
-		return (int) $date >= (int) wp_date( 'Y' );
+		return (int) $date >= (int) abh_library_viewer_today( 'Y' );
 	}
 	if ( preg_match( '/^\d{4}-\d{2}$/', $date ) ) {
-		return $date >= wp_date( 'Y-m' );
+		return $date >= abh_library_viewer_today( 'Y-m' );
 	}
-	return $date >= wp_date( 'Y-m-d' );
+	return $date >= abh_library_viewer_today();
 }
 
 /**
@@ -1210,6 +1246,32 @@ function abh_library_viewing_is_schedule( $watched_at, $created_at = null ) {
 	}
 	if ( abh_library_watched_at_is_future( $date ) ) {
 		return true;
+	}
+	$created_day = '';
+	if ( is_string( $created_at ) && $created_at !== '' ) {
+		$created_day = substr( $created_at, 0, 10 );
+	}
+	if ( $created_day === '' || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $created_day ) ) {
+		return false;
+	}
+	return $created_day < $date;
+}
+
+/**
+ * A planned date whose day has already passed. Not a watch — it stays in the
+ * journal, but the calendar hides it unless Show past schedules is on.
+ *
+ * @param string      $watched_at
+ * @param string|null $created_at
+ * @return bool
+ */
+function abh_library_viewing_is_expired_schedule( $watched_at, $created_at = null ) {
+	$date = abh_library_sanitize_watched_at( $watched_at );
+	if ( ! $date || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+		return false;
+	}
+	if ( $date >= abh_library_viewer_today() ) {
+		return false;
 	}
 	$created_day = '';
 	if ( is_string( $created_at ) && $created_at !== '' ) {
@@ -1250,7 +1312,7 @@ function abh_library_due_watches( $user_id = 0 ) {
 		return array();
 	}
 	abh_library_expire_unconfirmed_schedules( $user_id );
-	$today     = wp_date( 'Y-m-d' );
+	$today     = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' );
 	$cache_key = 'abh_due_watch_v3_' . $user_id . '_' . $today;
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) ) {
@@ -1307,7 +1369,7 @@ function abh_library_bust_due_watch_count( $user_id = 0 ) {
 	if ( $user_id < 1 ) {
 		return;
 	}
-	$today = wp_date( 'Y-m-d' );
+	$today = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' );
 	delete_transient( 'abh_due_watch_' . $user_id . '_' . $today );
 	delete_transient( 'abh_due_watch_v2_' . $user_id . '_' . $today );
 	delete_transient( 'abh_due_watch_v3_' . $user_id . '_' . $today );
@@ -1891,6 +1953,107 @@ function abh_library_replace_viewings( $library_id, $viewings ) {
 		abh_library_bust_due_watch_count( $user_id );
 	}
 	return $viewings;
+}
+
+/**
+ * Stamp a year-only watch date onto an undated Saw it row, keeping other logs.
+ *
+ * @param int    $user_id  Member.
+ * @param int    $entry_id Library row id.
+ * @param string $year     Four-digit year, year-month, or empty to clear.
+ * @param string $from     Optional current watched_at of the chip being moved.
+ * @return array|WP_Error Saved library row.
+ */
+function abh_library_assign_watch_year( $user_id, $entry_id, $year, $from = '' ) {
+	$user_id  = (int) $user_id;
+	$entry_id = (int) $entry_id;
+	$raw      = is_string( $year ) ? trim( $year ) : '';
+	$clear    = ( $raw === '' );
+	$year     = $clear
+		? ''
+		: ( function_exists( 'abh_library_sanitize_watched_at' ) ? abh_library_sanitize_watched_at( $raw ) : preg_replace( '/[^0-9]/', '', $raw ) );
+	$from     = is_string( $from ) ? trim( $from ) : '';
+	if ( $from !== '' && function_exists( 'abh_library_sanitize_watched_at' ) ) {
+		$from_clean = abh_library_sanitize_watched_at( $from );
+		$from       = is_string( $from_clean ) ? $from_clean : '';
+	}
+	if ( $user_id < 1 || $entry_id < 1 ) {
+		return new WP_Error( 'abh_bad_request', 'Pick a year.' );
+	}
+	$ok_target = is_string( $year ) && ( preg_match( '/^\d{4}$/', $year ) || preg_match( '/^\d{4}-\d{2}$/', $year ) || preg_match( '/^\d{4}-\d{2}-\d{2}$/', $year ) );
+	if ( ! $clear && ! $ok_target ) {
+		return new WP_Error( 'abh_bad_request', 'Pick a year.' );
+	}
+	$row = abh_library_get( $entry_id, $user_id );
+	if ( ! $row ) {
+		return new WP_Error( 'abh_not_found', 'Journal entry not found.' );
+	}
+	$viewings = function_exists( 'abh_library_viewings_for_row' ) ? abh_library_viewings_for_row( $entry_id ) : array();
+	$loose    = static function ( $at ) {
+		return $at === '' || (bool) preg_match( '/^\d{4}$/', $at ) || (bool) preg_match( '/^\d{4}-\d{2}$/', $at );
+	};
+	$hit      = false;
+	foreach ( $viewings as $i => $viewing ) {
+		$at = isset( $viewing['watched_at'] ) ? (string) $viewing['watched_at'] : '';
+		if ( $clear ) {
+			if ( $from !== '' ) {
+				if ( $at === $from ) {
+					$viewings[ $i ]['watched_at'] = '';
+					$hit                          = true;
+					break;
+				}
+				continue;
+			}
+			if ( preg_match( '/^\d{4}$/', $at ) ) {
+				$viewings[ $i ]['watched_at'] = '';
+				$hit                          = true;
+				break;
+			}
+			continue;
+		}
+		if ( $from !== '' ) {
+			if ( $at === $from ) {
+				$viewings[ $i ]['watched_at'] = $year;
+				$hit                          = true;
+				break;
+			}
+			continue;
+		}
+		if ( $at === '' ) {
+			$viewings[ $i ]['watched_at'] = $year;
+			$hit                          = true;
+			break;
+		}
+	}
+	if ( ! $hit && ! $clear ) {
+		foreach ( $viewings as $i => $viewing ) {
+			$at = isset( $viewing['watched_at'] ) ? (string) $viewing['watched_at'] : '';
+			if ( ! $loose( $at ) ) {
+				continue;
+			}
+			$viewings[ $i ]['watched_at'] = $year;
+			$hit                          = true;
+			break;
+		}
+	}
+	if ( ! $hit && $clear ) {
+		return $row;
+	}
+	if ( ! $hit ) {
+		$viewings[] = array(
+			'watched_at' => $year,
+			'format'     => '',
+			'note'       => '',
+		);
+	}
+	return abh_library_save(
+		$user_id,
+		array(
+			'tmdb_id'  => isset( $row['tmdb_id'] ) ? $row['tmdb_id'] : '',
+			'watched'  => 1,
+			'viewings' => $viewings,
+		)
+	);
 }
 
 function abh_library_delete_viewings_for_row( $library_id ) {
@@ -3723,7 +3886,7 @@ function abh_library_viewings_query( $args = array() ) {
 	abh_library_expire_unconfirmed_schedules( $user_id );
 	$vtable           = abh_library_viewings_table();
 	$ltable           = abh_library_table();
-	$today            = wp_date( 'Y-m-d' );
+	$today            = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' );
 	$past_schedules   = ! empty( $args['past_schedules'] );
 	// Watched log entries, plus unconfirmed schedules. By default only those
 	// whose day has not passed; past=1 keeps missed schedules on the calendar.
@@ -3740,6 +3903,11 @@ function abh_library_viewings_query( $args = array() ) {
 	$vals             = array( $user_id );
 	if ( ! $past_schedules ) {
 		$vals[] = $today;
+		// Missed planned dates stay in the journal; they leave the calendar
+		// unless Show past schedules is on. Do not treat them as watches.
+		$where[] = '(v.id IS NULL OR v.watched_at IS NULL OR v.watched_at NOT REGEXP %s OR v.watched_at >= %s OR DATE(v.created_at) >= v.watched_at)';
+		$vals[]  = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
+		$vals[]  = $today;
 	}
 	$q                = trim( (string) $args['q'] );
 	$q                = str_replace( array( '%', '_' ), '', $q );
@@ -3801,7 +3969,7 @@ function abh_library_viewings_query( $args = array() ) {
 	$offset = ( $args['page'] - 1 ) * $args['per_page'];
 	$rows   = $wpdb->get_results(
 		$wpdb->prepare(
-			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, v.created_at AS viewing_created_at, l.id AS library_id, l.tmdb_id, l.movie_post_id, l.created_at, l.rating, l.loved, l.watched' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
+			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, v.created_at AS viewing_created_at, l.id AS library_id, l.tmdb_id, l.movie_post_id, l.created_at, l.updated_at, l.rating, l.loved, l.watched' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
 			array_merge( $vals, array( $args['per_page'], $offset ) )
 		),
 		ARRAY_A
@@ -3822,6 +3990,7 @@ function abh_library_viewings_query( $args = array() ) {
 			'watched_at'         => $has_date ? (string) $watched_at : '',
 			'viewing_created_at' => isset( $row['viewing_created_at'] ) ? (string) $row['viewing_created_at'] : '',
 			'created_at'         => isset( $row['created_at'] ) ? (string) $row['created_at'] : '',
+			'updated_at'         => isset( $row['updated_at'] ) ? (string) $row['updated_at'] : '',
 			'format'             => isset( $row['format'] ) ? (string) $row['format'] : '',
 			'note'               => function_exists( 'abh_library_sanitize_viewing_note' )
 				? abh_library_sanitize_viewing_note( isset( $row['note'] ) ? $row['note'] : '' )
@@ -3876,7 +4045,7 @@ function abh_library_viewings_year_bounds( $user_id = 0, $past_schedules = false
 	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
 		return $bounds;
 	}
-	$today = wp_date( 'Y-m-d' );
+	$today = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' );
 	$sql   = "SELECT MIN(LEFT(v.watched_at, 4)) AS min_year, MAX(LEFT(v.watched_at, 4)) AS max_year FROM " . abh_library_table() . " l INNER JOIN " . abh_library_viewings_table() . " v ON v.library_id = l.id WHERE l.user_id = %d AND v.watched_at REGEXP '^[0-9]{4}' AND (l.watched = 1 OR (DATE(v.created_at) < v.watched_at AND (l.watched IS NULL OR l.watched != 1)";
 	$vals  = array( $user_id );
 	if ( $past_schedules ) {
@@ -3923,7 +4092,7 @@ function abh_library_calendar_max_month( $user_id = 0, $past_schedules = false )
 	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
 		return $now;
 	}
-	$today = wp_date( 'Y-m-d' );
+	$today = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' );
 	$sql   = "SELECT MAX(CASE WHEN v.watched_at REGEXP '^[0-9]{4}-[0-9]{2}' THEN LEFT(v.watched_at, 7) WHEN v.watched_at REGEXP '^[0-9]{4}$' THEN CONCAT(LEFT(v.watched_at, 4), '-01') ELSE NULL END) FROM " . abh_library_table() . " l INNER JOIN " . abh_library_viewings_table() . " v ON v.library_id = l.id WHERE l.user_id = %d AND v.watched_at REGEXP '^[0-9]{4}' AND (l.watched = 1 OR (DATE(v.created_at) < v.watched_at AND (l.watched IS NULL OR l.watched != 1)";
 	$vals  = array( $user_id );
 	if ( $past_schedules ) {
@@ -3957,7 +4126,7 @@ function abh_library_past_watched_date_count( $user_id = 0 ) {
 	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
 		return 0;
 	}
-	$today = wp_date( 'Y-m-d' );
+	$today = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' );
 	return (int) $wpdb->get_var(
 		$wpdb->prepare(
 			'SELECT COUNT(DISTINCT v.watched_at)
@@ -3966,7 +4135,8 @@ function abh_library_past_watched_date_count( $user_id = 0 ) {
 			WHERE l.user_id = %d
 				AND l.watched = 1
 				AND v.watched_at REGEXP %s
-				AND v.watched_at <= %s',
+				AND v.watched_at <= %s
+				AND DATE(v.created_at) >= v.watched_at',
 			$user_id,
 			'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
 			$today
@@ -4001,7 +4171,7 @@ function abh_library_calendar_stat_counts( $user_id = 0, $past_schedules = false
 	}
 	$ltable = abh_library_table();
 	$vtable = abh_library_viewings_table();
-	$today  = wp_date( 'Y-m-d' );
+	$today  = function_exists( 'abh_library_viewer_today' ) ? abh_library_viewer_today() : wp_date( 'Y-m-d' );
 	$full   = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
 	$dated  = function_exists( 'abh_library_past_watched_date_count' )
 		? abh_library_past_watched_date_count( $user_id )

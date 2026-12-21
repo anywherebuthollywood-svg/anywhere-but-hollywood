@@ -299,11 +299,29 @@ if ( $action === 'library-seed' ) {
 	$notes   = abh_test_env_text( 'ABH_NOTES' );
 	$at      = abh_test_env_text( 'ABH_WATCHED_AT' );
 	$format  = abh_test_env_text( 'ABH_FORMAT' );
+	$sched   = abh_test_env_int( 'ABH_SCHEDULE', 0 );
 	$dates   = array( '2024-05-04', '2023-11-18', '2022-07-09', '2021-03-27' );
 	$made    = array();
-	foreach ( abh_test_movie_rows( max( 4, $want * 3 ) ) as $row ) {
+	$have    = array();
+	if ( function_exists( 'abh_library_table' ) && function_exists( 'abh_library_table_ready' ) && abh_library_table_ready() ) {
+		global $wpdb;
+		$have = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT tmdb_id FROM ' . abh_library_table() . ' WHERE user_id = %d',
+				$user_id
+			)
+		);
+	}
+	$skip = array();
+	foreach ( (array) $have as $tmdb_have ) {
+		$skip[ (string) $tmdb_have ] = true;
+	}
+	foreach ( abh_test_movie_rows( max( 40, $want * 8 ) ) as $row ) {
 		if ( count( $made ) >= $want ) {
 			break;
+		}
+		if ( isset( $skip[ (string) $row->post_name ] ) ) {
+			continue;
 		}
 		$data = array(
 			'tmdb_id' => (string) $row->post_name,
@@ -347,6 +365,17 @@ if ( $action === 'library-seed' ) {
 			return;
 		}
 		$saved  = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $saved ) : $saved;
+		if ( $sched && $at !== '' && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $at ) && function_exists( 'abh_library_viewings_table' ) && function_exists( 'abh_library_viewings_table_ready' ) && abh_library_viewings_table_ready() ) {
+			global $wpdb;
+			$planned = gmdate( 'Y-m-d H:i:s', strtotime( $at . ' 12:00:00 -2 days' ) );
+			$wpdb->update(
+				abh_library_viewings_table(),
+				array( 'created_at' => $planned ),
+				array( 'library_id' => (int) $saved['id'] ),
+				array( '%s' ),
+				array( '%d' )
+			);
+		}
 		$made[] = array(
 			'id'         => (int) $saved['id'],
 			'tmdb_id'    => (string) $row->post_name,
@@ -892,22 +921,6 @@ if ( $action === 'collage-seed' ) {
 		$out['titles'][] = $pin['title'];
 	}
 	echo "\nABH_JSON:" . wp_json_encode( $out ) . "\n";
-	return;
-}
-
-// One admin-written prompt, stored the way the settings screen stores it, so a
-// spec can read the signup rotation for it. No ABH_PROMPT puts the defaults
-// back.
-if ( $action === 'prompts-set' ) {
-	$text = abh_test_env_text( 'ABH_PROMPT' );
-	if ( $text === '' ) {
-		delete_option( 'abh_first_run_prompts' );
-		echo "\nABH_JSON:" . wp_json_encode( array( 'cleared' => true ) ) . "\n";
-		return;
-	}
-	update_option( 'abh_first_run_prompts', array( sanitize_text_field( $text ) ), false );
-	$pool = function_exists( 'abh_first_run_prompt_pool' ) ? abh_first_run_prompt_pool() : array();
-	echo "\nABH_JSON:" . wp_json_encode( array( 'prompt' => $text, 'pool' => count( $pool ), 'first' => $pool ? $pool[0] : '' ) ) . "\n";
 	return;
 }
 

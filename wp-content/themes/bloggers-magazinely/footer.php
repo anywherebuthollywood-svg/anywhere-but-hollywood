@@ -41,7 +41,7 @@
 <div class="site-info">
 
 		<?php if ( ! is_user_logged_in() && function_exists( 'abh_register_page_url' ) ) : ?>
-	<p class="abh-footer-join">Unusual movies for unusual people. We write about the films most sites skip. <a href="<?php echo esc_url( abh_register_page_url() ); ?>">Join free</a> and we'll help you find yours.</p>
+	<p class="abh-footer-join">Unusual movies and where to find them. We write about the films most sites skip. <a href="<?php echo esc_url( abh_register_page_url() ); ?>">Join free</a> and we'll help you find yours.</p>
 	<?php endif; ?>
 	<div class="footer-copy">
 	<?php

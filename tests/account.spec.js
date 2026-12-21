@@ -107,6 +107,8 @@ test.describe('account', () => {
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
 
     await signIn(page, VERIFIED, PASSWORD, { redirectTo: movieUrl });
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await page.goto(movieUrl);
     await expect(page.locator('.movie-page-hero-journal')).toBeVisible({ timeout: 20_000 });
     await expect(
       page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Saw it', exact: true })
@@ -257,14 +259,12 @@ test.describe('account', () => {
     await signOut(page);
   });
 
-  test('signing in after a movie page returns to that movie', async ({ page }) => {
+  test('signing in after a movie page lands on the homepage', async ({ page }) => {
     wp('clear-library', { ABH_TEST_LOGIN: VERIFIED });
     await page.context().clearCookies();
     await openFirstWriteup(page);
-    const moviePath = new URL(page.url()).pathname.replace(/\/?$/, '/');
-    // The login page carries the referring writeup as redirect_to.
     await signIn(page, VERIFIED, PASSWORD);
-    await expect(page).toHaveURL(new RegExp(`${moviePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}?$`));
+    await expect(page).toHaveURL((url) => url.pathname === '/');
     await expectSignedIn(page);
     await signOut(page);
   });
