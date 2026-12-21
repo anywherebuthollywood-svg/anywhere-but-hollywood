@@ -777,16 +777,15 @@ html[data-abh-theme="dark"] .abh-log-cal-more[aria-expanded="true"] {
 
 html[data-abh-theme="dark"] .abh-log-cal-weekdays span,
 html[data-abh-theme="dark"] .abh-log-cal-bucket h3,
-html[data-abh-theme="dark"] .abh-log-cal-year-remove,
 html[data-abh-theme="dark"] .abh-log-cal-undate,
 html[data-abh-theme="dark"] .abh-log-cal-format {
   color: var(--abh-muted);
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-year-remove:hover,
-html[data-abh-theme="dark"] .abh-log-cal-year-remove:focus-visible,
 html[data-abh-theme="dark"] .abh-log-cal-undate:hover,
-html[data-abh-theme="dark"] .abh-log-cal-undate:focus-visible {
+html[data-abh-theme="dark"] .abh-log-cal-undate:focus-visible,
+html[data-abh-theme="dark"] .abh-log-cal-undate.is-active,
+html[data-abh-theme="dark"] .abh-log-cal-undate:not(:disabled) {
   color: var(--abh-gold);
 }
 
@@ -796,54 +795,112 @@ html[data-abh-theme="dark"] .abh-log-cal-undate:disabled:focus-visible {
   color: var(--abh-muted);
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-this-year,
+html[data-abh-theme="dark"] .abh-log-cal-undated-sort {
+  background: var(--abh-card);
+  border-color: var(--abh-border);
+}
+
+html[data-abh-theme="dark"] button.abh-log-cal-undated-sort-opt,
 html[data-abh-theme="dark"] .abh-log-cal-undated-sort-opt {
-  background: var(--abh-card);
-  border-color: var(--abh-border);
+  background: transparent;
   color: var(--abh-muted);
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-this-year:hover,
-html[data-abh-theme="dark"] .abh-log-cal-this-year:focus-visible,
-html[data-abh-theme="dark"] .abh-log-cal-this-year.is-current,
+html[data-abh-theme="dark"] button.abh-log-cal-undated-sort-opt:hover,
+html[data-abh-theme="dark"] button.abh-log-cal-undated-sort-opt:focus-visible,
 html[data-abh-theme="dark"] .abh-log-cal-undated-sort-opt:hover,
-html[data-abh-theme="dark"] .abh-log-cal-undated-sort-opt:focus-visible,
-html[data-abh-theme="dark"] .abh-log-cal-undated-sort-opt.is-current {
-  background: var(--abh-card);
-  border-color: var(--abh-gold);
+html[data-abh-theme="dark"] .abh-log-cal-undated-sort-opt:focus-visible {
   color: var(--abh-gold);
+  background: transparent;
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-undated-years {
-  border-bottom-color: var(--abh-border);
+html[data-abh-theme="dark"] button.abh-log-cal-undated-sort-opt.is-current,
+html[data-abh-theme="dark"] button.abh-log-cal-undated-sort-opt.is-current:hover,
+html[data-abh-theme="dark"] button.abh-log-cal-undated-sort-opt.is-current:focus-visible,
+html[data-abh-theme="dark"] .abh-log-cal-undated-sort-opt.is-current,
+html[data-abh-theme="dark"] .abh-log-cal-undated-sort-opt.is-current:hover,
+html[data-abh-theme="dark"] .abh-log-cal-undated-sort-opt.is-current:focus-visible {
+  color: #182533;
+  background: #F4C15A;
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-undated-year {
-  background: var(--abh-card);
-  border-color: var(--abh-border);
+html[data-abh-theme="dark"] .abh-log-cal-undated-sort.is-sort-off button.abh-log-cal-undated-sort-opt,
+html[data-abh-theme="dark"] .abh-log-cal-undated-sort.is-sort-off button.abh-log-cal-undated-sort-opt.is-current,
+html[data-abh-theme="dark"] .abh-log-cal-undated-sort.is-sort-off button.abh-log-cal-undated-sort-opt:hover,
+html[data-abh-theme="dark"] .abh-log-cal-undated-sort.is-sort-off button.abh-log-cal-undated-sort-opt.is-current:hover,
+html[data-abh-theme="dark"] button.abh-log-cal-undated-sort-opt:disabled,
+html[data-abh-theme="dark"] button.abh-log-cal-undated-sort-opt:disabled:hover {
   color: var(--abh-muted);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-undated-year:hover,
-html[data-abh-theme="dark"] .abh-log-cal-undated-year:focus-visible,
-html[data-abh-theme="dark"] .abh-log-cal-undated-year.is-current,
-html[data-abh-theme="dark"] .abh-log-cal-undated-year.is-drop {
-  background: var(--abh-card);
-  border-color: var(--abh-gold);
-  color: var(--abh-gold);
+  background: transparent;
 }
 
 html[data-abh-theme="dark"] .abh-log-cal-day {
-  background: var(--abh-card);
+  background: transparent;
   border-color: var(--abh-border);
 }
 
 html[data-abh-theme="dark"] .abh-log-cal-day.is-pad {
   background: transparent;
-  border-color: transparent;
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-day.is-today,
+html[data-abh-theme="dark"] .abh-log-cal-day.is-today {
+  box-shadow: none;
+}
+
+html[data-abh-theme="dark"] .abh-log-cal-day.is-today .abh-log-cal-num {
+  color: var(--abh-gold);
+}
+
+@media (max-width: 700px) {
+  html[data-abh-theme="dark"] .abh-log-cal-day {
+    border-color: transparent;
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-day.is-today {
+    box-shadow: inset 0 0 0 1px rgba(244, 193, 90, 0.45);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-day.is-picked {
+    background: rgba(244, 193, 90, 0.1);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-assign {
+    background: var(--abh-card);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-assign button {
+    background: var(--abh-card-2);
+    border-color: var(--abh-border);
+    color: var(--abh-text);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-assign .abh-log-cal-assign-today {
+    border-color: rgba(244, 193, 90, 0.35);
+    color: var(--abh-gold);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign:not([data-kind="cal"]) {
+    background: rgba(244, 193, 90, 0.16);
+    box-shadow: inset 0 0 0 2px var(--abh-gold);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign .abh-log-cal-year-field,
+  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign .abh-log-cal-month-field,
+  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign .abh-log-cal-bucket-head h3 {
+    color: var(--abh-gold);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad),
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day.is-today:not(.is-pad) {
+    background: rgba(244, 193, 90, 0.16);
+    box-shadow: inset 0 0 0 2px var(--abh-gold);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad) .abh-log-cal-num {
+    color: var(--abh-gold);
+  }
+}
+
 html[data-abh-theme="dark"] .abh-log-cal-day.is-jump,
 html[data-abh-theme="dark"] .abh-log-cal-day.is-drop {
   box-shadow: inset 0 0 0 2px var(--abh-gold);
@@ -853,15 +910,17 @@ html[data-abh-theme="dark"] .abh-log-cal-day.is-drop {
   background: rgba(244, 193, 90, 0.16);
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):hover,
-html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):focus-visible {
-  background: rgba(244, 193, 90, 0.16);
-  box-shadow: inset 0 0 0 2px var(--abh-gold);
-}
+@media (hover: hover) and (pointer: fine) {
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):hover,
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):focus-visible {
+    background: rgba(244, 193, 90, 0.16);
+    box-shadow: inset 0 0 0 2px var(--abh-gold);
+  }
 
-html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):hover .abh-log-cal-num,
-html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):focus-visible .abh-log-cal-num {
-  color: var(--abh-gold);
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):hover .abh-log-cal-num,
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad):focus-visible .abh-log-cal-num {
+    color: var(--abh-gold);
+  }
 }
 
 html[data-abh-theme="dark"] .abh-log-cal-item {
@@ -895,13 +954,15 @@ html[data-abh-theme="dark"] .abh-log-cal-ghost .abh-log-cal-handle {
   color: var(--abh-gold);
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-item:hover {
-  color: var(--abh-gold);
-}
+@media (hover: hover) and (pointer: fine) {
+  html[data-abh-theme="dark"] .abh-log-cal-item:hover {
+    color: var(--abh-gold);
+  }
 
-html[data-abh-theme="dark"] .abh-log-cal-item:hover .abh-log-cal-name,
-html[data-abh-theme="dark"] a.abh-log-cal-name:hover {
-  color: var(--abh-gold) !important;
+  html[data-abh-theme="dark"] .abh-log-cal-item:hover .abh-log-cal-name,
+  html[data-abh-theme="dark"] a.abh-log-cal-name:hover {
+    color: var(--abh-gold) !important;
+  }
 }
 
 html[data-abh-theme="dark"] .abh-log-cal-item.is-cal-selected,
@@ -939,39 +1000,21 @@ html[data-abh-theme="dark"] .abh-log-cal-ghost {
 
 html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="year"],
 html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="month"],
-html[data-abh-theme="dark"] .abh-log-cal-year-group {
+html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="undated"] {
   background: var(--abh-card-2);
   border-color: var(--abh-border);
 }
 
+html[data-abh-theme="dark"] .abh-log-cal-card-edge {
+  background: var(--abh-card-2);
+}
+
+html[data-abh-theme="dark"] .abh-log-cal-card-stroke {
+  filter: drop-shadow(0 1px 0 var(--abh-border)) drop-shadow(0 -1px 0 var(--abh-border)) drop-shadow(1px 0 0 var(--abh-border)) drop-shadow(-1px 0 0 var(--abh-border));
+}
+
 html[data-abh-theme="dark"] .abh-log-cal-month-films {
   border-top-color: var(--abh-border);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-years.has-pages .abh-log-cal-years-prev,
-html[data-abh-theme="dark"] .abh-log-cal-years.has-pages .abh-log-cal-years-next {
-  background: var(--abh-card);
-  border-color: var(--abh-border);
-  color: var(--abh-muted);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-years.has-pages .abh-log-cal-years-prev:hover,
-html[data-abh-theme="dark"] .abh-log-cal-years.has-pages .abh-log-cal-years-prev:focus-visible,
-html[data-abh-theme="dark"] .abh-log-cal-years.has-pages .abh-log-cal-years-next:hover,
-html[data-abh-theme="dark"] .abh-log-cal-years.has-pages .abh-log-cal-years-next:focus-visible {
-  color: var(--abh-gold);
-  border-color: var(--abh-gold);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-years.has-pages .abh-log-cal-years-prev:disabled,
-html[data-abh-theme="dark"] .abh-log-cal-years.has-pages .abh-log-cal-years-next:disabled {
-  color: var(--abh-muted);
-  border-color: var(--abh-border);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-year-toggle:hover,
-html[data-abh-theme="dark"] .abh-log-cal-year-toggle:focus-visible {
-  color: var(--abh-gold);
 }
 
 html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="year"].is-drop {
@@ -979,28 +1022,30 @@ html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="year"].is-drop {
   box-shadow: inset 0 0 0 2px var(--abh-gold);
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-year-months {
-  background: rgba(0, 0, 0, 0.22);
-  border-bottom-color: var(--abh-border);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-year-months-label {
-  color: var(--abh-muted);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-year-month {
-  background: var(--abh-card);
-  border-color: var(--abh-border);
-  color: var(--abh-muted);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-year-month:hover,
-html[data-abh-theme="dark"] .abh-log-cal-year-month:focus-visible,
-html[data-abh-theme="dark"] .abh-log-cal-year-month.is-current,
-html[data-abh-theme="dark"] .abh-log-cal-year-month.is-drop {
-  background: var(--abh-card);
-  border-color: var(--abh-gold);
+html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="year"].is-drop .abh-log-cal-year-field,
+html[data-abh-theme="dark"] .abh-log-cal-year-field.is-drop,
+html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="month"].is-drop .abh-log-cal-month-field,
+html[data-abh-theme="dark"] .abh-log-cal-month-field.is-drop {
   color: var(--abh-gold);
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="year"].is-cal-assign:hover:not(:has(.abh-log-cal-bucket-tools:hover)),
+  html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="month"].is-cal-assign:hover:not(:has(.abh-log-cal-bucket-tools:hover)),
+  html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="undated"].is-cal-assign:hover:not(:has(.abh-log-cal-item:hover)):not(:has(.abh-log-cal-undated-sort:hover)) {
+    background: rgba(244, 193, 90, 0.16);
+    box-shadow: inset 0 0 0 2px var(--abh-gold);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="year"].is-cal-assign:hover:not(:has(.abh-log-cal-bucket-tools:hover)) .abh-log-cal-year-field,
+  html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="month"].is-cal-assign:hover:not(:has(.abh-log-cal-bucket-tools:hover)) .abh-log-cal-month-field,
+  html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="undated"].is-cal-assign:hover:not(:has(.abh-log-cal-item:hover)):not(:has(.abh-log-cal-undated-sort:hover)) .abh-log-cal-bucket-head h3 {
+    color: var(--abh-gold);
+    background: transparent;
+    box-shadow: none;
+  }
 }
 
 html[data-abh-theme="dark"] #abh-log-cal-pop {
@@ -1023,12 +1068,12 @@ html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item.is-scheduled {
   color: var(--abh-gold);
 }
 
-html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:hover,
-html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:focus,
-html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:focus-within,
-html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:hover .abh-log-cal-name,
-html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:hover a.abh-log-cal-name {
-  color: var(--abh-gold) !important;
+@media (hover: hover) and (pointer: fine) {
+  html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:hover,
+  html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:hover .abh-log-cal-name,
+  html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:hover a.abh-log-cal-name {
+    color: var(--abh-gold) !important;
+  }
 }
 
 html[data-abh-theme="dark"] #abh-log-cal-year,
@@ -1092,6 +1137,7 @@ html[data-abh-theme="dark"] .entry-content a.abh-log-cal-filter {
 }
 
 html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-heading,
+html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-month,
 html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-year,
 html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-today,
 html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-prev,
@@ -1104,33 +1150,58 @@ html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-filter {
   color: #7a8f9e;
 }
 
-html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-month {
+html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-prev,
+html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-next {
+  color: var(--abh-muted);
+}
+
+html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-month-wrap,
+html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-year-wrap {
+  color: #7a8f9e;
+}
+
+@media (max-width: 720px) {
+  html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-heading,
+  html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-month-wrap,
+  html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-year-wrap {
+    color: #c3d2dc;
+  }
+}
+
+html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-month-wrap:hover,
+html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-month-wrap:focus-within,
+html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-year-wrap:hover,
+html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-year-wrap:focus-within {
   color: #F4C15A;
 }
 
+html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-month,
 html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-year {
-  color: #7a8f9e !important;
+  color: transparent !important;
   box-shadow: none !important;
   color-scheme: light;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='%237a8f9e'%3E%3Cpath d='M5 7l5 5 5-5'/%3E%3C/svg%3E") !important;
-  background-repeat: no-repeat !important;
-  background-position: right 0 55% !important;
-  background-size: 10px 10px !important;
+  background: transparent !important;
 }
 
+html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-month:hover,
+html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-month:focus,
 html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-year:hover,
 html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-year:focus {
-  color: #F4C15A !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='%23F4C15A'%3E%3Cpath d='M5 7l5 5 5-5'/%3E%3C/svg%3E") !important;
+  color: transparent !important;
 }
 
 html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-today,
-html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-prev,
-html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-next,
 html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-filter {
   background: transparent !important;
   border-color: transparent !important;
   color: #7a8f9e !important;
+}
+
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-prev,
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-next {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--abh-muted) !important;
 }
 
 html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-year:hover,
@@ -1689,6 +1760,15 @@ html[data-abh-theme="dark"] .library-sort .library-sort-opt:focus,
 html[data-abh-theme="dark"] .library-shelf-switch .library-shelf-opt:hover,
 html[data-abh-theme="dark"] .library-shelf-switch .library-shelf-opt:focus {
   color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .library-sort.is-sort-off .library-sort-opt,
+html[data-abh-theme="dark"] .library-sort.is-sort-off .library-sort-opt:hover,
+html[data-abh-theme="dark"] .library-sort.is-sort-off .library-sort-opt:focus,
+html[data-abh-theme="dark"] .library-sort.is-sort-off .library-sort-opt.is-current,
+html[data-abh-theme="dark"] .library-sort.is-sort-off .library-sort-opt[aria-current="true"] {
+  color: var(--abh-muted) !important;
+  background: transparent !important;
 }
 
 html[data-abh-theme="dark"] .library-sort .library-sort-opt.is-current,
@@ -2313,30 +2393,35 @@ html[data-abh-theme="dark"] .entry-content a.abh-google-login span {
   border-color: #747775 !important;
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-item:hover,
-html[data-abh-theme="dark"] .abh-log-cal-item:focus-within,
-html[data-abh-theme="dark"] .abh-log-cal-item:active,
 html[data-abh-theme="dark"] .abh-log-cal-item.is-cal-selected,
-html[data-abh-theme="dark"] .page .content-area .abh-log-cal-item:hover,
 html[data-abh-theme="dark"] .page .content-area .abh-log-cal-item.is-cal-selected {
   color: var(--abh-gold) !important;
   box-shadow: inset 0 0 0 2px var(--abh-gold);
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-item:hover .abh-log-cal-name,
-html[data-abh-theme="dark"] .abh-log-cal-item:hover a.abh-log-cal-name,
-html[data-abh-theme="dark"] .abh-log-cal-item:hover .abh-log-cal-title,
-html[data-abh-theme="dark"] .abh-log-cal-item:hover .abh-log-cal-item-year,
 html[data-abh-theme="dark"] .abh-log-cal-item.is-cal-selected .abh-log-cal-name,
 html[data-abh-theme="dark"] .abh-log-cal-item.is-cal-selected a.abh-log-cal-name,
 html[data-abh-theme="dark"] .abh-log-cal-item.is-cal-selected .abh-log-cal-title,
-html[data-abh-theme="dark"] .entry-content .abh-log-cal-item:hover a.abh-log-cal-name,
-html[data-abh-theme="dark"] .entry-content .abh-log-cal-item.is-cal-selected a.abh-log-cal-name,
-html[data-abh-theme="dark"] .entry-content a.abh-log-cal-name:hover,
-html[data-abh-theme="dark"] .entry-content a.abh-log-cal-name:focus,
-html[data-abh-theme="dark"] .entry-content a.abh-log-cal-name:active,
-html[data-abh-theme="dark"] .page .content-area a.abh-log-cal-name:hover,
-html[data-abh-theme="dark"] .page .content-area a.abh-log-cal-name:focus,
-html[data-abh-theme="dark"] .page .content-area a.abh-log-cal-name:active {
+html[data-abh-theme="dark"] .entry-content .abh-log-cal-item.is-cal-selected a.abh-log-cal-name {
   color: var(--abh-gold) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-abh-theme="dark"] .abh-log-cal-item:hover,
+  html[data-abh-theme="dark"] .page .content-area .abh-log-cal-item:hover {
+    color: var(--abh-gold) !important;
+    box-shadow: inset 0 0 0 2px var(--abh-gold);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-item:hover .abh-log-cal-name,
+  html[data-abh-theme="dark"] .abh-log-cal-item:hover a.abh-log-cal-name,
+  html[data-abh-theme="dark"] .abh-log-cal-item:hover .abh-log-cal-title,
+  html[data-abh-theme="dark"] .abh-log-cal-item:hover .abh-log-cal-item-year,
+  html[data-abh-theme="dark"] .entry-content .abh-log-cal-item:hover a.abh-log-cal-name,
+  html[data-abh-theme="dark"] .entry-content a.abh-log-cal-name:hover,
+  html[data-abh-theme="dark"] .entry-content a.abh-log-cal-name:focus,
+  html[data-abh-theme="dark"] .page .content-area a.abh-log-cal-name:hover,
+  html[data-abh-theme="dark"] .page .content-area a.abh-log-cal-name:focus {
+    color: var(--abh-gold) !important;
+  }
 }

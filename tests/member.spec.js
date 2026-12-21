@@ -1068,6 +1068,7 @@ test.describe('member', () => {
   });
 
   test('a sort pill reverses on a second click', async ({ page }) => {
+    wp('library-seed', { ABH_ROWS: 8, ABH_WATCHED: 1, ABH_SOMEDAY: 8 });
     await signIn(page, MEMBER);
     const recentViews = [
       '/library/?unwatched=1',
@@ -1078,6 +1079,9 @@ test.describe('member', () => {
     ];
     for (const url of recentViews) {
       await page.goto(url);
+      if (await page.locator('.library-sort').evaluate((el) => el.classList.contains('is-sort-off'))) {
+        continue;
+      }
       const recent = page.locator('.library-sort a[data-sort-a="recent"]');
       await revealLibrarySort(page);
       await expect(recent).toBeVisible();
@@ -1113,6 +1117,20 @@ test.describe('member', () => {
     await expect(release).toHaveText('Released ↑');
   });
 
+  test('library sort is disabled with fewer than two films', async ({ page }) => {
+    wp('library-seed', { ABH_ROWS: 1, ABH_WATCHED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/library/?watched=1');
+    await expect(page.locator('.abh-library-wrap .movie-tile')).toHaveCount(1);
+    await expect(page.locator('.library-sort')).toHaveClass(/is-sort-off/);
+    await expect(page.locator('.library-sort a.library-sort-opt').first()).toHaveAttribute('aria-disabled', 'true');
+    wp('library-seed', { ABH_ROWS: 1, ABH_WATCHED: 1 });
+    await page.goto('/library/?watched=1');
+    await expect(page.locator('.abh-library-wrap .movie-tile')).toHaveCount(2);
+    await expect(page.locator('.library-sort')).not.toHaveClass(/is-sort-off/);
+    await expect(page.locator('.library-sort a.library-sort-opt').first()).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   test('alphabetical sort ignores a leading The', async () => {
     const got = wp('title-sort');
     expect(got.error).toBeFalsy();
@@ -1134,14 +1152,14 @@ test.describe('member', () => {
       const random = page.locator('.library-sort a[data-sort="random"]');
       await revealLibrarySort(page);
       await expect(random).toBeVisible();
+      const count = await page.locator('.abh-library-grid .abh-library-tile-title').count();
+      if (count < 3 || await page.locator('.library-sort').evaluate((el) => el.classList.contains('is-sort-off'))) {
+        return;
+      }
       if (!(await random.evaluate((el) => el.classList.contains('is-current')))) {
         await clickLibrarySort(page, random);
         await expect(random).toHaveClass(/is-current/);
         await expect(page).toHaveURL(/sort=random/);
-      }
-      const count = await page.locator('.abh-library-grid .abh-library-tile-title').count();
-      if (count < 3) {
-        return;
       }
       const before = await titles();
       await expect
