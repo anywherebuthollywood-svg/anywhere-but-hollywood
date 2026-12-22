@@ -204,6 +204,10 @@ function calNav(page) {
   return page.locator('.abh-library-loop-head-cal .abh-log-cal-nav');
 }
 
+function calFilter(page) {
+  return page.locator('.abh-log-calendar .abh-log-cal-filter');
+}
+
 // The month controls are <a href> links that the calendar script upgrades into
 // in-place month swaps through one delegated handler on document, and that
 // handler is the code under test. A real click now reaches them on a phone too:
@@ -320,23 +324,21 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(nav.locator('.abh-log-cal-today')).toHaveAttribute('title', 'This month');
     await expect(nav.locator('.abh-log-cal-summary')).toHaveCount(0);
     const phone = ((page.viewportSize() || {}).width || 1280) <= 720;
-    await expect(nav.locator('.abh-log-cal-filter')).toHaveAttribute('aria-label', 'Show past schedules');
-    if (phone) {
-      await expect(nav.locator('.abh-log-cal-filter-short')).toBeVisible();
-      await expect(nav.locator('.abh-log-cal-filter-full')).toBeHidden();
-    } else {
-      await expect(nav.locator('.abh-log-cal-filter-full')).toBeVisible();
-      await expect(nav.locator('.abh-log-cal-filter-short')).toBeHidden();
-    }
+    const filter = calFilter(page);
+    await expect(nav.locator('.abh-log-cal-filter')).toHaveCount(0);
+    await expect(filter).toHaveAttribute('aria-label', 'Show past schedules');
+    await expect(filter).toHaveText('Show past schedules');
     const headingBox = await nav.locator('.abh-log-cal-heading').boundingBox();
-    const filterBox = await nav.locator('.abh-log-cal-filter').boundingBox();
+    const daysBox = await cal.locator('.abh-log-cal-days').boundingBox();
+    const filterBox = await filter.boundingBox();
+    const extrasBox = await cal.locator('.abh-log-cal-extras').boundingBox();
     const loopNavBox = await page.locator('.abh-library-loop-head-cal > .abh-library-loop-nav').boundingBox();
-    expect(headingBox && filterBox && loopNavBox).toBeTruthy();
+    expect(headingBox && daysBox && filterBox && extrasBox && loopNavBox).toBeTruthy();
+    expect(filterBox.y).toBeGreaterThan(daysBox.y + daysBox.height - 4);
+    expect(filterBox.y + filterBox.height).toBeLessThanOrEqual(extrasBox.y + 8);
     if (phone) {
       expect(loopNavBox.y + loopNavBox.height).toBeLessThanOrEqual(headingBox.y + 4);
-      expect(filterBox.y).toBeGreaterThan(headingBox.y + headingBox.height - 4);
     } else {
-      expect(Math.abs(filterBox.y - headingBox.y)).toBeLessThan(12);
       expect(Math.abs(loopNavBox.y - headingBox.y)).toBeLessThan(16);
     }
     const headBox = await page.locator('.abh-library-loop-head-cal').boundingBox();
@@ -373,26 +375,44 @@ test.describe('library calendar', { tag: '@local' }, () => {
     expect(cardChrome.filter).toMatch(/drop-shadow/);
     expect(cardChrome.gap).toBeGreaterThan(-4);
     expect(cardChrome.gap).toBeLessThan(phone ? 56 : 28);
+    if (!phone) {
+      await page.waitForFunction(() => {
+        const card = document.querySelector('.abh-log-cal-card');
+        if (!card) return false;
+        return /px\s*$/.test(getComputedStyle(card).getPropertyValue('--abh-cal-notch-start').trim());
+      });
+      const notch = await page.evaluate(() => {
+        const card = document.querySelector('.abh-log-cal-card');
+        const core = document.querySelector('.abh-library-loop-head-cal .abh-log-cal-nav-core');
+        const cs = getComputedStyle(card);
+        const cardBox = card.getBoundingClientRect();
+        const coreBox = core.getBoundingClientRect();
+        return {
+          start: parseFloat(cs.getPropertyValue('--abh-cal-notch-start')),
+          end: parseFloat(cs.getPropertyValue('--abh-cal-notch-end')),
+          coreLeft: coreBox.left - cardBox.left,
+          coreRight: coreBox.right - cardBox.left,
+          cardWidth: cardBox.width,
+        };
+      });
+      expect(notch.end).toBeGreaterThan(notch.start);
+      expect(notch.start).toBeLessThanOrEqual(notch.coreLeft + 1);
+      expect(notch.end).toBeGreaterThanOrEqual(notch.coreRight - 1);
+      expect(notch.cardWidth - notch.end).toBeGreaterThan(40);
+    }
   });
 
   test('an empty calendar shows the journal empty copy, not first-run Picks', async ({ page }) => {
     await signIn(page, MEMBER);
     const cal = await openCalendar(page);
-    const nav = calNav(page);
-    const phone = ((page.viewportSize() || {}).width || 1280) <= 720;
     await expect(page.locator('.abh-library-first-run')).toHaveCount(0);
     await expect(page.getByText('Love any of these and your personal picks will appear')).toHaveCount(0);
     await expect(page.locator('.library-search-empty')).toHaveText(
       'No watched films yet. Mark a movie watched in your journal to start the list.'
     );
     await expect(cal.locator('.abh-log-cal-day').first()).toBeVisible();
-    if (phone) {
-      await expect(nav.locator('.abh-log-cal-filter-short')).toBeVisible();
-      await expect(nav.locator('.abh-log-cal-filter-full')).toBeHidden();
-    } else {
-      await expect(nav.locator('.abh-log-cal-filter-full')).toBeVisible();
-      await expect(nav.locator('.abh-log-cal-filter-short')).toBeHidden();
-    }
+    await expect(calFilter(page)).toBeVisible();
+    await expect(calFilter(page)).toHaveText('Show past schedules');
   });
 
   test('phone chrome stacks dates under picks without overlap', async ({ page }) => {
@@ -413,16 +433,19 @@ test.describe('library calendar', { tag: '@local' }, () => {
       const navBox = r('.abh-library-loop-head-cal > .abh-library-loop-nav');
       const core = r('.abh-library-loop-head-cal .abh-log-cal-nav-core');
       const today = r('.abh-library-loop-head-cal .abh-log-cal-today');
-      const filter = r('.abh-library-loop-head-cal .abh-log-cal-filter');
+      const filter = r('.abh-log-calendar .abh-log-cal-filter');
+      const days = r('.abh-log-cal-days');
       return {
         navBottom: navBox && navBox.bottom,
         coreTop: core && core.top,
         picksOnDates: overlap(navBox, core),
         todayOnFilter: overlap(today, filter),
+        filterBelowDays: filter && days && filter.top >= days.bottom - 4,
       };
     });
     expect(boxes.picksOnDates).toBe(false);
     expect(boxes.todayOnFilter).toBe(false);
+    expect(boxes.filterBelowDays).toBe(true);
     expect(boxes.navBottom).toBeLessThanOrEqual(boxes.coreTop + 2);
     const prev = nav.locator('.abh-log-cal-prev');
     const next = nav.locator('.abh-log-cal-next');

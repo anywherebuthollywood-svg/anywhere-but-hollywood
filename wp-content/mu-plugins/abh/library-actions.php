@@ -12955,7 +12955,6 @@ function abh_conjure_dock_markup() {
 <div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="104" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Hocus Focus', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
-      <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
       <span class="abh-conjure-dock-mark" aria-hidden="true"><?php echo abh_conjure_hub_face_markup( 44, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
       <span class="abh-conjure-dock-flash" aria-hidden="true"></span>
       <span class="abh-conjure-dock-sparkles" aria-hidden="true"></span>
@@ -13213,40 +13212,18 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-dock .abh-conjure-dock-open{appearance:none;-webkit-appearance:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;margin:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;color:#141c22;font:inherit;cursor:pointer;float:none!important;outline:none!important;}
 #abh-conjure-dock .abh-conjure-dock-open:hover,#abh-conjure-dock .abh-conjure-dock-open:focus,#abh-conjure-dock .abh-conjure-dock-open:focus-visible{outline:none!important;box-shadow:none;}
 #abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-mark{outline:none;}
-#abh-conjure-dock .abh-conjure-dock-wrap{position:relative;width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);overflow:visible;border-radius:50%;}
-#abh-conjure-dock .abh-conjure-ring-mini{
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  display:block;
-  transform:rotate(-90deg);
-  pointer-events:none;
-  z-index:3;
-  overflow:visible;
-}
-#abh-conjure-dock .abh-conjure-ring-mini .abh-stack-ring-track{
-  fill:none;
-  stroke:rgba(244,193,90,.28);
-  stroke-width:2;
-  vector-effect:non-scaling-stroke;
-}
-#abh-conjure-dock .abh-conjure-ring-mini .abh-stack-ring-fill{
-  fill:none;
-  stroke:#F4C15A;
-  stroke-width:2;
-  stroke-linecap:round;
-  vector-effect:non-scaling-stroke;
-  filter:none;
-}
-#abh-conjure-dock .abh-conjure-dock-mark,.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:8px;z-index:2;display:flex;align-items:center;justify-content:center;width:auto!important;height:auto!important;min-width:0;min-height:0;max-width:none;max-height:none;flex:none!important;box-sizing:border-box;overflow:hidden;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;transition:transform .2s,box-shadow .2s,opacity .25s,filter .25s;}
+#abh-conjure-dock .abh-conjure-dock-wrap{position:relative;width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);overflow:visible;border-radius:50%;box-sizing:border-box;border:1.5px solid #667788;}
+#abh-conjure-dock .abh-conjure-ring-mini{display:none!important;}
+#abh-conjure-dock .abh-conjure-dock-mark,.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;width:auto!important;height:auto!important;min-width:0;min-height:0;max-width:none;max-height:none;flex:none!important;box-sizing:border-box;overflow:hidden;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;transition:transform .2s,box-shadow .2s,opacity .25s,filter .25s;}
 <?php echo function_exists( 'abh_conjure_aperture_css' ) ? abh_conjure_aperture_css() : ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' ); ?>
 .abh-conjure-bolt{display:none!important;}
 .abh-conjure-bolt svg{display:block;width:100%;height:100%;}
 .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}
 #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}
-#abh-conjure-dock .abh-conjure-dock-open:hover .abh-conjure-dock-mark{transform:scale(1.06);}
-#abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-mark{box-shadow:0 0 0 2px #F4C15A,0 0 0 5px -webkit-focus-ring-color,0 0 0 5px #4d90fe;}
+#abh-conjure-dock .abh-conjure-dock-open:hover .abh-conjure-dock-wrap,
+#abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-wrap{
+  border-color:#F4C15A;
+}
 #abh-conjure-dock.is-held .abh-conjure-dock-mark{box-shadow:none;}
 #abh-conjure-dock.is-locked .abh-conjure-dock-mark{opacity:.45;filter:grayscale(.35);}
 #abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;z-index:2;}

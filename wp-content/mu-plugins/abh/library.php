@@ -1327,30 +1327,8 @@ function abh_loop_nav_markup( $args = array() ) {
 			$signout = '<a class="nav-mystuff-signout" href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Sign out', 'abh' ) . '</a>';
 		}
 	}
-	$personal_on = $is( 'someday' ) || $is( 'saw' ) || $is( 'services' ) || $is( 'calendar' ) || $is( 'pinboard' ) || $is_journal || $on_collection || $on_missing || $on_profile;
-	if ( $show_mystuff ) {
-		$summary = esc_html__( 'My Stuff', 'abh' );
-		if ( $due_count > 0 ) {
-			$summary .= '<span class="nav-mystuff-alert">' . esc_html( $due_count > 9 ? '9+' : (string) $due_count ) . '</span>';
-		}
-		$html .= '<details class="nav-mystuff' . ( $personal_on ? ' is-current' : '' ) . ( $due_count > 0 ? ' has-due' : '' ) . '">';
-		$html .= '<summary class="nav-mystuff-toggle">' . $summary . '</summary>';
-		$html .= '<span class="nav-mystuff-panel">';
-		$html .= $who;
-		$html .= '<span class="nav-personal">';
-		$html .= $item( 'abh-loop-nav-someday', $someday, __( 'Someday Stack', 'abh' ), $is( 'someday' ), '', true, __( 'Someday', 'abh' ), $someday_n, 'is-gold' );
-		$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ), '', true, '', $saw_n, 'is-muted' );
-		$svc   = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
-		$svc_n = ( ! $guest && function_exists( 'abh_member_stream_svc_ids' ) ) ? count( abh_member_stream_svc_ids() ) : 0;
-		$html .= $item( 'abh-loop-nav-services', $svc, __( 'Streaming services', 'abh' ), $is( 'services' ), '', true, __( 'Services', 'abh' ), $svc_n );
-		$cal_n = isset( $counts['calendar'] ) ? (int) $counts['calendar'] : 0;
-		$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true, '', $cal_n );
-		$html .= $item( 'abh-loop-nav-pinboard', $pin, __( 'Pinboard', 'abh' ), $is( 'pinboard' ), '', true );
-		$html .= '</span>';
-		$html .= $account;
-		$html .= $admin_html;
-		$html .= $signout;
-		$html .= '</span></details>';
+	if ( $show_mystuff && function_exists( 'abh_header_my_stuff_markup' ) ) {
+		$html .= abh_header_my_stuff_markup();
 	}
 	$html .= '</nav>';
 	return $html;
@@ -1422,7 +1400,7 @@ function abh_library_loop_head_css() {
 		. '.abh-loop-nav-scroll{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;width:100%;gap:0;}'
 		. $nav . '{flex-direction:column;align-items:stretch!important;gap:0;}'
 		. $nav . ' .nav-editorial,' . $nav . ' .nav-personal{display:flex;align-items:center;flex-wrap:wrap;gap:20px 24px;width:100%;box-sizing:border-box;}'
-		. $nav . ' .nav-editorial{padding:8px 0;background:rgba(244,193,90,.03);border-bottom:1px solid rgba(244,193,90,.1);}'
+		. $nav . ' .nav-editorial{padding:8px 0;background:transparent;border-bottom:1px solid #1a2332;}'
 		. $nav . ' .nav-personal{padding:8px 0;border-bottom:1px solid #1a2332;}'
 		. $nav . ' .nav-divider{display:none;width:1px;height:16px;background:#2a3a4a;flex-shrink:0;}'
 		. $nav . ' .nav-editorial a,' . $nav . ' .nav-editorial a:link,' . $nav . ' .nav-editorial a:visited,' . $nav . ' .nav-editorial .abh-loop-nav-picks{color:#7a8f9e!important;font-size:12px;font-weight:400;border-bottom-width:1.5px;}'
@@ -1446,11 +1424,21 @@ function abh_library_loop_head_css() {
 		. '}'
 		// One bar: editorial links on the left, My Stuff on the right. The old
 		// personal row lives inside that menu.
-		. $nav . '{flex-direction:row;align-items:center!important;justify-content:flex-start;gap:16px;width:100%;overflow:visible;padding:8px 0;background:rgba(244,193,90,.03);border-bottom:1px solid rgba(244,193,90,.1);}'
+		. $nav . '{flex-direction:row;align-items:center!important;justify-content:flex-start;gap:16px;width:100%;overflow:visible;padding:8px 0;background:transparent;border-bottom:1px solid #1a2332;}'
 		. $nav . ' .abh-loop-nav-scroll{flex-direction:row;flex:1 1 auto;align-items:center;width:auto;min-width:0;gap:20px 24px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
 		. $nav . ' .abh-loop-nav-scroll::-webkit-scrollbar{display:none;}'
 		. $nav . ' .nav-editorial{flex:0 1 auto;width:auto;padding:0;background:transparent;border-bottom:0;}'
 		. $nav . ' .nav-divider{display:none;}'
+		. $nav . ' .abh-my-stuff-slot{position:relative;z-index:12;flex:0 0 auto;margin-left:auto;}'
+		. $nav . ' .abh-my-stuff>summary{display:inline-flex;align-items:center;gap:8px;margin:0;padding:7px 12px 7px 14px;border:0;border-radius:999px;background:#F4C15A;color:#182533;font-size:13px;font-weight:700;line-height:1;letter-spacing:.01em;white-space:nowrap;list-style:none;cursor:pointer;box-shadow:0 0 0 1px rgba(244,193,90,.4);}'
+		. $nav . ' .abh-my-stuff>summary::-webkit-details-marker{display:none;}'
+		. $nav . ' .abh-my-stuff>summary::after{content:"";width:6px;height:6px;margin:0 1px 3px 0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);}'
+		. $nav . ' .abh-my-stuff>summary:hover,' . $nav . ' .abh-my-stuff>summary:focus-visible{background:#FFE08A;color:#182533;outline:none;}'
+		. $nav . ' .abh-my-stuff[open]>summary{background:#182533;color:#F4C15A;box-shadow:inset 0 0 0 1.5px #F4C15A;}'
+		. $nav . ' .abh-my-stuff[open]>summary::after{margin:3px 1px 0 0;transform:rotate(225deg);}'
+		. $nav . ' .abh-my-stuff-menu a,' . $nav . ' .abh-my-stuff-menu a:link,' . $nav . ' .abh-my-stuff-menu a:visited{display:block!important;height:auto;padding:8px 14px!important;border:0!important;border-bottom:0!important;border-radius:0!important;background:transparent!important;color:#e8eff4!important;font-size:12px!important;font-weight:500!important;line-height:1.2;}'
+		. $nav . ' .abh-my-stuff-menu a:hover,' . $nav . ' .abh-my-stuff-menu a:focus-visible{color:#F4C15A!important;background:transparent!important;}'
+		. $nav . ' .abh-my-stuff-menu a[aria-current="page"],' . $nav . ' .abh-my-stuff-menu a[aria-current="page"]:link,' . $nav . ' .abh-my-stuff-menu a[aria-current="page"]:visited,' . $nav . ' .abh-my-stuff-menu a[aria-current="page"]:hover{background:#F4C15A!important;color:#182533!important;}'
 		. $nav . ' .nav-mystuff{position:relative;flex:0 0 auto;margin-left:auto;}'
 		. $nav . ' .nav-mystuff>summary{display:inline-flex;align-items:center;gap:8px;margin:0;padding:7px 12px 7px 14px;border:0;border-radius:999px;background:#F4C15A;color:#182533;font-size:13px;font-weight:700;line-height:1;letter-spacing:.01em;white-space:nowrap;list-style:none;cursor:pointer;box-shadow:0 0 0 1px rgba(244,193,90,.4);}'
 		. $nav . ' .nav-mystuff>summary::-webkit-details-marker{display:none;}'
@@ -1482,15 +1470,12 @@ function abh_library_loop_head_css() {
 		. '.abh-library-loop-head:has(.nav-mystuff[open]){position:relative;z-index:6;}'
 		. '.abh-library-loop-head-cal{--abh-cal-bump:3.15rem;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px 16px;margin-bottom:0;padding:4px 16px 0;background:transparent;border:0;position:relative;z-index:2;}'
 		. '.abh-library-loop-head-cal + .abh-library-wrap{margin-top:0;}'
-		. '.abh-library-loop-head-cal > .abh-library-loop-nav{grid-column:1;grid-row:1;z-index:1;width:auto;max-width:100%;min-width:0;overflow:hidden;padding:0!important;background:transparent!important;border-bottom:0;}'
+		. '.abh-library-loop-head-cal > .abh-library-loop-nav{grid-column:1;grid-row:1;z-index:1;width:100%;max-width:100%;min-width:0;overflow:visible;padding:0!important;background:transparent!important;border-bottom:0;}'
 		. '.abh-library-loop-head-cal > .abh-library-loop-nav .nav-editorial{background:transparent;border-bottom:0;}'
-		. '.abh-library-loop-head-cal > .abh-library-loop-nav .nav-mystuff{margin-left:12px;}'
+		. '.abh-library-loop-head-cal > .abh-library-loop-nav .abh-my-stuff-slot,.abh-library-loop-head-cal > .abh-library-loop-nav .nav-mystuff{margin-left:auto;z-index:3;pointer-events:auto;}'
 		. '.abh-library-loop-head-cal > .abh-log-cal-year-form{grid-column:1/-1;grid-row:1;z-index:2;width:100%;margin:0;padding:0;pointer-events:none;}'
 		. '.abh-library-loop-head-cal .abh-log-cal-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px 16px;margin:0;padding:8px 0 10px;pointer-events:none;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-nav-core{grid-column:2;display:grid;grid-template-columns:28px auto 28px;align-items:center;justify-items:center;column-gap:10px;pointer-events:auto;position:relative;z-index:1;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-nav-tools{grid-column:3;display:flex;align-items:center;gap:14px;margin:0;justify-self:end;white-space:nowrap;pointer-events:auto;position:relative;z-index:1;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-filter{margin:0;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-filter-short{display:none;}'
+		. '.abh-library-loop-head-cal .abh-log-cal-nav-core{grid-column:2;display:grid;grid-template-columns:28px auto 28px auto;align-items:center;justify-items:center;column-gap:10px;pointer-events:auto;position:relative;z-index:1;}'
 		. '.abh-library-loop-head-cal .abh-log-cal-heading{font-size:12px;font-weight:500;color:#7a8f9e;gap:.7rem;align-items:baseline;justify-content:center;flex:0 0 auto;min-width:0;width:auto;}'
 		. '.abh-library-loop-head-cal .abh-log-cal-month-wrap,.abh-library-loop-head-cal .abh-log-cal-year-wrap{position:relative;display:inline-flex;align-items:center;gap:.28rem;color:#7a8f9e;border-bottom:1.5px solid transparent;}'
 		. '.abh-library-loop-head-cal .abh-log-cal-month-face,.abh-library-loop-head-cal .abh-log-cal-year-face{color:inherit;font-size:12px;font-weight:500;line-height:1.2;pointer-events:none;}'
@@ -1506,11 +1491,9 @@ function abh_library_loop_head_css() {
 		. '.abh-library-loop-head-cal .abh-log-cal-today{height:auto;padding:0;border:0;border-bottom:1.5px solid transparent;border-radius:0;background:transparent;color:#7a8f9e;font-size:12px;font-weight:400;line-height:1.2;cursor:pointer;}'
 		. '.abh-library-loop-head-cal a.abh-log-cal-today:hover,.abh-library-loop-head-cal a.abh-log-cal-today:focus,.abh-library-loop-head-cal a.abh-log-cal-today.is-current:hover,.abh-library-loop-head-cal a.abh-log-cal-today.is-current:focus{background:transparent;border-bottom-color:#F4C15A;color:#F4C15A;}'
 		. '.abh-library-loop-head-cal .abh-log-cal-today.is-current{background:transparent;border-bottom-color:#F4C15A;color:#F4C15A;font-weight:500;cursor:pointer;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-filter{font-size:12px;font-weight:400;color:#7a8f9e;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-filter::before{width:12px;height:12px;margin-right:6px;}'
-		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-today,.entry-content .abh-library-loop-head-cal a.abh-log-cal-filter{background:transparent!important;border-color:transparent!important;color:#7a8f9e!important;text-decoration:none;}'
+		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-today{background:transparent!important;border-color:transparent!important;color:#7a8f9e!important;text-decoration:none;}'
 		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next{background:transparent!important;border-color:transparent!important;color:#c3d2dc!important;font-size:22px;font-weight:700;text-decoration:none;}'
-		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today.is-current,.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-filter:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-filter:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-filter.is-on{color:#F4C15A!important;}'
+		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today.is-current,.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next:focus{color:#F4C15A!important;}'
 		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today.is-current{border-bottom:1.5px solid #F4C15A!important;cursor:pointer;}'
 		. '@media (max-width:768px){.abh-library-loop-head-cal .abh-log-cal-month-full{display:none;}.abh-library-loop-head-cal .abh-log-cal-month-short{display:inline-block;}}'
 		. '@media (max-width:720px){'
@@ -1519,7 +1502,7 @@ function abh_library_loop_head_css() {
 		. '.abh-library-loop-head-cal > .abh-log-cal-year-form{grid-column:1;grid-row:2;z-index:2;width:100%;}'
 		. '.abh-library-loop-head-cal > .abh-log-cal-year-form .abh-log-cal-nav{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:6px 0 2px;width:100%;}'
 		. '.abh-library-loop-head-cal > .abh-log-cal-year-form .abh-log-cal-nav-core{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;justify-items:center;column-gap:4px;width:100%;}'
-		. '.abh-library-loop-head-cal > .abh-log-cal-year-form .abh-log-cal-nav-tools{display:flex;justify-content:center;gap:28px;padding:2px 0 4px;}'
+		. '.abh-library-loop-head-cal > .abh-log-cal-year-form .abh-log-cal-today{grid-column:1/-1;justify-self:center;padding:4px 0 0;}'
 		. '.abh-library-loop-head-cal > .abh-log-cal-year-form .abh-log-cal-month-full{display:inline-block;min-width:9ch;width:9ch;text-align:center;}'
 		. '.abh-library-loop-head-cal > .abh-log-cal-year-form .abh-log-cal-month-short{display:none;}'
 		. '.abh-library-loop-head-cal .abh-log-cal-heading{gap:.85rem;width:100%;justify-content:center;font-size:15px;font-weight:500;color:#c3d2dc;}'
@@ -1529,10 +1512,6 @@ function abh_library_loop_head_css() {
 		. '.abh-library-loop-head-cal .abh-log-cal-caret{width:9px;height:6px;margin-top:.1em;opacity:.75;}'
 		. '.abh-library-loop-head-cal .abh-log-cal-prev,.abh-library-loop-head-cal .abh-log-cal-next{width:44px;height:44px;min-width:44px;font-size:26px;}'
 		. '.abh-library-loop-head-cal .abh-log-cal-today{font-size:11px;font-weight:500;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-filter{font-size:11px;font-weight:500;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-filter-full{display:none;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-filter-short{display:inline;}'
-		. '.abh-library-loop-head-cal .abh-log-cal-filter::before{width:11px;height:11px;margin-right:5px;}'
 		. '}';
 }
 }
@@ -2263,6 +2242,10 @@ function abh_library_action_icon( $kind ) {
 	// Calendar: add a watch date.
 	if ( $kind === 'calendar' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><rect x="4.2" y="5.8" width="15.6" height="14.2" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.8v4.2M16 3.8v4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M4.2 10.2h15.6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
+	}
+	if ( $kind === 'pinboard' || $kind === 'pin' ) {
+		$pin_url = plugins_url( 'collage-pin-solid.png', __DIR__ . '/library.php' );
+		return '<span class="' . $cls . ' abh-pinboard-glyph" aria-hidden="true" style="-webkit-mask-image:url(' . esc_url( $pin_url ) . ');mask-image:url(' . esc_url( $pin_url ) . ');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;background-color:currentColor;"></span>';
 	}
 	// Note page: add a journal note.
 	if ( $kind === 'note' ) {
@@ -6494,17 +6477,24 @@ function abh_library_log_cal_nav_markup( $month ) {
 	$html .= '</h2>';
 	$max_month = function_exists( 'abh_library_calendar_max_month' ) ? abh_library_calendar_max_month( get_current_user_id(), $show_past ) : $now_month;
 	$html .= '<a class="abh-log-cal-next' . ( $next <= $max_month ? '' : ' is-disabled' ) . '" href="' . esc_url( abh_library_calendar_month_url( $next ) ) . '"><span aria-hidden="true">›</span><span class="screen-reader-text">Next month</span></a>';
+	$html .= '<a class="abh-log-cal-today' . ( $month === $now_month ? ' is-current' : '' ) . '" href="' . esc_url( abh_library_calendar_month_url( $now_month ) ) . '" title="' . esc_attr__( 'This month', 'abh' ) . '">Today</a>';
 	$html .= '</div>';
-	$past_on_url  = function_exists( 'abh_library_calendar_month_url' ) ? abh_library_calendar_month_url( $month, array( 'past' => true ) ) : add_query_arg( 'past', '1' );
-	$past_off_url = function_exists( 'abh_library_calendar_month_url' ) ? abh_library_calendar_month_url( $month, array( 'past' => false ) ) : remove_query_arg( 'past' );
-	$past_label   = __( 'Show past schedules', 'abh' );
-	$html        .= '<div class="abh-log-cal-nav-tools">';
-	$html        .= '<a class="abh-log-cal-today' . ( $month === $now_month ? ' is-current' : '' ) . '" href="' . esc_url( abh_library_calendar_month_url( $now_month ) ) . '" title="' . esc_attr__( 'This month', 'abh' ) . '">Today</a>';
-	$html        .= '<a class="abh-log-cal-filter' . ( $show_past ? ' is-on' : '' ) . '" href="' . esc_url( $show_past ? $past_off_url : $past_on_url ) . '" role="switch" aria-checked="' . ( $show_past ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $past_label ) . '"><span class="abh-log-cal-filter-full">' . esc_html( $past_label ) . '</span><span class="abh-log-cal-filter-short">Show past schedules</span></a>';
-	$html        .= '</div>';
 	$html .= '</div>';
 	$html .= '<noscript><button type="submit" class="abh-log-cal-year-go">Show year</button></noscript>';
 	$html .= '</form>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_library_calendar_past_filter_markup' ) ) {
+function abh_library_calendar_past_filter_markup( $month ) {
+	$show_past    = function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules();
+	$past_on_url  = function_exists( 'abh_library_calendar_month_url' ) ? abh_library_calendar_month_url( $month, array( 'past' => true ) ) : add_query_arg( 'past', '1' );
+	$past_off_url = function_exists( 'abh_library_calendar_month_url' ) ? abh_library_calendar_month_url( $month, array( 'past' => false ) ) : remove_query_arg( 'past' );
+	$past_label   = __( 'Show past schedules', 'abh' );
+	$html         = '<div class="abh-log-cal-foot">';
+	$html        .= '<a class="abh-log-cal-filter' . ( $show_past ? ' is-on' : '' ) . '" href="' . esc_url( $show_past ? $past_off_url : $past_on_url ) . '" role="switch" aria-checked="' . ( $show_past ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $past_label ) . '">' . esc_html( $past_label ) . '</a>';
+	$html        .= '</div>';
 	return $html;
 }
 }
@@ -7016,7 +7006,9 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		}
 		$html .= '</div>';
 	}
-	$html .= '</div></div></div>';
+	$html .= '</div>';
+	$html .= abh_library_calendar_past_filter_markup( $month );
+	$html .= '</div></div>';
 	$html .= '<div class="abh-log-cal-agenda" hidden></div>';
 	$html .= '<div class="abh-log-cal-assign" hidden>';
 	$html .= '<div class="abh-log-cal-assign-label"><span class="abh-log-cal-assign-count">0</span> films selected</div>';
@@ -7680,7 +7672,7 @@ add_action(
 			return;
 		}
 		$css  = 'body:not(.library-entry) #page,body:not(.library-entry) #page.site{margin-top:0!important;}';
-		$css .= 'body:not(.library-entry) #primary,body:not(.library-entry) #primary.content-area{margin-top:0!important;padding-top:18px!important;}';
+		$css .= 'body:not(.library-entry) #primary,body:not(.library-entry) #primary.content-area{margin-top:20px!important;padding-top:18px!important;}';
 		$css .= 'body:not(.library-entry) .entry-content,body:not(.library-entry) article{margin-top:0;padding-top:0;}';
 		$css .= '.abh-loop-nav,.abh-library-loop-nav{display:flex!important;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:.45rem 1.15rem;width:100%;margin:0 0 .85rem;padding:0;list-style:none;}';
 		$css .= function_exists( 'abh_loop_nav_cluster_css' ) ? abh_loop_nav_cluster_css() : '';
@@ -8018,19 +8010,19 @@ add_action(
 		$css .= '.abh-log-cal-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .95rem;margin:0;padding:0;font-size:.82rem;font-weight:700;color:#5c6f7c;line-height:1.2;}';
 		$css .= '.abh-log-cal-stat{white-space:nowrap;}';
 		$css .= '.abh-log-cal-stat.is-quiet{visibility:hidden;}';
-		$css .= '.abh-log-cal-nav-tools{display:flex;align-items:center;gap:14px;min-width:0;grid-column:3;justify-self:end;}';
-		$css .= '.abh-log-cal-filter-short{display:none;}';
-		$css .= '.abh-log-cal-filter{display:inline-flex;align-items:center;margin:0;padding:0;border:0;background:transparent;color:#5c6f7c;font-size:.82rem;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer;}';
+		$css .= '.abh-log-cal-foot{display:flex;align-items:center;justify-content:flex-end;margin:.55rem 0 0;padding:0 2px;min-width:0;}';
+		$css .= '.abh-log-cal-filter{display:inline-flex;align-items:center;margin:0;padding:0;border:0;background:transparent;color:#7a8f9e;font-size:12px;font-weight:400;line-height:1.2;text-decoration:none;cursor:pointer;}';
 		$css .= '.abh-log-cal-filter:hover,.abh-log-cal-filter:focus{color:#F4C15A;outline:none;}';
 		$css .= '.abh-log-cal-filter.is-on{color:#F4C15A;}';
-		$css .= '.abh-log-cal-filter::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:1.5px solid currentColor;border-radius:3px;background:transparent;box-sizing:border-box;flex:0 0 auto;}';
+		$css .= '.abh-log-cal-filter::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;border:1.5px solid currentColor;border-radius:3px;background:transparent;box-sizing:border-box;flex:0 0 auto;}';
 		$css .= '.abh-log-cal-filter.is-on::before{background:#F4C15A;border-color:#F4C15A;box-shadow:inset 0 0 0 2px #fff;}';
+		$css .= '.entry-content .abh-log-cal-foot a.abh-log-cal-filter{background:transparent!important;border-color:transparent!important;color:#7a8f9e!important;text-decoration:none;}';
+		$css .= '.entry-content .abh-log-cal-foot a.abh-log-cal-filter:hover,.entry-content .abh-log-cal-foot a.abh-log-cal-filter:focus,.entry-content .abh-log-cal-foot a.abh-log-cal-filter.is-on{color:#F4C15A!important;}';
 		$css .= '.abh-library-viewings-mode{min-width:0;max-width:100%;overflow:visible;margin-top:0;padding-top:0;}';
 		$css .= '.abh-log-cal-wd-short{display:none;}';
 		$css .= '.abh-log-cal-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px 12px;margin:0 0 12px;}';
 		$css .= '.abh-log-cal-nav-core{display:flex;align-items:baseline;justify-content:center;gap:8px;min-width:0;grid-column:2;}';
 		$css .= '.abh-log-cal-nav .abh-log-cal-summary{min-width:0;grid-column:1;}';
-		$css .= '.abh-log-cal-nav .abh-log-cal-filter{justify-self:end;min-width:0;grid-column:3;}';
 		$css .= '.abh-log-cal-heading{margin:0;flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;font-size:1.15rem;font-weight:700;color:#2A4657;line-height:1.2;}';
 		$css .= '.abh-log-cal-month{display:inline-block;}';
 		$css .= '.abh-log-cal-month-full{display:inline;}.abh-log-cal-month-short{display:none;}';
@@ -8098,31 +8090,37 @@ add_action(
 		$css .= '.abh-log-cal-ghost-n{position:absolute;top:-.45rem;right:-.45rem;min-width:1.15rem;height:1.15rem;padding:0 .28rem;border-radius:999px;background:#F4C15A;color:#1a2a35;font-size:.68rem;font-weight:800;line-height:1.15rem;text-align:center;}';
 		$css .= '.abh-log-cal-bucket[data-kind="year"],.abh-log-cal-bucket[data-kind="month"],.abh-log-cal-bucket[data-kind="undated"]{min-height:0;padding:.85rem .95rem .75rem;border:1px solid #dbe4ea;border-radius:14px;background:#f6f8fa;box-sizing:border-box;transition:background-color .12s ease,box-shadow .12s ease;}';
 		$css .= '.abh-log-cal-bucket[data-kind="year"],.abh-log-cal-bucket[data-kind="month"]{margin:0;}';
-		$css .= '.abh-log-cal-card{--abh-cal-bump:3.15rem;--abh-cal-r:14px;--abh-cal-notch:calc(50% - 9.4rem);--abh-cal-clip:polygon('
-		. 'calc(var(--abh-cal-notch) + var(--abh-cal-r)) 0,'
-		. 'calc(var(--abh-cal-notch) + var(--abh-cal-r) * 0.293) calc(var(--abh-cal-r) * 0.293),'
-		. 'var(--abh-cal-notch) var(--abh-cal-r),'
-		. 'var(--abh-cal-notch) calc(var(--abh-cal-bump) - var(--abh-cal-r)),'
-		. 'calc(var(--abh-cal-notch) - var(--abh-cal-r) * 0.293) calc(var(--abh-cal-bump) - var(--abh-cal-r) * 0.293),'
-		. 'calc(var(--abh-cal-notch) - var(--abh-cal-r)) var(--abh-cal-bump),'
-		. 'var(--abh-cal-r) var(--abh-cal-bump),'
-		. 'calc(var(--abh-cal-r) * 0.293) calc(var(--abh-cal-bump) + var(--abh-cal-r) * 0.293),'
-		. '0 calc(var(--abh-cal-bump) + var(--abh-cal-r)),'
-		. '0 calc(100% - var(--abh-cal-r)),'
-		. 'calc(var(--abh-cal-r) * 0.293) calc(100% - var(--abh-cal-r) * 0.293),'
-		. 'var(--abh-cal-r) 100%,'
-		. 'calc(100% - var(--abh-cal-r)) 100%,'
-		. 'calc(100% - var(--abh-cal-r) * 0.293) calc(100% - var(--abh-cal-r) * 0.293),'
+		$css .= '.abh-log-cal-card{--abh-cal-bump:3.15rem;--abh-cal-r:14px;--abh-cal-notch-start:calc(50% - 10rem);--abh-cal-notch-end:calc(50% + 10rem);--abh-cal-clip:polygon('
+		. 'calc(var(--abh-cal-notch-start) + var(--abh-cal-r)) 0,'
+		. 'calc(var(--abh-cal-notch-end) - var(--abh-cal-r)) 0,'
+		. 'calc(var(--abh-cal-notch-end) - var(--abh-cal-r) * 0.293) calc(var(--abh-cal-r) * 0.293),'
+		. 'var(--abh-cal-notch-end) var(--abh-cal-r),'
+		. 'var(--abh-cal-notch-end) calc(var(--abh-cal-bump) - var(--abh-cal-r)),'
+		. 'calc(var(--abh-cal-notch-end) + var(--abh-cal-r) * 0.293) calc(var(--abh-cal-bump) - var(--abh-cal-r) * 0.293),'
+		. 'calc(var(--abh-cal-notch-end) + var(--abh-cal-r)) var(--abh-cal-bump),'
+		. 'calc(100% - var(--abh-cal-r)) var(--abh-cal-bump),'
+		. 'calc(100% - var(--abh-cal-r) * 0.293) calc(var(--abh-cal-bump) + var(--abh-cal-r) * 0.293),'
+		. '100% calc(var(--abh-cal-bump) + var(--abh-cal-r)),'
 		. '100% calc(100% - var(--abh-cal-r)),'
-		. '100% var(--abh-cal-r),'
-		. 'calc(100% - var(--abh-cal-r) * 0.293) calc(var(--abh-cal-r) * 0.293),'
-		. 'calc(100% - var(--abh-cal-r)) 0'
+		. 'calc(100% - var(--abh-cal-r) * 0.293) calc(100% - var(--abh-cal-r) * 0.293),'
+		. 'calc(100% - var(--abh-cal-r)) 100%,'
+		. 'var(--abh-cal-r) 100%,'
+		. 'calc(var(--abh-cal-r) * 0.293) calc(100% - var(--abh-cal-r) * 0.293),'
+		. '0 calc(100% - var(--abh-cal-r)),'
+		. '0 calc(var(--abh-cal-bump) + var(--abh-cal-r)),'
+		. 'calc(var(--abh-cal-r) * 0.293) calc(var(--abh-cal-bump) + var(--abh-cal-r) * 0.293),'
+		. 'var(--abh-cal-r) var(--abh-cal-bump),'
+		. 'calc(var(--abh-cal-notch-start) - var(--abh-cal-r)) var(--abh-cal-bump),'
+		. 'calc(var(--abh-cal-notch-start) - var(--abh-cal-r) * 0.293) calc(var(--abh-cal-bump) - var(--abh-cal-r) * 0.293),'
+		. 'var(--abh-cal-notch-start) calc(var(--abh-cal-bump) - var(--abh-cal-r)),'
+		. 'var(--abh-cal-notch-start) var(--abh-cal-r),'
+		. 'calc(var(--abh-cal-notch-start) + var(--abh-cal-r) * 0.293) calc(var(--abh-cal-r) * 0.293)'
 		. ');position:relative;z-index:0;margin:calc(-1 * var(--abh-cal-bump)) 0 0;overflow:visible;}'
 		. '.abh-library-loop-head-cal + .abh-library-wrap .abh-log-cal-card,.abh-library-viewings-mode .abh-log-cal-card{margin-top:calc(-1 * var(--abh-cal-bump));}'
 		. '.abh-log-cal-card-stroke{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 0 #dbe4ea) drop-shadow(0 -1px 0 #dbe4ea) drop-shadow(1px 0 0 #dbe4ea) drop-shadow(-1px 0 0 #dbe4ea);}'
 		. '.abh-log-cal-card-edge{position:absolute;inset:0;background:#f6f8fa;clip-path:var(--abh-cal-clip);}'
 		. '.abh-log-cal-bucket[data-kind="cal"]{position:relative;z-index:1;margin:0;padding:calc(var(--abh-cal-bump) + .35rem) .95rem .75rem;border:0;border-radius:14px;background:transparent;box-sizing:border-box;clip-path:var(--abh-cal-clip);}'
-		. '@media (max-width:720px){.abh-log-cal-card{--abh-cal-bump:3.6rem;--abh-cal-clip:inset(0 round 14px);}.abh-log-cal-bucket[data-kind="cal"]{padding-left:.7rem;padding-right:.7rem;padding-bottom:.55rem;}.abh-library-loop-head-cal .abh-log-cal-nav-tools{justify-self:center;}.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next{font-size:26px!important;width:44px;min-width:44px;height:44px;}}';
+		. '@media (max-width:720px){.abh-log-cal-card{--abh-cal-bump:3.6rem;--abh-cal-clip:inset(0 round 14px);}.abh-log-cal-bucket[data-kind="cal"]{padding-left:.7rem;padding-right:.7rem;padding-bottom:.55rem;}.abh-log-cal-foot{justify-content:center;margin-top:.4rem;}.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next{font-size:26px!important;width:44px;min-width:44px;height:44px;}}';
 		$css .= '.abh-log-cal-month-films{min-height:2.6rem;}';
 		$css .= '.abh-log-cal-bucket[data-kind="month"].is-cal-empty{padding-top:.55rem;padding-bottom:.55rem;}';
 		$css .= '.abh-log-cal-bucket[data-kind="month"].is-cal-empty .abh-log-cal-bucket-head{margin-bottom:0;}';
@@ -8202,9 +8200,10 @@ add_action(
 		$css .= '.abh-log-cal-heading{font-size:.95rem;gap:.35rem;min-width:0;}';
 		$css .= '.abh-log-cal-prev,.abh-log-cal-next{width:32px;height:32px;flex:0 0 auto;}';
 		$css .= '.abh-log-cal-today{height:32px;padding:0 .65rem;font-size:.75rem;}';
-		$css .= '.abh-log-cal-nav .abh-log-cal-summary,.abh-log-cal-nav .abh-log-cal-filter{font-size:.72rem;}';
+		$css .= '.abh-log-cal-nav .abh-log-cal-summary{font-size:.72rem;}';
 		$css .= '.abh-log-cal-summary{font-size:.75rem;gap:.25rem .75rem;}';
-		$css .= '.abh-log-cal-filter{font-size:.75rem;}';
+		$css .= '.abh-log-cal-filter{font-size:11px;font-weight:500;}';
+		$css .= '.abh-log-cal-filter::before{width:11px;height:11px;margin-right:5px;}';
 		$css .= '#abh-log-cal-year{height:32px;line-height:30px;font-size:.85rem;padding:0 1.6rem 0 .55rem;}';
 		$css .= '.abh-log-cal-year-go{height:32px;line-height:30px;font-size:.75rem;padding:0 .65rem;margin:0 0 8px;}';
 		$css .= '.abh-log-cal-wd-full{display:none;}';
@@ -8524,7 +8523,7 @@ add_action(
 		$css .= '.abh-log-cal-item.is-cal-selected{color:#F4C15A!important;box-shadow:inset 0 0 0 2px #F4C15A;}';
 		$css .= '.abh-log-cal-item.is-cal-selected .abh-log-cal-name,.abh-log-cal-item.is-cal-selected a.abh-log-cal-name,.abh-log-cal-item.is-cal-selected .abh-log-cal-title{color:#F4C15A!important;}';
 		$css .= '@media (hover:hover) and (pointer:fine){.abh-log-cal-item:hover{color:#F4C15A!important;box-shadow:inset 0 0 0 2px #F4C15A;}.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-item:hover a.abh-log-cal-name,.abh-log-cal-item:hover .abh-log-cal-title,.abh-log-cal-item:hover .abh-log-cal-item-year{color:#F4C15A!important;}}';
-		wp_register_style( 'abh-library', false, array(), '7.43' );
+		wp_register_style( 'abh-library', false, array(), '7.53' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -10984,7 +10983,27 @@ document.addEventListener("DOMContentLoaded", function () {
       calPaintSelected();
       calPaintAssignBar();
       calSyncSummary();
+      calSyncNotch();
       replaceUrl(month);
+    }
+    function calSyncNotch() {
+      var card = cal.querySelector(".abh-log-cal-card");
+      var core = document.querySelector(".abh-library-loop-head-cal .abh-log-cal-nav-core");
+      if (!card || !core) return;
+      if (window.matchMedia && window.matchMedia("(max-width:720px)").matches) {
+        card.style.removeProperty("--abh-cal-notch-start");
+        card.style.removeProperty("--abh-cal-notch-end");
+        return;
+      }
+      var cardBox = card.getBoundingClientRect();
+      var coreBox = core.getBoundingClientRect();
+      if (!cardBox.width) return;
+      var pad = 14;
+      var start = Math.max(0, coreBox.left - cardBox.left - pad);
+      var end = Math.min(cardBox.width, coreBox.right - cardBox.left + pad);
+      if (!(end - start > 64)) return;
+      card.style.setProperty("--abh-cal-notch-start", Math.round(start) + "px");
+      card.style.setProperty("--abh-cal-notch-end", Math.round(end) + "px");
     }
     function calSyncSummary() {
       var past = document.querySelector(".abh-log-cal-filter");
@@ -11561,6 +11580,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }, true);
     window.addEventListener("resize", function () {
       if (calPopOpen()) calHidePop();
+      calSyncNotch();
     });
     document.addEventListener("click", function (event) {
       var a = event.target.closest("a");
@@ -11610,7 +11630,12 @@ document.addEventListener("DOMContentLoaded", function () {
       calPaintSelected();
       calPaintAssignBar();
       calSyncSummary();
+      calSyncNotch();
     }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { calSyncNotch(); }).catch(function () {});
+    }
+    window.requestAnimationFrame(function () { calSyncNotch(); });
     function calNowYear() {
       return String(nowMonth || "").slice(0, 4);
     }

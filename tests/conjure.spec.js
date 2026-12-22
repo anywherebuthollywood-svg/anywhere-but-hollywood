@@ -953,9 +953,6 @@ test.describe('conjure', () => {
     expect(layout.nextup.right).toBeLessThanOrEqual(layout.loop.right + 8);
     expect(layout.dock.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
     expect(layout.dock.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
-    const loopMid = (layout.loop.left + layout.loop.right) / 2;
-    const dockMid = (layout.dock.left + layout.dock.right) / 2;
-    expect(Math.abs(dockMid - loopMid)).toBeLessThan(40);
     await dock.locator('.abh-conjure-dock-open').click();
     await expect(dock).toBeVisible();
     await expect(modal).toBeVisible();
@@ -1443,7 +1440,7 @@ test.describe('conjure', () => {
     const dock = page.locator('#abh-conjure-dock');
     await expect(dock).toBeVisible();
     await expect(dock).not.toHaveClass(/is-locked/);
-    const progress = page.locator('.header-library-invite a.abh-conjure-stack-progress');
+    const progress = page.locator('.header-library-invite-stack a.abh-conjure-stack-progress');
     await expect(progress).toBeVisible();
     await expect(progress.locator('.abh-conjure-stack-progress-count')).toHaveText('3');
     // The header stack chip is the bookmark and the count. The progress ring

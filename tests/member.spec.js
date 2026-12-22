@@ -306,7 +306,7 @@ function watchFilter(page, value) {
 async function noteWindowBox(page) {
   return page.evaluate(() => {
     const embed = document.querySelector('.movie-notes .abh-note-embed');
-    const bar = document.querySelector('.navigation-outer-wrapper');
+    const bar = document.querySelector('.abh-top-bar') || document.querySelector('.navigation-outer-wrapper');
     const box = embed.getBoundingClientRect();
     const column = embed.parentElement.getBoundingClientRect();
     return {
@@ -434,9 +434,10 @@ test.describe('member', () => {
     await expect(movieNav.locator('.abh-loop-nav-someday')).toBeHidden();
     await openMyStuff(page);
     const stuff = page.locator('.abh-my-stuff-menu');
-    await expect(stuff.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
-    await expect(stuff.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
-    await expect(stuff.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
+    await expect(stuff.getByRole('link', { name: 'Someday Stack', exact: true })).toHaveCount(0);
+    await expect(stuff.getByRole('link', { name: 'Saw it', exact: true })).toHaveCount(0);
+    await expect(stuff.getByRole('link', { name: 'Pinboard', exact: true })).toHaveCount(0);
+    await expect(stuff.getByRole('link', { name: 'Streaming', exact: true })).toBeVisible();
     await closeMyStuff(page);
     await expect(movieNav.locator('.is-current, [aria-current="page"]')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
@@ -747,8 +748,8 @@ test.describe('member', () => {
     await expect(owner.locator('.abh-my-stuff')).toBeVisible();
     await expect(owner.locator('.abh-top-bar .nav-mystuff')).toHaveCount(0);
     await expect(owner.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
-    await expect(owner.locator('.header-library-invite-dock .abh-discovery-tabs')).toBeVisible();
-    await expect(owner.locator('.header-library-invite-dock .abh-discovery-tabs__tab').first()).toHaveText(/Picks/);
+    await expect(owner.locator('.abh-top-bar .abh-discovery-tabs')).toBeVisible();
+    await expect(owner.locator('.abh-top-bar .abh-discovery-tabs__tab').first()).toHaveText(/Picks/);
     await expect(owner.locator('.abh-profile-settings')).toHaveCount(0);
     await expect(owner.locator('.abh-profile-shelf')).toHaveCount(0);
     await expect(owner.getByRole('link', { name: 'Edit pinboard' })).toBeVisible();
@@ -2460,7 +2461,7 @@ test.describe('member', () => {
     expect(title).toBeTruthy();
     await signIn(page, MEMBER);
     await page.goto('/library/?unwatched=1&sort=recent');
-    const librarySearch = page.locator('.header-library-invite form.abh-movie-search');
+    const librarySearch = page.locator('.abh-header-search-dock form.abh-movie-search, .header-library-invite form.abh-movie-search');
     await librarySearch.locator('input[type="search"]').click();
     const modeSummary = librarySearch.locator('.abh-search-mode-menu summary');
     if (await modeSummary.isVisible()) {
@@ -2492,7 +2493,7 @@ test.describe('member', () => {
     await expect(shelf.locator('.abh-shelf-rail-watched')).toHaveCount(0);
     await expect(shelf.locator('.abh-shelf-rail-picks')).toHaveCount(0);
     await expect(shelf.locator('.abh-shelf-add-nextup')).toHaveCount(0);
-    const stack = page.locator('.header-library-invite a.abh-conjure-stack-progress');
+    const stack = page.locator('.header-library-invite-stack a.abh-conjure-stack-progress');
     await expect(stack).toBeVisible();
     await expect(stack).toHaveAttribute('href', /unwatched=1/);
     await expect(page.locator('.abh-home-recent-stack a.abh-conjure-stack-progress')).toHaveCount(0);
@@ -2991,7 +2992,7 @@ test.describe('member', () => {
     await expect(catalog.locator('.abh-my-catalog__title')).toHaveCount(0);
     const recent = catalog.locator('.abh-home-recent-stack');
     await expect(recent).toBeVisible();
-    const badge = page.locator('.header-library-invite a.abh-conjure-stack-progress');
+    const badge = page.locator('.header-library-invite-stack a.abh-conjure-stack-progress');
     await expect(badge).toBeVisible();
     await expect(recent.locator('.abh-my-catalog__col-label')).toHaveText('Someday Stack');
     await expect(recent.locator('.abh-my-catalog__col-label')).toHaveAttribute('href', /unwatched=1/);
@@ -3012,8 +3013,8 @@ test.describe('member', () => {
     expect(editorsBox.y).toBeLessThan(writeupsBox.y);
     expect(writeupsBox.y).toBeLessThan(catalogBox.y);
     const badgeBox = await badge.boundingBox();
-    const searchBox = await page.locator('.header-library-invite-search').boundingBox();
-    expect(badgeBox.x).toBeLessThan(searchBox.x);
+    const searchBox = await page.locator('.abh-header-search-toggle').boundingBox();
+    expect(searchBox.x).toBeLessThan(badgeBox.x);
     expect(badgeBox.y).toBeLessThan(catalogBox.y);
     await expect(page.locator('.abh-home-pinboard')).toBeVisible();
     await expect(page.locator('.abh-home-pinboard')).not.toHaveClass(/is-sample/);
@@ -3046,6 +3047,11 @@ test.describe('member', () => {
     await expect(recent.locator('.abh-my-catalog__col-label')).toHaveText('Someday Stack');
     await expect(saw.locator('.abh-my-catalog__col-label')).toHaveText('Saw it');
     await expect(saw.locator('.abh-my-catalog__col-label')).toHaveAttribute('href', /watched=1/);
+    const somedayBox = await recent.boundingBox();
+    const sawBox = await saw.boundingBox();
+    expect(somedayBox).toBeTruthy();
+    expect(sawBox).toBeTruthy();
+    expect(sawBox.y).toBeGreaterThan(somedayBox.y + somedayBox.height - 12);
     const films = saw.locator('.abh-home-recent-cell:not(.is-more):not(.is-empty)');
     await expect(films.first()).toHaveAttribute('aria-label', new RegExp(seededTitles[11]));
     const shelf = homeShelf(page);

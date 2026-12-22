@@ -3724,7 +3724,7 @@ function abh_disc_label_script() {
 
   function correctionTopInset() {
     var inset = 8;
-    var header = document.querySelector(".navigation-outer-wrapper");
+    var header = document.querySelector(".abh-top-bar") || document.querySelector(".navigation-outer-wrapper");
     if (!header) return inset;
     var position = window.getComputedStyle(header).position;
     if (position !== "sticky" && position !== "fixed") return inset;

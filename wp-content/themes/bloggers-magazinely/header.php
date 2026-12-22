@@ -29,9 +29,6 @@
 				) );
 				?>
 			</nav>
-			<?php if ( function_exists( 'abh_render_header_library_invite' ) ) : ?>
-				<?php abh_render_header_library_invite(); ?>
-			<?php endif; ?>
 		</div>
 	</div>
 

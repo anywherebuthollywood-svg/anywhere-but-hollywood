@@ -133,16 +133,24 @@ function phoneHeader(page) {
 }
 
 async function openHeaderSearch(page) {
-  const invite = page.locator('.header-library-invite form.abh-movie-search');
-  if (await invite.isVisible()) {
-    return invite;
+  const inlineForm = page.locator('.header-library-invite-search form.abh-movie-search');
+  if (await inlineForm.locator('input[type="search"]').isVisible().catch(() => false)) {
+    return inlineForm;
   }
-  const tab = page.locator('a.abh-loop-nav-search').first();
-  if (await tab.isVisible()) {
-    await tab.click();
+  const overlayForm = page.locator('.abh-header-search-slot form.abh-movie-search');
+  if (await overlayForm.locator('input[type="search"]').isVisible().catch(() => false)) {
+    return overlayForm;
+  }
+  const toggle = page.locator('.abh-header-search-toggle');
+  if (await toggle.isVisible()) {
+    await toggle.click();
   } else {
-    // Guests on the phone homepage have no shelf tab; the header toggle is CSS-hidden.
-    await page.locator('.abh-header-search-toggle').evaluate((el) => el.click());
+    const tab = page.locator('a.abh-loop-nav-search').first();
+    if (await tab.isVisible()) {
+      await tab.click();
+    } else {
+      await toggle.evaluate((el) => el.click());
+    }
   }
   await expect(page.locator('body')).toHaveClass(/is-abh-header-search/);
   const search = page.locator('.abh-header-search-slot form.abh-movie-search');

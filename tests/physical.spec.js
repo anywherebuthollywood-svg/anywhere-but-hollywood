@@ -1766,7 +1766,7 @@ test.describe('member collection and catalog credit', () => {
     // the native <details> toggle task finish before measuring.
     await expect(form).toHaveCSS('position', 'fixed');
     const headerBottom = await page
-      .locator('.navigation-outer-wrapper')
+      .locator('.abh-top-bar')
       .evaluate((el) => el.getBoundingClientRect().bottom);
     const bounds = await form.boundingBox();
     expect(bounds).not.toBeNull();

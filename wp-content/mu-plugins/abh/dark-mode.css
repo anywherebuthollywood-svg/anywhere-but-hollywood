@@ -93,7 +93,7 @@ html[data-abh-theme="dark"] body.abh-featured-page #primary,
 html[data-abh-theme="dark"] body.abh-articles-page #primary {
   background: var(--abh-card) !important;
   border-radius: 16px;
-  margin: 0;
+  margin: 20px 0 0;
   padding: 18px 15px 0;
   box-sizing: border-box;
 }
@@ -103,12 +103,14 @@ html[data-abh-theme="dark"] body.home.abh-front-page #page.site {
   margin-top: 0 !important;
 }
 html[data-abh-theme="dark"] body.home.abh-front-page #primary {
-  margin: 0;
+  margin: 20px 0 0;
   padding: 18px 12px 0;
 }
-html[data-abh-theme="dark"] body.abh-featured-page #primary,
-html[data-abh-theme="dark"] body.abh-articles-page #primary {
+html[data-abh-theme="dark"] body.abh-featured-page #primary {
   padding: 18px 15px 18px;
+}
+html[data-abh-theme="dark"] body.abh-articles-page #primary {
+  padding: 18px 12px 18px;
 }
 
 html[data-abh-theme="dark"] body.page-id-7311:not(.library-entry) #page,
@@ -122,7 +124,7 @@ html[data-abh-theme="dark"] body.page-id-9240:not(.library-entry) #page.site {
 html[data-abh-theme="dark"] body.page-id-7311:not(.library-entry) #primary,
 html[data-abh-theme="dark"] body.page-id-9014:not(.library-entry) #primary,
 html[data-abh-theme="dark"] body.page-id-9240:not(.library-entry) #primary {
-  margin: 0;
+  margin: 20px 0 0;
   padding: 18px 15px 0;
 }
 
@@ -1190,8 +1192,13 @@ html[data-abh-theme="dark"] .abh-library-loop-head-cal #abh-log-cal-year:focus {
   color: transparent !important;
 }
 
-html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-today,
-html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-filter {
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-today {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #7a8f9e !important;
+}
+
+html[data-abh-theme="dark"] .entry-content .abh-log-cal-foot a.abh-log-cal-filter {
   background: transparent !important;
   border-color: transparent !important;
   color: #7a8f9e !important;
@@ -1213,10 +1220,7 @@ html[data-abh-theme="dark"] .abh-library-loop-head-cal .abh-log-cal-next:focus,
 html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-prev:hover,
 html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-prev:focus,
 html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-next:hover,
-html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-next:focus,
-html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-filter:hover,
-html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-filter:focus,
-html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-filter.is-on {
+html[data-abh-theme="dark"] .entry-content .abh-library-loop-head-cal a.abh-log-cal-next:focus {
   background: transparent !important;
   background-color: transparent !important;
   border-color: transparent !important;
@@ -1843,6 +1847,19 @@ html[data-abh-theme="dark"] .header-library-invite .abh-movie-search input[type=
   color: #8aa0ac !important;
 }
 
+html[data-abh-theme="dark"] .header-library-invite-icons a,
+html[data-abh-theme="dark"] .header-library-invite-icons a:visited,
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff > summary {
+  color: #667788 !important;
+}
+html[data-abh-theme="dark"] .header-library-invite-icons a:hover,
+html[data-abh-theme="dark"] .header-library-invite-icons a:focus,
+html[data-abh-theme="dark"] .header-library-invite-icons a:focus-visible,
+html[data-abh-theme="dark"] .header-library-invite-icons a.is-current,
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff > summary:hover,
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff[open] > summary {
+  color: #F4C15A !important;
+}
 html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a,
 html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:visited,
 html[data-abh-theme="dark"] .header-library-invite .header-library-menu a,

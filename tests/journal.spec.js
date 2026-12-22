@@ -71,8 +71,8 @@ test.describe('journal', () => {
     await expect(page.locator('.library-journal-chip')).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Library shelves' })).toBeVisible();
     await expect(page.locator('.library-sort a.is-current')).toHaveText('Watched ↓');
-    await expect(page.locator('.header-library-invite form.abh-movie-search .abh-search-mode-label')).toHaveText('Saw it');
-    await expect(page.locator('.header-library-invite form.abh-movie-search')).toHaveAttribute('data-mode', 'watched');
+    await expect(page.locator('.abh-header-search-dock form.abh-movie-search .abh-search-mode-label, .header-library-invite form.abh-movie-search .abh-search-mode-label')).toHaveText('Saw it');
+    await expect(page.locator('.abh-header-search-dock form.abh-movie-search, .header-library-invite form.abh-movie-search')).toHaveAttribute('data-mode', 'watched');
 
     const rows = page.locator('.abh-journal-index-row');
     await expect(rows).toHaveCount(2);

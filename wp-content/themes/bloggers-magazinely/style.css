@@ -2793,20 +2793,20 @@ a.abh-header-shots:focus,
 .header-library-invite {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 16px;
+	justify-content: flex-start;
+	gap: 10px;
 	flex: 1 1 auto;
 	width: auto;
 	max-width: none;
-	min-height: 72px;
+	min-height: 0;
 	margin-left: 0;
-	padding: 6px 16px;
+	padding: 0;
 	box-sizing: border-box;
 	overflow: visible;
-	background: #1f3442;
-	border: 2px solid #F4C15A;
-	border-radius: 999px;
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
 	color: #fff;
 	font-weight: 400;
 	text-decoration: none;
@@ -3077,11 +3077,16 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	white-space: nowrap;
 }
 .header-library-invite-search {
-	flex: 1 1 280px;
-	min-width: 0;
+	flex: 1 1 160px;
+	min-width: 140px;
 	position: relative;
 	z-index: 6;
 	overflow: visible;
+	background: #1f3442;
+	border-radius: 999px;
+	padding: 6px 16px;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+	box-sizing: border-box;
 }
 .header-library-invite-nextup,
 .header-library-invite-sawit-wrap,
@@ -3273,20 +3278,20 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	}
 	.header-library-invite {
 		min-height: 0;
-		padding: 8px 12px 10px 8px;
-		border-radius: 16px;
+		padding: 0;
+		border-radius: 0;
 		gap: 8px;
 		flex-wrap: nowrap;
 		align-items: center;
 	}
 	.header-library-invite.is-logged-in {
-		padding: 4px 6px;
+		padding: 0;
 	}
 	.header-library-invite-search {
-		flex: 1 1 auto;
+		flex: 1 1 120px;
 		order: 1;
 		width: auto;
-		min-width: 0;
+		min-width: 96px;
 		min-height: 44px;
 	}
 	.header-library-invite-actions {
@@ -3444,8 +3449,8 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	width: 100%;
 	max-width: none;
 	min-height: 0;
-	padding: 8px 18px 12px 16px;
-	gap: 14px;
+	padding: 0;
+	gap: 10px;
 }
 .nav-bar-inner .header-library-invite-copy span {
 	display: none;
@@ -3613,8 +3618,9 @@ html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:focus {
 		row-gap: 0;
 	}
 	.header-library-invite-search {
-		flex: 1 1 auto;
-		min-width: 0;
+		flex: 1 1 88px;
+		min-width: 88px;
+		padding: 2px 4px;
 	}
 }
 @media screen and (max-width: 768px) {

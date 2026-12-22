@@ -482,7 +482,7 @@ test.describe('taste', () => {
     const picksCard = page.locator('#abh-picks-modal .abh-picks-modal-card');
     await expect(picksCard).toBeVisible();
     await expectModalCarousel(page);
-    const search = page.locator('.header-library-invite-search');
+    const search = page.locator('.abh-header-search-toggle');
     const conjureDock = page.locator('#abh-conjure-dock');
     await expect(search).toBeVisible();
     await expect(conjureDock).toBeVisible();
