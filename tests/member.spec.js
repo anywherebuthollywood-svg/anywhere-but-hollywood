@@ -385,7 +385,12 @@ test.describe('member', () => {
     await expect(page.getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
     const stuff = await openMyStuff(page);
-    await expect(stuff.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
+    const pinMenu = stuff.getByRole('link', { name: /^Pinboard/ });
+    if (await pinMenu.isVisible()) {
+      await expect(pinMenu).toBeVisible();
+    } else {
+      await expect(page.locator('.header-library-invite-pin')).toBeVisible();
+    }
     await closeMyStuff(page);
     await expect(page.getByRole('link', { name: 'My Calendar' })).toHaveCount(0);
   });

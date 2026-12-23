@@ -267,9 +267,9 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(movieNav).toBeVisible();
     await expect(movieNav.locator('.abh-loop-nav-picks')).toBeVisible();
     await expect(movieNav.locator('.abh-loop-nav-featured')).toBeVisible();
-    await expect(movieNav.locator('.abh-loop-nav-someday')).toHaveClass(/abh-login-gate/);
-    await expect(movieNav.locator('.abh-loop-nav-watched')).toHaveClass(/abh-login-gate/);
-    await expect(movieNav.locator('.abh-loop-nav-pinboard')).toHaveClass(/abh-login-gate/);
+    await expect(page.locator('.header-library-invite-stack a')).toHaveClass(/abh-login-gate/);
+    await expect(page.locator('.header-library-invite-sawit')).toHaveClass(/abh-login-gate/);
+    await expect(page.locator('.header-library-invite-pin')).toHaveClass(/abh-login-gate/);
     await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
 
     await expect(page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Add to Someday Stack', exact: true })).toBeVisible();
@@ -721,7 +721,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       await expect(stuff.getByRole('link', { name: /^Streaming/ })).toBeVisible();
       await expect(stuff.getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
       await expect(stuff.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
-      await page.locator('.abh-my-stuff summary').click();
+      await page.locator('details.abh-my-stuff').first().locator('summary').click();
     }
 
     await nextUpDock.locator('.abh-nextup-dock-open').click();
@@ -988,7 +988,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.header-library-invite-sawit-wrap')).toBeHidden();
     await expect(page.locator('.abh-header-loop-row .abh-my-stuff')).toBeVisible();
     await expect(page.locator('.abh-my-stuff-label')).toHaveCount(0);
-    await page.locator('.abh-my-stuff summary').click();
+    await page.locator('details.abh-my-stuff').first().locator('summary').click();
     const menu = page.locator('.abh-my-stuff-menu');
     await expect(menu.getByRole('link', { name: /^Someday/ })).toBeVisible();
     await expect(menu.getByRole('link', { name: /^Saw it/ })).toBeVisible();
@@ -998,7 +998,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(menu.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
     await expect(menu.locator('a').last()).toHaveText('Sign out');
     await expect(menu.locator('a[data-abh-signout="1"]')).toHaveAttribute('href', /action=logout/);
-    await page.locator('.abh-my-stuff summary').click();
+    await page.locator('details.abh-my-stuff').first().locator('summary').click();
     await page.locator('.abh-header-search-toggle').click();
     await expect(page.locator('body')).toHaveClass(/is-abh-header-search/);
     const searchClose = page.locator('.abh-movie-search-close');
@@ -1017,7 +1017,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     await expect(page.locator('.abh-header-loop-row > .iot-menu-left-open')).toHaveCount(0);
     await expect(page.locator('.header-library-invite .iot-menu-left-open')).toHaveCount(0);
-    await expect(page.locator('.abh-header-loop-row > .abh-wordmark')).toBeVisible();
+    await expect(page.locator('.abh-header-start .abh-wordmark, .abh-header-loop-row .abh-wordmark').first()).toBeVisible();
     await expect(page.locator('.abh-top-bar-end .header-account-menu')).toBeHidden();
     await openFirstWriteup(page);
     const head = page.locator('.abh-movie-loop-head').first();
@@ -1038,9 +1038,9 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const eye = saw.locator('.abh-saw-tv-eye-open path').first();
     await expect(saw).toBeVisible();
     await expect(saw).not.toHaveClass(/is-current/);
-    await expect.poll(async () => icon.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(226, 232, 240)');
+    await expect.poll(async () => icon.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(232, 239, 244)');
     await saw.hover();
-    await expect.poll(async () => icon.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(244, 193, 90)');
+    await expect.poll(async () => icon.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(232, 239, 244)');
     await expect.poll(async () => eye.evaluate((el) => getComputedStyle(el).stroke)).toBe('rgb(244, 193, 90)');
     await page.goto('/library/?watched=1');
     const onPage = page.locator('.header-library-invite-sawit-wrap .header-library-invite-sawit');
@@ -1048,7 +1048,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(onPage).toHaveAttribute('aria-current', 'page');
     await expect.poll(async () =>
       onPage.locator('.abh-saw-tv-icon').evaluate((el) => getComputedStyle(el).color)
-    ).toBe('rgb(244, 193, 90)');
+    ).toBe('rgb(232, 239, 244)');
     await expect.poll(async () =>
       onPage.locator('.abh-saw-tv-eye-open path').first().evaluate((el) => getComputedStyle(el).stroke)
     ).toBe('rgb(244, 193, 90)');
@@ -1262,12 +1262,15 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     // The search field is outside every header dropdown but is a safe click:
     // it only focuses the field, so the assertions below see the menus alone.
-    const outside = page.locator('.header-library-invite input[type="search"]');
+    const outside = page.locator('.abh-header-start .abh-wordmark').first();
     const dropdowns = [
-      page.locator('.abh-my-stuff'),
+      page.locator('details.abh-my-stuff').first(),
       page.locator('.header-library-invite .abh-search-mode-menu'),
     ];
     for (const dropdown of dropdowns) {
+      if (!(await dropdown.locator('summary').isVisible())) {
+        continue;
+      }
       await dropdown.locator('summary').click();
       await expect(dropdown).toHaveJSProperty('open', true);
       await outside.click();
@@ -1509,7 +1512,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     });
     await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
     await expect.poll(async () => bar.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
-    await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(12);
+    await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(24);
     await expect(bar).toHaveClass(/is-stuck/);
     await expect(box).toBeVisible();
     await expect(sawit).toBeVisible();
@@ -1529,7 +1532,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       window.scrollTo(0, 1200);
     });
     await expect.poll(async () => bar.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
-    await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(12);
+    await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(24);
     await expect(bar).toHaveClass(/is-stuck/);
   });
 

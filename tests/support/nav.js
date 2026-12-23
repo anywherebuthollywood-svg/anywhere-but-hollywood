@@ -342,14 +342,15 @@ async function closeMyStuff(page) {
 async function openMyStuff(page, name) {
   const stuff = await openMyStuffMenu(page);
   if (name) {
-    await stuff.getByRole('link', { name, exact: true }).click();
+    const re = name instanceof RegExp ? name : new RegExp(`^${name}`);
+    await stuff.getByRole('link', { name: re }).click();
   }
   return stuff;
 }
 
 async function clickShelfNav(page, key) {
   const names = {
-    someday: 'Someday Stack',
+    someday: 'Someday',
     watched: 'Saw it',
     calendar: 'Calendar',
     pinboard: 'Pinboard',
@@ -360,6 +361,19 @@ async function clickShelfNav(page, key) {
   if ((await loop.count()) && (await loop.isVisible())) {
     await loop.click();
     return;
+  }
+  const icons = {
+    calendar: '.header-library-invite-cal',
+    pinboard: '.header-library-invite-pin',
+    watched: '.header-library-invite-sawit',
+    someday: '.header-library-invite-stack a.abh-conjure-stack-progress',
+  };
+  if (icons[key]) {
+    const icon = page.locator(icons[key]).first();
+    if (await icon.isVisible()) {
+      await icon.click();
+      return;
+    }
   }
   await openMyStuff(page, names[key] || key);
 }
@@ -379,7 +393,7 @@ async function openAdminMenu(page) {
     await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
     return menu;
   }
-  const stuff = page.locator('.abh-my-stuff').first();
+  const stuff = page.locator('details.abh-my-stuff').first();
   await stuff.locator('summary').click();
   const menu = stuff.locator('.abh-my-stuff-menu');
   await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
@@ -397,9 +411,11 @@ async function signOut(page) {
     await page.locator('#iot-menu-left a[data-abh-signout="1"]').click();
     return;
   }
-  const stuff = page.locator('.abh-my-stuff');
-  if (await stuff.locator('summary').isVisible()) {
-    await stuff.locator('summary').click();
+  const stuff = await visibleMyStuff(page);
+  if ((await stuff.count()) && (await stuff.locator('summary').isVisible())) {
+    if (!(await stuff.evaluate((el) => el.open))) {
+      await stuff.locator('summary').click();
+    }
     await stuff.getByRole('link', { name: 'Sign out', exact: true }).click();
     return;
   }

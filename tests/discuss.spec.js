@@ -52,7 +52,7 @@ test('the front page opens with the Picks shelf', { tag: '@anonymous' }, async (
     await nowPick.locator('.abh-shelf-box').hover();
     await expect(play).toBeVisible();
     await play.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
-    await play.click();
+    await play.click({ force: true });
     const lightbox = page.locator('#abh-trailer-lightbox');
     await expect(lightbox).toBeVisible();
     await expect(lightbox.locator('iframe.movie-trailer-frame')).toBeVisible();

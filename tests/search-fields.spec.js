@@ -247,7 +247,7 @@ test.describe('search fields', () => {
     await signIn(page, MEMBER);
     await page.goto('/');
 
-    const form = page.locator('form.abh-movie-search').first();
+    const form = await openHeaderSearch(page);
     await form.locator('input[type="search"]').click();
     await form.locator('.abh-search-mode-menu summary').click();
     const featured = form.locator('.abh-search-mode-opt[data-mode="featured"]');

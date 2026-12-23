@@ -818,9 +818,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
       throw new Error(none.error);
     }
     await page.reload();
-    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-calendar .abh-loop-nav-tally')).toHaveText(
-      ' (2)'
-    );
+    await expect(page.locator('.header-library-invite-cal .header-library-invite-icon-count')).toHaveText('2');
     await expect(page.locator('.abh-log-cal-summary')).toHaveCount(0);
     await expect(page.locator('.abh-log-cal-bucket[data-kind="undated"] h3')).toHaveText('No watch date (1)');
     await page.goto('/library/?view=viewings&month=2024-05');

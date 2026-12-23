@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { openMyStuff, signIn } = require('./support/nav');
+const { closeMyStuff, openMyStuff, openMyStuffMenu, signIn } = require('./support/nav');
 
 const MEMBER = 'abhplay1';
 
@@ -78,8 +78,12 @@ test.describe('member streaming services', () => {
     await openYourServices(page);
     await expect(page).toHaveURL(/services=1/);
     await expect(page).toHaveTitle(/^Your services\b/);
-    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-services')).toHaveClass(/is-current/);
-    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-services .abh-loop-nav-tally')).toHaveText(' (0)');
+    const servicesLink = async (count) => {
+      const stuff = await openMyStuffMenu(page);
+      await expect(stuff.getByRole('link', { name: /^Streaming/ })).toHaveText(new RegExp(`\\(${count}\\)`));
+      await closeMyStuff(page);
+    };
+    await servicesLink(0);
     await expect(page.locator('.abh-my-services')).toBeVisible();
     await expectChipsInsideCard(page);
     await expect(page.locator('.library-sort')).toHaveCount(0);
@@ -109,7 +113,7 @@ test.describe('member streaming services', () => {
     await expect(page.locator('.abh-my-services-status')).toHaveText('Saving…');
     await expect(page.locator('.abh-my-services-status')).toHaveText('Saved.');
     await expect(page.locator('.abh-my-services-mine-list .abh-my-services-chip')).toHaveCount(2);
-    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-services .abh-loop-nav-tally')).toHaveText(' (2)');
+    await servicesLink(2);
     await expect(mineA).toBeVisible();
     await search.fill('');
     await expect(a).toBeHidden();
@@ -118,7 +122,7 @@ test.describe('member streaming services', () => {
     await expect(mineB).toHaveAttribute('aria-pressed', 'true');
 
     await page.reload();
-    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-services .abh-loop-nav-tally')).toHaveText(' (2)');
+    await servicesLink(2);
     await expect(gridChip(page, first.id)).toBeHidden();
     await expect(gridChip(page, second.id)).toBeHidden();
     await expect(page.locator(`.abh-my-services-mine-list .abh-my-services-chip[data-id="${first.id}"]`)).toBeVisible();
