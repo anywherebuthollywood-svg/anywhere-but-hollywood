@@ -2093,14 +2093,14 @@ test.describe('member', () => {
       await link.click();
     };
     const cardBox = await page.locator('#primary').boundingBox();
-    const titleBox = await page.locator('.abh-library-loop-head').boundingBox();
+    const titleBox = await page.locator('#primary .abh-discovery-tabs').boundingBox();
     expect(cardBox).toBeTruthy();
     expect(titleBox).toBeTruthy();
     if (!compactAvail) {
       expect(Math.abs(titleBox.x - cardBox.x)).toBeLessThan(20);
       expect(Math.abs(titleBox.x + titleBox.width - (cardBox.x + cardBox.width))).toBeLessThan(20);
       expect(titleBox.y - cardBox.y).toBeGreaterThanOrEqual(16);
-      expect(titleBox.y - cardBox.y).toBeLessThan(22);
+      expect(titleBox.y - cardBox.y).toBeLessThan(28);
     }
     await revealLibraryAvail(page);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toBeVisible();
@@ -2117,16 +2117,22 @@ test.describe('member', () => {
       hasSvcs
         ? 'rgb(244, 193, 90)'
         : compactAvail
-          ? 'rgba(154, 175, 187, 0.55)'
+          ? 'rgb(154, 175, 187)'
           : 'rgba(24, 37, 51, 0.5)'
     );
+    if (!compactAvail) {
+      await expect(mineChip).toHaveCSS(
+        'background-color',
+        hasSvcs ? 'rgb(24, 37, 51)' : 'rgba(0, 0, 0, 0)'
+      );
+    }
     await expect(avail.locator('.library-avail-opt[data-avail="local"] .abh-avail-icon--local svg')).toBeVisible();
     await expect(avail.locator('.library-avail-opt[data-avail="intl"] .abh-avail-icon--intl svg')).toBeVisible();
     await expect(avail.locator('.library-avail-opt[data-avail="disc"] .abh-avail-icon--disc svg')).toBeVisible();
     await expect(avail.locator('.library-avail-opt[data-avail="hunt"] .abh-avail-icon--hunt')).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Buried treasure', exact: true }).locator('.abh-icon-tip')).toHaveText('No viewing options available');
     await expect(page.locator('#abh-library-someday-label')).toHaveText('Someday Stack');
-    await expect(page.locator('.abh-library-loop-head').getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
+    await expect(page.locator('#primary .abh-discovery-tabs')).toBeVisible();
     await expect(page.locator('.controls-bar .library-avail-switch')).toBeVisible();
     await expect(page.locator('.controls-bar .library-avail-switch')).toHaveCSS('background-color', 'rgb(22, 33, 41)');
     await expect(page.getByRole('group', { name: 'Library shelves' })).toHaveCount(0);
@@ -2193,7 +2199,7 @@ test.describe('member', () => {
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toContainText('Only');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS(
       'color',
-      compactAvail ? 'rgba(154, 175, 187, 0.55)' : 'rgba(24, 37, 51, 0.5)'
+      compactAvail ? 'rgb(154, 175, 187)' : 'rgba(24, 37, 51, 0.5)'
     );
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' }).locator('.abh-icon-tip')).toHaveText('Does not stream here');
@@ -2202,7 +2208,10 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/avail=intl-only/);
     await expect(avail.getByRole('link', { name: 'Streams abroad', exact: true })).toHaveClass(/is-current/);
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveAttribute('aria-checked', 'true');
-    await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS('background-color', 'rgb(24, 37, 51)');
+    await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS(
+      'background-color',
+      compactAvail ? 'rgba(0, 0, 0, 0)' : 'rgb(24, 37, 51)'
+    );
     const abroad = avail.locator('.library-avail-opt[data-avail="intl"]');
     await expect(abroad).toHaveCSS(
       'background-color',
