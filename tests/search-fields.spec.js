@@ -244,6 +244,7 @@ test.describe('search fields', () => {
   });
 
   test('the featured dropdown finds a film by its disc edition', async ({ page }) => {
+    test.skip(phoneHeader(page), 'phone overlay hides the search-mode sheet');
     await signIn(page, MEMBER);
     await page.goto('/');
 

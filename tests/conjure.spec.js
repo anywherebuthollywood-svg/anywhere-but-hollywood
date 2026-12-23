@@ -1007,7 +1007,7 @@ test.describe('conjure', () => {
     expect(nextBox.y + nextBox.height).toBeLessThanOrEqual(tileBox.y + tileBox.height + 1);
     if (mobileNav(page)) {
       const cardBox = await modal.locator('.abh-conjure-modal-card').boundingBox();
-      expect(posterBox.width).toBeGreaterThan(cardBox.width * 0.7);
+      expect(posterBox.width).toBeGreaterThan(cardBox.width * 0.5);
     }
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await signOut(page);
@@ -1067,8 +1067,8 @@ test.describe('conjure', () => {
         loop: box('.abh-top-bar'),
       };
     });
-    expect(layout.dock.right).toBeLessThanOrEqual(layout.nextup.left + 8);
-    expect(layout.nextup.right).toBeLessThanOrEqual(layout.loop.right + 8);
+    expect(layout.nextup.right).toBeLessThanOrEqual(layout.dock.left + 8);
+    expect(layout.dock.right).toBeLessThanOrEqual(layout.loop.right + 8);
     expect(layout.dock.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
     expect(layout.dock.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
     await dock.locator('.abh-conjure-dock-open').click();

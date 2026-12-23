@@ -1503,8 +1503,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const bar = page.locator('.abh-top-bar');
     const box = page.locator('.header-library-invite');
     const sawit = page.locator('.header-library-invite-sawit-wrap .header-library-invite-sawit');
+    const pin = phoneHeader(page)
+      ? page.locator('.abh-header-loop-row .abh-my-stuff').first()
+      : sawit;
     await expect(box).toBeVisible();
-    await expect(sawit).toBeVisible();
+    await expect(pin).toBeVisible();
     await expect.poll(async () => bar.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
     await page.evaluate(() => {
       document.body.style.minHeight = '4000px';
@@ -1515,8 +1518,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(24);
     await expect(bar).toHaveClass(/is-stuck/);
     await expect(box).toBeVisible();
-    await expect(sawit).toBeVisible();
-    await expect.poll(async () => sawit.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
+    await expect(pin).toBeVisible();
+    await expect.poll(async () => pin.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
     await page.evaluate(() => window.scrollTo(0, 0));
   });
 
