@@ -865,42 +865,6 @@ html[data-abh-theme="dark"] .abh-log-cal-day.is-today .abh-log-cal-num {
   html[data-abh-theme="dark"] .abh-log-cal-day.is-picked {
     background: rgba(244, 193, 90, 0.1);
   }
-
-  html[data-abh-theme="dark"] .abh-log-cal-assign {
-    background: var(--abh-card);
-  }
-
-  html[data-abh-theme="dark"] .abh-log-cal-assign button {
-    background: var(--abh-card-2);
-    border-color: var(--abh-border);
-    color: var(--abh-text);
-  }
-
-  html[data-abh-theme="dark"] .abh-log-cal-assign .abh-log-cal-assign-today {
-    border-color: rgba(244, 193, 90, 0.35);
-    color: var(--abh-gold);
-  }
-
-  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign:not([data-kind="cal"]) {
-    background: rgba(244, 193, 90, 0.16);
-    box-shadow: inset 0 0 0 2px var(--abh-gold);
-  }
-
-  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign .abh-log-cal-year-field,
-  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign .abh-log-cal-month-field,
-  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign .abh-log-cal-bucket-head h3 {
-    color: var(--abh-gold);
-  }
-
-  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad),
-  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day.is-today:not(.is-pad) {
-    background: rgba(244, 193, 90, 0.16);
-    box-shadow: inset 0 0 0 2px var(--abh-gold);
-  }
-
-  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad) .abh-log-cal-num {
-    color: var(--abh-gold);
-  }
 }
 
 html[data-abh-theme="dark"] .abh-log-cal-day.is-jump,
@@ -983,6 +947,29 @@ html[data-abh-theme="dark"] .abh-log-cal-year-clear:focus-visible {
   color: var(--abh-gold);
 }
 
+@media (hover: none), (pointer: coarse) {
+  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign:not([data-kind="cal"]) {
+    background: rgba(244, 193, 90, 0.16);
+    box-shadow: inset 0 0 0 2px var(--abh-gold);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign .abh-log-cal-year-field,
+  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign .abh-log-cal-month-field,
+  html[data-abh-theme="dark"] .abh-log-cal-bucket.is-cal-assign .abh-log-cal-bucket-head h3 {
+    color: var(--abh-gold);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad),
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day.is-today:not(.is-pad) {
+    background: rgba(244, 193, 90, 0.16);
+    box-shadow: inset 0 0 0 2px var(--abh-gold);
+  }
+
+  html[data-abh-theme="dark"] .abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad) .abh-log-cal-num {
+    color: var(--abh-gold);
+  }
+}
+
 html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="undated"].is-drop,
 html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="month"].is-drop,
 html[data-abh-theme="dark"] .abh-log-cal-month-films.is-drop {
@@ -1027,7 +1014,9 @@ html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="year"].is-drop {
 html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="year"].is-drop .abh-log-cal-year-field,
 html[data-abh-theme="dark"] .abh-log-cal-year-field.is-drop,
 html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="month"].is-drop .abh-log-cal-month-field,
-html[data-abh-theme="dark"] .abh-log-cal-month-field.is-drop {
+html[data-abh-theme="dark"] .abh-log-cal-month-field.is-drop,
+html[data-abh-theme="dark"] .abh-log-cal-bucket[data-kind="undated"].is-drop .abh-log-cal-bucket-head h3,
+html[data-abh-theme="dark"] .abh-log-cal-bucket-head h3.is-drop {
   color: var(--abh-gold);
   background: transparent;
   box-shadow: none;
@@ -1849,16 +1838,42 @@ html[data-abh-theme="dark"] .header-library-invite .abh-movie-search input[type=
 
 html[data-abh-theme="dark"] .header-library-invite-icons a,
 html[data-abh-theme="dark"] .header-library-invite-icons a:visited,
-html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff > summary {
-  color: #667788 !important;
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff > summary,
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-library-action-svg,
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-saw-tv-icon,
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-pinboard-glyph {
+  color: #e8eff4 !important;
+}
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-library-action-svg :is(path, circle, rect, line, polyline),
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff-toggle svg :is(path, circle, rect, line, polyline) {
+  stroke: #e8eff4 !important;
+}
+html[data-abh-theme="dark"] .header-library-invite-icons .header-library-invite-icon-count,
+html[data-abh-theme="dark"] .header-library-invite-icons .header-library-invite-sawit-count,
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-stack-ring-count,
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-conjure-stack-progress-count {
+  color: #e8eff4 !important;
+  -webkit-text-fill-color: #e8eff4 !important;
 }
 html[data-abh-theme="dark"] .header-library-invite-icons a:hover,
 html[data-abh-theme="dark"] .header-library-invite-icons a:focus,
 html[data-abh-theme="dark"] .header-library-invite-icons a:focus-visible,
 html[data-abh-theme="dark"] .header-library-invite-icons a.is-current,
 html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff > summary:hover,
-html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff[open] > summary {
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff[open] > summary,
+html[data-abh-theme="dark"] .header-library-invite-icons a:hover .abh-library-action-svg,
+html[data-abh-theme="dark"] .header-library-invite-icons a.is-current .abh-library-action-svg,
+html[data-abh-theme="dark"] .header-library-invite-icons a:hover .abh-pinboard-glyph,
+html[data-abh-theme="dark"] .header-library-invite-icons a.is-current .abh-pinboard-glyph {
   color: #F4C15A !important;
+}
+html[data-abh-theme="dark"] .header-library-invite-icons a:hover .abh-library-action-svg :is(path, circle, rect, line, polyline),
+html[data-abh-theme="dark"] .header-library-invite-icons a:focus .abh-library-action-svg :is(path, circle, rect, line, polyline),
+html[data-abh-theme="dark"] .header-library-invite-icons a:focus-visible .abh-library-action-svg :is(path, circle, rect, line, polyline),
+html[data-abh-theme="dark"] .header-library-invite-icons a.is-current .abh-library-action-svg :is(path, circle, rect, line, polyline),
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff > summary:hover .abh-library-action-svg :is(path, circle, rect, line, polyline),
+html[data-abh-theme="dark"] .header-library-invite-icons .abh-my-stuff[open] > summary .abh-library-action-svg :is(path, circle, rect, line, polyline) {
+  stroke: #F4C15A !important;
 }
 html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a,
 html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:visited,

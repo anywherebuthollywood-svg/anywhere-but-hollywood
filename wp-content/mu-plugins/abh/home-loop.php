@@ -1458,15 +1458,22 @@ function abh_home_catalog_markup() {
 	if ( $guest ) {
 		$cal = $join;
 	}
-	$col = static function ( $class, $label, $href, $sub, $shelf ) use ( $guest, $gate ) {
+	$counts = ( ! $guest && function_exists( 'abh_library_list_counts' ) ) ? abh_library_list_counts() : array();
+	$col = static function ( $class, $label, $href, $sub, $shelf ) use ( $guest, $gate, $counts ) {
 		$parts = abh_home_recent_strip_parts( $shelf );
 		if ( $shelf === 'calendar' && isset( $parts['mode'] ) && $parts['mode'] === 'recent' ) {
 			$sub = __( 'Latest dates', 'abh' );
 		}
 		$cls   = 'abh-my-catalog__col-label' . ( $guest ? $gate : '"' );
+		$tally = '';
+		if ( ! $guest ) {
+			$key = ( $shelf === 'saw' ) ? 'watched' : ( ( $shelf === 'calendar' ) ? 'calendar' : 'unwatched' );
+			$n   = isset( $counts[ $key ] ) ? (int) $counts[ $key ] : 0;
+			$tally = ' <span class="abh-front-section-tally">(' . esc_html( number_format_i18n( $n ) ) . ')</span>';
+		}
 		$html  = '<div class="abh-my-catalog__col ' . esc_attr( $class ) . ( $guest ? ' is-sample' : '' ) . '">';
 		$html .= '<div class="abh-my-catalog__col-head">';
-		$html .= '<a class="' . $cls . ' href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
+		$html .= '<a class="' . $cls . ' href="' . esc_url( $href ) . '">' . esc_html( $label ) . $tally . '</a>';
 		$html .= '</div>';
 		$html .= '<div class="abh-my-catalog__strip">';
 		$html .= '<div class="abh-home-recent-row">' . $parts['row'] . $parts['more'] . '</div>';
@@ -2051,9 +2058,9 @@ html.abh-front-page,body.abh-front-page,.abh-front-page #page,.abh-front-page #p
 .abh-discovery-tabs .abh-my-stuff>summary:hover,.abh-discovery-tabs .abh-my-stuff>summary:focus-visible{background:#FFE08A;color:#182533;outline:none;}
 .abh-discovery-tabs .abh-my-stuff[open]>summary{background:#182533;color:#F4C15A;box-shadow:inset 0 0 0 1.5px #F4C15A;}
 .abh-discovery-tabs .abh-my-stuff[open]>summary::after{margin:3px 1px 0 0;transform:rotate(225deg);}
-.abh-discovery-tabs__tab,.abh-discovery-tabs__tab:link,.abh-discovery-tabs__tab:visited{color:#e8eff4!important;font-size:13px;font-weight:600;line-height:1.2;text-decoration:none;padding:8px 12px;border:0;border-radius:8px;background:#222a33;white-space:nowrap;}
-.abh-discovery-tabs__tab:hover,.abh-discovery-tabs__tab:focus-visible{color:#F4C15A!important;background:#2a3440;outline:none;}
-.abh-discovery-tabs__tab.is-active,.abh-discovery-tabs__tab.is-active:link,.abh-discovery-tabs__tab.is-active:visited,.abh-discovery-tabs__tab[aria-current="page"],.abh-discovery-tabs__tab[aria-current="page"]:link,.abh-discovery-tabs__tab[aria-current="page"]:visited,.abh-discovery-tabs__tab[aria-current="page"]:hover{color:#0e1a28!important;background:#F4C15A;border:0;}
+.abh-discovery-tabs__tab,.abh-discovery-tabs__tab:link,.abh-discovery-tabs__tab:visited{color:#667788!important;font-size:13px;font-weight:600;line-height:1.2;text-decoration:none;padding:8px 12px;border:0;border-radius:0;background:transparent;white-space:nowrap;}
+.abh-discovery-tabs__tab:hover,.abh-discovery-tabs__tab:focus-visible{color:#F4C15A!important;background:transparent;outline:none;}
+.abh-discovery-tabs__tab.is-active,.abh-discovery-tabs__tab.is-active:link,.abh-discovery-tabs__tab.is-active:visited,.abh-discovery-tabs__tab[aria-current="page"],.abh-discovery-tabs__tab[aria-current="page"]:link,.abh-discovery-tabs__tab[aria-current="page"]:visited,.abh-discovery-tabs__tab[aria-current="page"]:hover{color:#F4C15A!important;background:transparent;border:0;}
 .abh-discovery-tabs__count{color:inherit;opacity:.72;font-size:11px;font-weight:500;}
 .abh-front-page .abh-front-featured .abh-home-featured-strip{position:relative;z-index:3;display:block;width:100%;min-width:0;pointer-events:none;}
 .abh-front-page .abh-front-featured .abh-home-featured-row{display:flex!important;flex-wrap:nowrap;align-items:flex-start;gap:8px;width:100%;min-width:0;overflow:hidden;grid-template-columns:none;}
@@ -2064,6 +2071,12 @@ html.abh-front-page,body.abh-front-page,.abh-front-page #page,.abh-front-page #p
 .abh-front-page .abh-front-featured .abh-home-recent-cell .abh-home-recent-ph{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;}
 .abh-front-page .abh-front-featured .abh-home-recent-cell.has-hover-actions .abh-library-tile-poster > .abh-taste-actions,
 .abh-front-page .abh-front-featured .abh-taste-actions{display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
+@media (hover:none),(pointer:coarse){
+.abh-front-page .abh-front-featured .abh-home-recent-cell.has-hover-actions .abh-taste-trailer,
+.abh-front-page .abh-front-featured .abh-home-recent-cell.has-hover-actions .abh-taste-listing-cue,
+.abh-front-page .abh-front-featured .abh-home-recent-cell.has-hover-actions a.abh-taste-avail,
+.abh-front-page .abh-front-featured .abh-home-recent-cell.has-hover-actions .abh-syn-preview{display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
+}
 .abh-editorial-personal-divider{margin:22px 16px 6px;border:0;height:0;border-top:1px solid rgba(244,193,90,.55);border-bottom:1px solid rgba(20,30,38,.85);}
 .abh-home-mystuff{padding:0 0 28px;}
 .abh-home-mystuff > h2.abh-home-mystuff-label{margin:4px 16px 6px!important;padding:6px 0 10px!important;border:0!important;color:#e8eff4!important;font-size:22px!important;font-weight:700;letter-spacing:.01em;line-height:1.15;}
@@ -2079,6 +2092,7 @@ html.abh-front-page,body.abh-front-page,.abh-front-page #page,.abh-front-page #p
 .abh-my-catalog__col-head{display:flex;align-items:center;gap:8px;margin:0 0 8px;}
 .abh-my-catalog__strip{display:block;width:100%;min-width:0;}
 .abh-my-catalog__col-label,.abh-my-catalog__col-label:link,.abh-my-catalog__col-label:visited{color:#c5d4dc!important;font-size:15px;font-weight:600;line-height:1.2;text-decoration:none;}
+.abh-my-catalog__col-label .abh-front-section-tally{font-weight:500;opacity:.72;font-size:.88em;}
 .abh-my-catalog__col-label:hover,.abh-my-catalog__col-label:focus-visible{color:#F4C15A!important;outline:none;}
 .abh-my-catalog .abh-home-recent-row{display:flex!important;flex-wrap:nowrap;align-items:flex-start;gap:4px;width:100%;min-width:0;overflow:hidden;grid-template-columns:none;}
 .abh-my-catalog .abh-home-recent-cell{flex:1 1 0;min-width:44px;width:auto;height:auto;aspect-ratio:2/3;overflow:hidden;border-radius:4px;}
@@ -2100,7 +2114,11 @@ html.abh-front-page,body.abh-front-page,.abh-front-page #page,.abh-front-page #p
 .abh-my-catalog .abh-home-recent-more-face{border-radius:4px;font-size:11px;font-weight:700;}
 .abh-my-catalog .abh-movie-frame-bump{display:none!important;}
 .abh-my-catalog .abh-home-recent-cell.has-hover-actions .abh-library-tile-poster > .abh-taste-actions,
-.abh-my-catalog .abh-taste-actions{display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
+.abh-my-catalog .abh-taste-actions,
+.abh-my-catalog .abh-home-recent-cell.has-hover-actions .abh-taste-trailer,
+.abh-my-catalog .abh-home-recent-cell.has-hover-actions .abh-taste-listing-cue,
+.abh-my-catalog .abh-home-recent-cell.has-hover-actions a.abh-taste-avail,
+.abh-my-catalog .abh-home-recent-cell.has-hover-actions .abh-syn-preview{display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
 .abh-my-catalog__sub{margin:4px 0 0;color:#556677;font-size:10px;line-height:1.2;}
 @media (max-width:480px){
 .abh-my-catalog__cols{gap:12px;}

@@ -1490,6 +1490,9 @@ add_action(
 		if ( is_wp_error( $out ) ) {
 			abh_profile_collage_error( $out );
 		}
+		if ( is_array( $out ) && function_exists( 'abh_library_list_counts' ) ) {
+			$out['counts'] = abh_library_list_counts( $uid );
+		}
 		wp_send_json_success( $out );
 	}
 );
@@ -1507,13 +1510,15 @@ add_action(
 			$on = (string) wp_unslash( $_POST['show_pinboard'] ) === '1' ? '1' : '0';
 			update_user_meta( $uid, 'abh_show_pinboard', $on );
 		}
-		wp_send_json_success(
-			array(
-				'pins'    => $pins,
-				'frame_y' => abh_profile_collage_frame_y( $uid ),
-				'board_h' => abh_profile_collage_board_h( $uid ),
-			)
+		$collage_save = array(
+			'pins'    => $pins,
+			'frame_y' => abh_profile_collage_frame_y( $uid ),
+			'board_h' => abh_profile_collage_board_h( $uid ),
 		);
+		if ( function_exists( 'abh_library_list_counts' ) ) {
+			$collage_save['counts'] = abh_library_list_counts( $uid );
+		}
+		wp_send_json_success( $collage_save );
 	}
 );
 
@@ -2001,6 +2006,9 @@ add_action(
 		if ( is_wp_error( $out ) ) {
 			abh_profile_collage_error( $out );
 		}
+		if ( is_array( $out ) && function_exists( 'abh_library_list_counts' ) ) {
+			$out['counts'] = abh_library_list_counts( $uid );
+		}
 		wp_send_json_success( $out );
 	}
 );
@@ -2015,6 +2023,9 @@ add_action(
 		if ( is_wp_error( $out ) ) {
 			abh_profile_collage_error( $out );
 		}
+		if ( is_array( $out ) && function_exists( 'abh_library_list_counts' ) ) {
+			$out['counts'] = abh_library_list_counts( $uid );
+		}
 		wp_send_json_success( $out );
 	}
 );
@@ -2027,6 +2038,9 @@ add_action(
 		$out = abh_profile_collage_set_placed( $uid, $id, 0 );
 		if ( is_wp_error( $out ) ) {
 			abh_profile_collage_error( $out );
+		}
+		if ( is_array( $out ) && function_exists( 'abh_library_list_counts' ) ) {
+			$out['counts'] = abh_library_list_counts( $uid );
 		}
 		wp_send_json_success( $out );
 	}
@@ -3557,6 +3571,9 @@ body.single-movie .movie-page-hero .poster-hero.is-playing .abh-collage-pin{disp
         if (tip) tip.textContent = lab;
         html = data.data.html || "";
         fail = data.data.message || "";
+        if (data.data.counts && typeof window.abhNoteLibraryCounts === "function") {
+          window.abhNoteLibraryCounts(data.data.counts);
+        }
       } else if (data && data.data) {
         fail = data.data.message || fail;
         html = data.data.html || "";

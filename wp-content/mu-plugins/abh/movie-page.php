@@ -1452,7 +1452,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal-remove{appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:0;border:0;background:none;color:#9aa8b3;font:inherit;font-size:.72rem;font-weight:600;line-height:1.3;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .movie-page-hero-journal-remove:hover,.movie-page-hero-journal-remove:focus-visible{color:#F4C15A;outline:none}
 .movie-page-hero-journal-remove[hidden]{display:none!important}
-.movie-page-hero-journal-place .movie-page-hero-journal-shelf{margin:2px 0 0;padding:0 4px;font-size:.78rem;line-height:1.25;text-align:center;max-width:100%}
+.movie-page-hero-journal-place .movie-page-hero-journal-shelf{margin:10px 0 0;padding:0 4px;font-size:.78rem;line-height:1.25;text-align:center;max-width:100%}
 .movie-page-hero-journal-shelf[hidden]{display:none!important}
 .movie-page-hero-journal-shelf-link{color:#F4C15A;font-weight:700;text-decoration:none}
 .movie-page-hero-journal-shelf-link:hover,.movie-page-hero-journal-shelf-link:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:2px;outline:none}
@@ -1493,16 +1493,16 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .journal-viewing-note{margin:.2rem 0 0;padding:0;border:0;background:transparent;color:#99aabb;font-size:13px;line-height:1.5;font-weight:500;overflow-wrap:anywhere;word-break:break-word}
 .movie-page-hero-journal .journal-viewing-note a{color:#6aafdd;text-decoration:none}
 .movie-page-hero-journal .journal-viewing-note a:hover{text-decoration:underline}
-.movie-page-hero-journal .journal-viewing{position:relative;margin:0;padding:8px 2.2rem 10px 8px;border:0;border-radius:0;background:transparent;color:#eef4f8;min-width:0;max-width:100%}
+.movie-page-hero-journal .journal-viewing{position:relative;margin:0;padding:10px 3.4rem 12px 10px;border:0;border-radius:0;background:transparent;color:#eef4f8;min-width:0;max-width:100%}
 .movie-page-hero-journal .journal-viewing:not(.is-inplace)::before{content:"";position:absolute;left:-20px;top:6px;z-index:1;width:8px;height:8px;border-radius:50%;background:#F4C15A;box-shadow:0 0 0 3px var(--abh-card,#1b2a34);border:0}
-.movie-page-hero-journal .journal-viewing:not(.is-inplace){padding-right:2.2rem}
+.movie-page-hero-journal .journal-viewing:not(.is-inplace){padding-right:3.4rem}
 .movie-page-hero-journal .journal-viewing--edit:hover,.movie-page-hero-journal .journal-viewing--edit:focus-within{border-color:rgba(201,140,40,.55)}
 .movie-page-hero-journal .journal-viewing--edit:hover .journal-viewing-meta,.movie-page-hero-journal .journal-viewing--edit:hover .journal-viewing-date,.movie-page-hero-journal .journal-viewing--edit:focus-within .journal-viewing-meta{color:#F4C15A!important}
 .movie-page-hero-journal .journal-viewing.is-scheduled .journal-viewing-meta,.movie-page-hero-journal .journal-viewing-meta.is-scheduled,.movie-page-hero-journal .journal-viewing.is-scheduled .journal-viewing-date{color:#F4C15A!important}
 .movie-page-hero-journal button.journal-viewing-edit{appearance:none!important;-webkit-appearance:none!important;display:block!important;width:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;transform:none!important;filter:none!important;color:inherit!important;font:inherit!important;font-weight:inherit!important;letter-spacing:normal!important;text-transform:none!important;text-decoration:none!important;text-align:left!important;line-height:inherit!important;cursor:pointer;opacity:1!important}
 .movie-page-hero-journal button.journal-viewing-edit:hover,.movie-page-hero-journal button.journal-viewing-edit:focus{outline:none;color:#F4C15A!important;background:transparent!important}
 .movie-page-hero-journal a.journal-viewing-date{cursor:pointer}
-.movie-page-hero-journal .journal-viewing--note{padding:.55rem 2.2rem .65rem 8px;cursor:default}
+.movie-page-hero-journal .journal-viewing--note{padding:.65rem 3.4rem .8rem 10px;cursor:default}
 .movie-page-hero-journal .journal-viewing--note:not(.is-inplace)::before{width:8px;height:8px;left:-20px;top:6px;background:#556677;box-shadow:0 0 0 3px var(--abh-card,#1b2a34);border:0}
 .movie-page-hero-journal .journal-viewing.is-scheduled:not(.is-inplace)::before{background:#F4C15A;border:2px solid var(--abh-card,#1b2a34);box-shadow:0 0 0 1px #F4C15A}
 .movie-page-hero-journal .journal-scheduled-tag{display:inline-block;margin-left:6px;padding:2px 6px;border-radius:4px;background:#3a6a9922;color:#6aafdd;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}
@@ -1555,12 +1555,12 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal:not(.is-editing) .abh-library-journal-scroll,.movie-page-hero-journal:not(.is-editing) .abh-library-journal > button[type="submit"],.movie-page-hero-journal:not(.is-editing) .abh-library-journal-clear,.movie-page-hero-journal:not(.is-editing) .abh-journal-error{display:none!important}
 .movie-page-hero-journal .abh-journal-notice:not([hidden]){display:block!important;margin:8px 0 0}
 .abh-library-inplace-slot{display:none!important}
-.movie-page-hero-journal button.journal-viewing-pencil{appearance:none!important;-webkit-appearance:none!important;position:absolute;right:4px;top:8px;z-index:2;display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;transform:none!important;filter:none!important;color:#445566!important;font:inherit!important;font-size:11px!important;font-weight:600!important;letter-spacing:normal!important;text-transform:none!important;text-decoration:none!important;line-height:1.2!important;cursor:pointer;opacity:0;transition:opacity .12s ease,color .12s ease}
+.movie-page-hero-journal button.journal-viewing-pencil{appearance:none!important;-webkit-appearance:none!important;position:absolute;right:10px;top:10px;z-index:2;display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:4px 2px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;transform:none!important;filter:none!important;color:#9aa8b3!important;font:inherit!important;font-size:12px!important;font-weight:700!important;letter-spacing:normal!important;text-transform:none!important;text-decoration:none!important;line-height:1.2!important;cursor:pointer;opacity:0;transition:opacity .12s ease,color .12s ease}
 .movie-page-hero-journal button.journal-viewing-pencil .abh-library-action-svg{display:none}
 .movie-page-hero-journal .journal-viewing:hover button.journal-viewing-pencil,.movie-page-hero-journal .journal-viewing:focus-within button.journal-viewing-pencil,.movie-page-hero-journal button.journal-viewing-pencil:focus-visible{opacity:1}
-.movie-page-hero-journal button.journal-viewing-pencil:hover,.movie-page-hero-journal button.journal-viewing-pencil:focus,.movie-page-hero-journal button.journal-viewing-pencil:focus-visible{color:#8899aa!important;outline:none;background:transparent!important}
+.movie-page-hero-journal button.journal-viewing-pencil:hover,.movie-page-hero-journal button.journal-viewing-pencil:focus,.movie-page-hero-journal button.journal-viewing-pencil:focus-visible{color:#F4C15A!important;outline:none;background:transparent!important}
 .movie-page-hero-journal .journal-viewing.is-inplace .journal-viewing-pencil{display:none!important}
-@media (hover:none){.movie-page-hero-journal button.journal-viewing-pencil{opacity:.8;width:44px!important;min-width:44px!important;height:44px!important}}
+@media (hover:none){.movie-page-hero-journal button.journal-viewing-pencil{opacity:1;width:auto!important;min-width:44px!important;height:auto!important;min-height:44px!important;padding:10px 8px!important;right:8px;top:4px}}
 .movie-page-hero-journal .journal-viewing.is-inplace{cursor:default;display:flex;flex-direction:column;gap:10px;margin-left:-16px;width:calc(100% + 16px);box-sizing:border-box;border:1px solid rgba(201,140,40,.5);border-radius:12px;background:rgba(15,23,30,.55);padding:12px;overflow:visible}
 .movie-page-hero-journal .journal-viewings-list:has(> .journal-viewing.is-inplace:only-child) .journal-viewing.is-inplace{margin-left:0;width:100%}
 .movie-page-hero-journal .journal-viewing.is-inplace.is-sortable{padding-left:.65rem;touch-action:auto;-webkit-user-select:auto;user-select:auto}

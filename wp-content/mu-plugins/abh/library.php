@@ -1497,7 +1497,7 @@ function abh_library_loop_head_css() {
 		. '.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:hover,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today:focus,.entry-content .abh-library-loop-head-cal a.abh-log-cal-today.is-current{border-bottom:1.5px solid #F4C15A!important;cursor:pointer;}'
 		. '@media (max-width:768px){.abh-library-loop-head-cal .abh-log-cal-month-full{display:none;}.abh-library-loop-head-cal .abh-log-cal-month-short{display:inline-block;}}'
 		. '@media (max-width:720px){'
-		. '.abh-library-loop-head-cal{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-items:stretch;gap:0;padding:4px 12px 0;--abh-cal-bump:3.6rem;}'
+		. '.abh-library-loop-head-cal{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-items:stretch;gap:0;padding:4px 12px 0;--abh-cal-bump:4.25rem;}'
 		. '.abh-library-loop-head-cal > .abh-library-loop-nav{grid-column:1;grid-row:1;z-index:1;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;}'
 		. '.abh-library-loop-head-cal > .abh-log-cal-year-form{grid-column:1;grid-row:2;z-index:2;width:100%;}'
 		. '.abh-library-loop-head-cal > .abh-log-cal-year-form .abh-log-cal-nav{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:6px 0 2px;width:100%;}'
@@ -2381,6 +2381,7 @@ function abh_library_list_counts( $user_id = 0 ) {
 			'watched'    => 0,
 			'unwatched'  => 0,
 			'calendar'   => 0,
+			'pinboard'   => 0,
 		);
 	}
 	$base      = array(
@@ -2395,6 +2396,7 @@ function abh_library_list_counts( $user_id = 0 ) {
 		'watched'    => isset( $watched['total'] ) ? (int) $watched['total'] : 0,
 		'unwatched'  => isset( $unwatched['total'] ) ? (int) $unwatched['total'] : 0,
 		'calendar'   => function_exists( 'abh_library_past_watched_date_count' ) ? abh_library_past_watched_date_count( $user_id ) : 0,
+		'pinboard'   => function_exists( 'abh_header_pinboard_count' ) ? abh_header_pinboard_count( $user_id ) : 0,
 	);
 }
 }
@@ -3430,6 +3432,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<p class="abh-conjure-status-primary"></p>';
 	$html .= '</div>';
 	$html .= '<button type="button" class="abh-conjure-filters-toggle" aria-pressed="false">' . esc_html__( 'Filters', 'abh' ) . '</button>';
+	$html .= '<button type="button" class="abh-conjure-modal-close" aria-label="' . esc_attr__( 'Close', 'abh' ) . '">&times;</button>';
 	$html .= '</header>';
 	$html .= '<div class="abh-conjure-cloud">';
 	$html .= '<div class="abh-conjure-tools">';
@@ -7010,17 +7013,6 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	$html .= abh_library_calendar_past_filter_markup( $month );
 	$html .= '</div></div>';
 	$html .= '<div class="abh-log-cal-agenda" hidden></div>';
-	$html .= '<div class="abh-log-cal-assign" hidden>';
-	$html .= '<div class="abh-log-cal-assign-label"><span class="abh-log-cal-assign-count">0</span> films selected</div>';
-	$html .= '<div class="abh-log-cal-assign-btns">';
-	$html .= '<button type="button" class="abh-log-cal-assign-today is-gold">Today</button>';
-	$html .= '<button type="button" class="abh-log-cal-assign-date">Pick date</button>';
-	$html .= '<button type="button" class="abh-log-cal-assign-month">This month</button>';
-	$html .= '<button type="button" class="abh-log-cal-assign-year" hidden>This year</button>';
-	$html .= '<button type="button" class="abh-log-cal-assign-reschedule" hidden>Reschedule</button>';
-	$html .= '<button type="button" class="abh-log-cal-assign-remove" hidden>Remove</button>';
-	$html .= '<button type="button" class="abh-log-cal-assign-undate" hidden>Remove date</button>';
-	$html .= '</div></div>';
 	$open_year = substr( $month, 0, 4 );
 	if ( ! isset( $years[ $open_year ] ) ) {
 		$years[ $open_year ] = array();
@@ -7030,20 +7022,18 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	$html .= '<div class="abh-log-cal-open-year">';
 	$html .= abh_library_calendar_year_bucket_markup( $open_year, $years[ $open_year ] );
 	$html .= '</div>';
-	if ( $undated ) {
-		$html .= '<div class="abh-log-cal-bucket" data-kind="undated">';
-		$html .= '<div class="abh-log-cal-bucket-head"><h3>No watch date (' . esc_html( (string) (int) $undated_n ) . ')</h3>';
-		$html .= '<div class="abh-log-cal-bucket-tools">';
-		$html .= abh_library_calendar_move_here_html();
-		$html .= abh_library_calendar_undated_sort_markup( (int) $undated_n );
-		$html .= '</div></div>';
-		$html .= '<div class="abh-log-cal-undated-body">';
-		$html .= '<div class="abh-log-cal-undated-films">';
-		foreach ( $undated as $row ) {
-			$html .= abh_library_viewing_chip_html( $row );
-		}
-		$html .= '</div></div></div>';
+	$html .= '<div class="abh-log-cal-bucket' . ( $undated ? '' : ' is-cal-empty' ) . '" data-kind="undated">';
+	$html .= '<div class="abh-log-cal-bucket-head"><h3>No watch date (' . esc_html( (string) (int) $undated_n ) . ')</h3>';
+	$html .= '<div class="abh-log-cal-bucket-tools">';
+	$html .= abh_library_calendar_move_here_html();
+	$html .= abh_library_calendar_undated_sort_markup( (int) $undated_n );
+	$html .= '</div></div>';
+	$html .= '<div class="abh-log-cal-undated-body">';
+	$html .= '<div class="abh-log-cal-undated-films">';
+	foreach ( $undated as $row ) {
+		$html .= abh_library_viewing_chip_html( $row );
 	}
+	$html .= '</div></div></div>';
 	$html .= '</div>';
 	if ( ! $items && abh_library_search_query() === '' ) {
 		$html .= '<p class="library-search-empty">No watched films yet. Mark a movie watched in your journal to start the list.</p>';
@@ -8042,7 +8032,7 @@ add_action(
 		$css .= '.controls-bar-viewings .abh-log-cal-year-go{margin:0;}';
 		$css .= '.abh-log-cal-weekdays,.abh-log-cal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;box-sizing:border-box;}';
 		$css .= '.abh-log-cal-days{border:1px solid #e2e8ec;border-radius:8px;overflow:hidden;background:transparent;}';
-		$css .= '.abh-log-cal-dots,.abh-log-cal-dot-more,.abh-log-cal-agenda,.abh-log-cal-assign{display:none;}';
+		$css .= '.abh-log-cal-dots,.abh-log-cal-dot-more,.abh-log-cal-agenda{display:none;}';
 		$css .= '.abh-log-cal-weekdays span{text-align:center;font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#5c6f7c;padding:.35rem 0;}';
 		$css .= '.abh-log-cal-day{min-height:4.75rem;border:0;border-right:1px solid #e2e8ec;border-bottom:1px solid #e2e8ec;padding:.28rem .32rem .32rem;background:transparent;box-sizing:border-box;min-width:0;overflow:hidden;}';
 		$css .= '.abh-log-cal-day:nth-child(7n){border-right:0;}';
@@ -8120,7 +8110,7 @@ add_action(
 		. '.abh-log-cal-card-stroke{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 0 #dbe4ea) drop-shadow(0 -1px 0 #dbe4ea) drop-shadow(1px 0 0 #dbe4ea) drop-shadow(-1px 0 0 #dbe4ea);}'
 		. '.abh-log-cal-card-edge{position:absolute;inset:0;background:#f6f8fa;clip-path:var(--abh-cal-clip);}'
 		. '.abh-log-cal-bucket[data-kind="cal"]{position:relative;z-index:1;margin:0;padding:calc(var(--abh-cal-bump) + .35rem) .95rem .75rem;border:0;border-radius:14px;background:transparent;box-sizing:border-box;clip-path:var(--abh-cal-clip);}'
-		. '@media (max-width:720px){.abh-log-cal-card{--abh-cal-bump:3.6rem;--abh-cal-clip:inset(0 round 14px);}.abh-log-cal-bucket[data-kind="cal"]{padding-left:.7rem;padding-right:.7rem;padding-bottom:.55rem;}.abh-log-cal-foot{justify-content:center;margin-top:.4rem;}.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next{font-size:26px!important;width:44px;min-width:44px;height:44px;}}';
+		. '@media (max-width:720px){.abh-log-cal-card{--abh-cal-bump:4.25rem;--abh-cal-clip:inset(0 round 14px);}.abh-log-cal-bucket[data-kind="cal"]{padding-left:.7rem;padding-right:.7rem;padding-bottom:.55rem;}.abh-log-cal-foot{justify-content:center;margin-top:.4rem;}.entry-content .abh-library-loop-head-cal a.abh-log-cal-prev,.entry-content .abh-library-loop-head-cal a.abh-log-cal-next{font-size:26px!important;width:44px;min-width:44px;height:44px;}}';
 		$css .= '.abh-log-cal-month-films{min-height:2.6rem;}';
 		$css .= '.abh-log-cal-bucket[data-kind="month"].is-cal-empty{padding-top:.55rem;padding-bottom:.55rem;}';
 		$css .= '.abh-log-cal-bucket[data-kind="month"].is-cal-empty .abh-log-cal-bucket-head{margin-bottom:0;}';
@@ -8135,7 +8125,7 @@ add_action(
 		$css .= '.abh-log-cal-year-field,.abh-log-cal-month-field{pointer-events:auto;}';
 		$css .= '.abh-log-cal-bucket[data-kind="year"].is-cal-assign,.abh-log-cal-bucket[data-kind="month"].is-cal-assign{-webkit-user-select:none;user-select:none;cursor:pointer;}';
 		$css .= '.abh-log-cal-bucket[data-kind="year"].is-cal-assign .abh-log-cal-year-field,.abh-log-cal-bucket[data-kind="month"].is-cal-assign .abh-log-cal-month-field{position:relative;z-index:5;}';
-		$css .= '.abh-log-cal-bucket[data-kind="year"].is-drop .abh-log-cal-year-field,.abh-log-cal-year-field.is-drop,.abh-log-cal-bucket[data-kind="month"].is-drop .abh-log-cal-month-field,.abh-log-cal-month-field.is-drop{color:#F4C15A;}';
+		$css .= '.abh-log-cal-bucket[data-kind="year"].is-drop .abh-log-cal-year-field,.abh-log-cal-year-field.is-drop,.abh-log-cal-bucket[data-kind="month"].is-drop .abh-log-cal-month-field,.abh-log-cal-month-field.is-drop,.abh-log-cal-bucket[data-kind="undated"].is-drop .abh-log-cal-bucket-head h3,.abh-log-cal-bucket-head h3.is-drop{color:#F4C15A;}';
 		$css .= '@media (hover:hover) and (pointer:fine){.abh-log-cal-bucket[data-kind="year"].is-cal-assign:hover:not(:has(.abh-log-cal-bucket-tools:hover)),.abh-log-cal-bucket[data-kind="month"].is-cal-assign:hover:not(:has(.abh-log-cal-bucket-tools:hover)),.abh-log-cal-bucket[data-kind="undated"].is-cal-assign:hover:not(:has(.abh-log-cal-item:hover)):not(:has(.abh-log-cal-undated-sort:hover)){background:rgba(244,193,90,.12);box-shadow:inset 0 0 0 2px #F4C15A;}.abh-log-cal-bucket[data-kind="year"].is-cal-assign:hover:not(:has(.abh-log-cal-bucket-tools:hover)) .abh-log-cal-year-field,.abh-log-cal-bucket[data-kind="month"].is-cal-assign:hover:not(:has(.abh-log-cal-bucket-tools:hover)) .abh-log-cal-month-field,.abh-log-cal-bucket[data-kind="undated"].is-cal-assign:hover:not(:has(.abh-log-cal-item:hover)):not(:has(.abh-log-cal-undated-sort:hover)) .abh-log-cal-bucket-head h3{color:#F4C15A;}}';
 		$css .= '.abh-log-cal-open-month,.abh-log-cal-open-year{margin:1.1rem 0 0;}'
 		. '.abh-log-cal-open-year .abh-log-cal-bucket[data-kind="year"],.abh-log-cal-open-month .abh-log-cal-bucket[data-kind="month"]{margin:0;}'
@@ -8150,7 +8140,7 @@ add_action(
 		$css .= '.abh-log-cal-undated-sort.is-sort-off{opacity:.45;pointer-events:none;}';
 		$css .= 'button.abh-log-cal-undated-sort-opt:disabled,button.abh-log-cal-undated-sort-opt:disabled:hover,button.abh-log-cal-undated-sort-opt:disabled:focus-visible,.abh-log-cal-undated-sort.is-sort-off .abh-log-cal-undated-sort-opt,.abh-log-cal-undated-sort.is-sort-off .abh-log-cal-undated-sort-opt.is-current,.abh-log-cal-undated-sort.is-sort-off .abh-log-cal-undated-sort-opt:hover,.abh-log-cal-undated-sort.is-sort-off .abh-log-cal-undated-sort-opt.is-current:hover{cursor:default;color:#9aafbb;background:transparent;}';
 		$css .= '.abh-log-cal-undated-body{display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%;box-sizing:border-box;}';
-		$css .= '.abh-log-cal-undated-films{flex:1 1 auto;min-width:0;}';
+		$css .= '.abh-log-cal-undated-films{flex:1 1 auto;min-width:0;min-height:2.6rem;}';
 		$css .= '@media (hover:hover) and (pointer:fine){.abh-log-cal-item:hover{background:#eef3f6;color:#F4C15A;}.abh-log-cal-item.is-scheduled:hover{background:rgba(244,193,90,.22);}.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-name:hover,.abh-log-cal-name:focus{color:#F4C15A!important;}}';
 		$css .= '.abh-log-cal-item.is-cal-selected,.abh-log-cal-item.is-cal-selected:hover,.abh-log-cal-item.is-cal-selected:focus-within{box-shadow:inset 0 0 0 2px #F4C15A;background:rgba(244,193,90,.18);color:#F4C15A;}';
 		$css .= '.abh-log-cal-format{display:block;font-weight:500;color:#6b7c86;font-size:.7rem;}';
@@ -8279,34 +8269,23 @@ add_action(
 		$css .= '.abh-log-cal-dots{display:flex;gap:2px;justify-content:center;min-height:5px;}';
 		$css .= '.abh-log-cal-dot{display:block;width:5px;height:5px;border-radius:50%;background:#F4C15A;flex:0 0 auto;}';
 		$css .= '.abh-log-cal-dot-more{display:block;font-size:8px;line-height:1;color:#7a8f9e;font-weight:600;}';
-		$css .= '.abh-log-cal-agenda[hidden],.abh-log-cal-assign[hidden]{display:none!important;}';
+		$css .= '.abh-log-cal-agenda[hidden]{display:none!important;}';
 		$css .= '.abh-log-cal-agenda{display:block;margin:8px 0 0;padding:0 4px 4px;}';
 		$css .= '.abh-log-cal-agenda-head{padding:10px 4px 6px;border-top:1px solid rgba(244,193,90,.16);font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#7a8f9e;}';
 		$css .= '.abh-log-cal-agenda-empty{margin:0;padding:8px 4px 4px;font-size:12px;color:#7a8f9e;}';
 		$css .= '.abh-log-cal-agenda-list{display:flex;flex-direction:column;gap:4px;}';
-		$css .= '.abh-log-cal-agenda .abh-log-cal-item{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;width:100%;max-width:none;margin:0;padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.3;box-sizing:border-box;}';
+		$css .= '.abh-log-cal-agenda .abh-log-cal-item{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;width:100%;max-width:none;margin:0;padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.3;box-sizing:border-box;touch-action:none;}';
 		$css .= '.abh-log-cal-agenda .abh-log-cal-handle{display:inline-flex;width:22px;min-width:22px;min-height:22px;margin:0;}';
 		$css .= '.abh-log-cal-agenda .abh-log-cal-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;}';
 		$css .= '.abh-log-cal-agenda .abh-log-cal-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}';
 		$css .= '.abh-log-cal-agenda .abh-log-cal-item-year{display:inline;flex:0 0 auto;font-size:11px;font-weight:500;color:#7a8f9e;}';
 		$css .= '.abh-log-cal-agenda .abh-log-cal-timer,.abh-log-cal-agenda .abh-log-cal-rating{display:inline-flex;}';
 		$css .= '.abh-log-cal-move-here{display:none;align-items:center;gap:4px;font-size:10px;font-weight:600;letter-spacing:.02em;color:#182533;white-space:nowrap;}';
-		$css .= '.abh-log-cal-bucket.is-cal-assign:not([data-kind="cal"]){transition:background .2s ease,box-shadow .2s ease;background:rgba(244,193,90,.14);box-shadow:inset 0 0 0 2px #F4C15A;}';
 		$css .= '.abh-log-cal-bucket.is-cal-assign .abh-log-cal-move-here{display:flex;color:#F4C15A;}';
 		$css .= '.abh-log-cal-bucket.is-cal-assign .abh-log-cal-undated-sort{display:none;}';
-		$css .= '.abh-log-cal-bucket.is-cal-assign .abh-log-cal-bucket-head h3,.abh-log-cal-bucket.is-cal-assign .abh-log-cal-month-field,.abh-log-cal-bucket.is-cal-assign .abh-log-cal-year-field{color:#F4C15A;}';
-		$css .= '.abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad){background:rgba(244,193,90,.16);box-shadow:inset 0 0 0 2px #F4C15A;border-radius:6px;}';
-		$css .= '.abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad) .abh-log-cal-num{color:#F4C15A;font-weight:600;}';
+		$css .= '@media (hover:none),(pointer:coarse){.abh-log-cal-bucket.is-cal-assign:not([data-kind="cal"]){transition:background .2s ease,box-shadow .2s ease;background:rgba(244,193,90,.14);box-shadow:inset 0 0 0 2px #F4C15A;}.abh-log-cal-bucket.is-cal-assign .abh-log-cal-bucket-head h3,.abh-log-cal-bucket.is-cal-assign .abh-log-cal-month-field,.abh-log-cal-bucket.is-cal-assign .abh-log-cal-year-field{color:#F4C15A;}.abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad){background:rgba(244,193,90,.16);box-shadow:inset 0 0 0 2px #F4C15A;border-radius:6px;}.abh-log-cal-days.is-cal-assign .abh-log-cal-day:not(.is-pad) .abh-log-cal-num{color:#F4C15A;font-weight:600;}}';
 		$css .= '.abh-log-cal-item.is-cal-selected .abh-log-cal-handle{color:#F4C15A;}';
-		$css .= '.abh-log-cal-assign{display:block;position:fixed;left:0;right:0;bottom:0;z-index:100;margin:0;padding:10px 12px calc(20px + env(safe-area-inset-bottom,0px));background:#0e1a28;border-top:1px solid rgba(42,58,74,.95);transform:translateY(0);transition:transform .2s ease-out;}';
-		$css .= '.abh-log-cal-assign-label{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:#F4C15A;}';
-		$css .= '.abh-log-cal-assign-count{display:inline-block;padding:1px 6px;border-radius:8px;background:rgba(244,193,90,.15);font-weight:500;}';
-		$css .= '.abh-log-cal-assign-btns{display:flex;gap:6px;}';
-		$css .= '.abh-log-cal-assign button{flex:1;padding:9px 0;border-radius:8px;border:.5px solid #2a3a4a;background:rgba(26,35,50,.5);color:#7a8f9e;font-size:11px;font-weight:600;line-height:1.2;text-align:center;cursor:pointer;}';
-		$css .= '.abh-log-cal-assign button[hidden]{display:none!important;}';
-		$css .= '.abh-log-cal-assign .abh-log-cal-assign-today,.abh-log-cal-assign button.is-gold{border-color:rgba(244,193,90,.3);color:#F4C15A;}';
-		$css .= 'body.abh-cal-has-bar .abh-log-calendar{padding-bottom:88px;}';
-		$css .= '.abh-log-cal-toast{position:fixed;left:50%;bottom:84px;z-index:101;transform:translateX(-50%);padding:8px 16px;border-radius:8px;border:.5px solid rgba(244,193,90,.3);background:rgba(244,193,90,.15);color:#F4C15A;font-size:12px;font-weight:600;white-space:nowrap;animation:abh-cal-toast 2s ease forwards;pointer-events:none;}';
+		$css .= '.abh-log-cal-toast{position:fixed;left:50%;bottom:24px;z-index:101;transform:translateX(-50%);padding:8px 16px;border-radius:8px;border:.5px solid rgba(244,193,90,.3);background:rgba(244,193,90,.15);color:#F4C15A;font-size:12px;font-weight:600;white-space:nowrap;animation:abh-cal-toast 2s ease forwards;pointer-events:none;}';
 		$css .= '@keyframes abh-cal-toast{0%,70%{opacity:1;}100%{opacity:0;}}';
 		$css .= '.abh-log-cal-undate-from{display:none;}';
 		$css .= '.abh-log-cal-open-month,.abh-log-cal-open-year{margin:.65rem 0 0;}';
@@ -10587,51 +10566,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }, 2100);
     }
     function calPaintAssignBar() {
-      var bar = cal.querySelector(".abh-log-cal-assign");
-      if (!bar) return;
-      var ids = calSelectedIds();
-      var on = calIsPhone() && ids.length > 0;
-      bar.hidden = !on;
-      document.body.classList.toggle("abh-cal-has-bar", on);
-      if (!on) return;
-      var kind = calSelectionKind();
-      var count = bar.querySelector(".abh-log-cal-assign-count");
-      var label = bar.querySelector(".abh-log-cal-assign-label");
-      if (count) count.textContent = String(ids.length);
-      if (label) {
-        var rest = label.childNodes[label.childNodes.length - 1];
-        if (rest && rest.nodeType === 3) rest.textContent = ids.length === 1 ? " film selected" : " films selected";
-      }
-      function show(sel, vis) {
-        var btn = bar.querySelector(sel);
-        if (btn) btn.hidden = !vis;
-      }
-      show(".abh-log-cal-assign-today", kind === "undated" || kind === "month" || kind === "year");
-      show(".abh-log-cal-assign-date", kind === "undated" || kind === "month" || kind === "year");
-      show(".abh-log-cal-assign-month", kind === "undated" || kind === "year");
-      show(".abh-log-cal-assign-year", kind === "undated");
-      show(".abh-log-cal-assign-reschedule", kind === "day");
-      show(".abh-log-cal-assign-remove", kind === "month" || kind === "year");
-      show(".abh-log-cal-assign-undate", kind === "day");
-      bar.querySelectorAll(".abh-log-cal-assign-btns button").forEach(function (btn) {
-        btn.classList.toggle("is-gold", false);
-      });
-      var goldSel = kind === "day" ? ".abh-log-cal-assign-reschedule" : ".abh-log-cal-assign-today";
-      var goldBtn = bar.querySelector(goldSel);
-      if (goldBtn && !goldBtn.hidden) goldBtn.classList.add("is-gold");
-    }
-    function calAssignSelectedToThisYear() {
-      var yk = String(month || "").slice(0, 4);
-      var ids = [];
-      var fromAt = "";
-      calSelectedIds().forEach(function (id) {
-        var at = calRowWatchedAt(id);
-        if (!calCanDropOnYear(at, yk)) return;
-        if (!ids.length) fromAt = at;
-        if (at === fromAt) ids.push(id);
-      });
-      if (!ids.length) return false;
-      return !!calAssignIdsToYear(ids, yk, fromAt);
+      document.body.classList.remove("abh-cal-has-bar");
     }
     function calUndateSelected() {
       var ids = calSelectedIds().filter(function (id) {
@@ -10660,69 +10595,6 @@ document.addEventListener("DOMContentLoaded", function () {
       if (scroll) {
         var box = cal.querySelector(".abh-log-cal-agenda");
         if (box && box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
-      }
-    }
-    function calCanAssignIso(from, iso) {
-      from = calNormAt(from);
-      iso = String(iso || "");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso === from) return false;
-      if (maxMonth && iso.slice(0, 7) > maxMonth) return false;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(from)) return iso.slice(0, 7) === from.slice(0, 7);
-      if (/^\d{4}-\d{2}$/.test(from) || /^\d{4}$/.test(from) || from === "") return true;
-      return false;
-    }
-    function calAssignSelectedToIso(iso) {
-      iso = String(iso || "");
-      var pickIds = [];
-      var fromAt = "";
-      calSelectedIds().forEach(function (id) {
-        var at = calRowWatchedAt(id);
-        if (!calCanAssignIso(at, iso)) return;
-        if (!pickIds.length) fromAt = at;
-        if (at === fromAt) pickIds.push(id);
-      });
-      if (!pickIds.length) return false;
-      if (!calDayMoveConfirm(pickIds, iso)) return false;
-      calPickIso = iso;
-      calStampYears(pickIds, iso, fromAt);
-      pickIds.forEach(function (id) { calSaveYear(id, iso, fromAt); });
-      if (iso.slice(0, 7) !== month) setMonth(iso.slice(0, 7));
-      return true;
-    }
-    function calAssignSelectedToThisMonth() {
-      var ym = String(month || "");
-      var ids = [];
-      var fromAt = "";
-      calSelectedIds().forEach(function (id) {
-        var at = calRowWatchedAt(id);
-        if (!calCanDropOnMonth(at, ym)) return;
-        if (!ids.length) fromAt = at;
-        if (at === fromAt) ids.push(id);
-      });
-      if (!ids.length) return false;
-      return !!calAssignIdsToMonth(ids, ym, fromAt, false);
-    }
-    function calPromptPickDate() {
-      var inp = document.createElement("input");
-      inp.type = "date";
-      inp.value = calPickIso || todayIso || "";
-      if (maxMonth) {
-        var last = new Date(parseInt(maxMonth.slice(0, 4), 10), parseInt(maxMonth.slice(5, 7), 10), 0);
-        inp.max = last.getFullYear() + "-" + pad(last.getMonth() + 1) + "-" + pad(last.getDate());
-      }
-      inp.setAttribute("aria-label", "Pick date");
-      inp.style.cssText = "position:fixed;left:12px;top:12px;opacity:0;width:1px;height:1px;";
-      document.body.appendChild(inp);
-      inp.addEventListener("change", function () {
-        var iso = inp.value;
-        if (inp.parentNode) inp.parentNode.removeChild(inp);
-        if (iso) calAssignSelectedToIso(iso);
-      });
-      try {
-        if (typeof inp.showPicker === "function") inp.showPicker();
-        else inp.click();
-      } catch (err) {
-        inp.click();
       }
     }
     function calViewerToday() {
@@ -10973,7 +10845,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!years[openYear]) years[openYear] = [];
         ex += calOpenMonthHtml(monthOnly);
         ex += calOpenYearHtml(years[openYear] || []);
-        if (undated.length) ex += calUndatedHtml(calChips(undated, "undated"), undated.length);
+        ex += calUndatedHtml(calChips(undated, "undated"), undated.length);
         extras.innerHTML = ex;
       }
       calSyncPickedDay();
@@ -11230,13 +11102,15 @@ document.addEventListener("DOMContentLoaded", function () {
       if (calDrag) return false;
       var monthHit = event.target.closest(".abh-log-cal-month-drop")
         || event.target.closest(".abh-log-cal-month-field")
-        || event.target.closest('.abh-log-cal-bucket[data-kind="month"].is-cal-assign');
+        || event.target.closest('.abh-log-cal-bucket[data-kind="month"]');
       if (!monthHit || !cal.contains(monthHit)) return false;
       var monthBucketHit = monthHit.closest('.abh-log-cal-bucket[data-kind="month"]');
       var monthClickBlocked = event.target.closest(".abh-log-cal-item")
         || event.target.closest(".abh-log-cal-undate")
         || event.target.closest(".abh-log-cal-handle")
-        || event.target.closest(".abh-log-cal-check");
+        || event.target.closest(".abh-log-cal-check")
+        || event.target.closest(".abh-log-cal-bucket-tools")
+        || event.target.closest(".abh-log-cal-undated-sort");
       if (!monthBucketHit || monthClickBlocked) return false;
       if (!calAssignSelectedToMonthBucket(monthBucketHit)) return false;
       event.preventDefault();
@@ -11260,8 +11134,8 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!event || !event.target || typeof event.target.closest !== "function") return false;
       if (calDrag) return false;
       var bucket = event.target.closest('.abh-log-cal-bucket[data-kind="undated"]');
-      if (!bucket || !cal.contains(bucket) || !bucket.classList.contains("is-cal-assign")) return false;
-      if (event.target.closest(".abh-log-cal-item") || event.target.closest(".abh-log-cal-undated-sort")) return false;
+      if (!bucket || !cal.contains(bucket)) return false;
+      if (event.target.closest(".abh-log-cal-item") || event.target.closest(".abh-log-cal-undated-sort") || event.target.closest(".abh-log-cal-bucket-tools")) return false;
       if (!calUndateSelected()) return false;
       event.preventDefault();
       return true;
@@ -11290,62 +11164,6 @@ document.addEventListener("DOMContentLoaded", function () {
           event.preventDefault();
           return;
         }
-      }
-      var assignToday = typeof event.target.closest === "function"
-        ? event.target.closest(".abh-log-cal-assign-today")
-        : null;
-      if (assignToday && cal.contains(assignToday)) {
-        event.preventDefault();
-        calAssignSelectedToIso(todayIso);
-        return;
-      }
-      var assignDate = typeof event.target.closest === "function"
-        ? event.target.closest(".abh-log-cal-assign-date")
-        : null;
-      if (assignDate && cal.contains(assignDate)) {
-        event.preventDefault();
-        calPromptPickDate();
-        return;
-      }
-      var assignMonth = typeof event.target.closest === "function"
-        ? event.target.closest(".abh-log-cal-assign-month")
-        : null;
-      if (assignMonth && cal.contains(assignMonth)) {
-        event.preventDefault();
-        calAssignSelectedToThisMonth();
-        return;
-      }
-      var assignYear = typeof event.target.closest === "function"
-        ? event.target.closest(".abh-log-cal-assign-year")
-        : null;
-      if (assignYear && cal.contains(assignYear)) {
-        event.preventDefault();
-        calAssignSelectedToThisYear();
-        return;
-      }
-      var assignReschedule = typeof event.target.closest === "function"
-        ? event.target.closest(".abh-log-cal-assign-reschedule")
-        : null;
-      if (assignReschedule && cal.contains(assignReschedule)) {
-        event.preventDefault();
-        calPromptPickDate();
-        return;
-      }
-      var assignRemove = typeof event.target.closest === "function"
-        ? event.target.closest(".abh-log-cal-assign-remove")
-        : null;
-      if (assignRemove && cal.contains(assignRemove)) {
-        event.preventDefault();
-        calUndateSelected();
-        return;
-      }
-      var assignUndate = typeof event.target.closest === "function"
-        ? event.target.closest(".abh-log-cal-assign-undate")
-        : null;
-      if (assignUndate && cal.contains(assignUndate)) {
-        event.preventDefault();
-        calUndateSelected();
-        return;
       }
       if (calMonthAssignFromEvent(event)) return;
       if (calYearAssignFromEvent(event)) return;
@@ -11458,7 +11276,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (calIsPhone() && calSelectedIds().length) {
         var keep = typeof event.target.closest === "function"
-          ? event.target.closest(".abh-log-cal-item, .abh-log-cal-handle, .abh-log-cal-assign, .abh-log-cal-bucket.is-cal-assign, .abh-log-cal-day[data-date], .abh-log-cal-undate, .abh-log-cal-undated-sort, .abh-library-loop-head-cal, button, a, select, input")
+          ? event.target.closest(".abh-log-cal-item, .abh-log-cal-handle, .abh-log-cal-bucket.is-cal-assign, .abh-log-cal-bucket[data-kind=\"month\"], .abh-log-cal-bucket[data-kind=\"undated\"], .abh-log-cal-day[data-date], .abh-log-cal-undate, .abh-log-cal-undated-sort, .abh-library-loop-head-cal, button, a, select, input")
           : null;
         if (!keep) {
           calClearSelected();
@@ -11534,7 +11352,7 @@ document.addEventListener("DOMContentLoaded", function () {
         calHidePop();
       }
     });
-    document.addEventListener("pointerdown", calDragPointerDown);
+    document.addEventListener("pointerdown", calDragPointerDown, { passive: false });
     document.addEventListener("pointerdown", function (event) {
       if (event.button && event.button !== 0) return;
       if (!event.target || typeof event.target.closest !== "function") return;
@@ -11552,7 +11370,6 @@ document.addEventListener("DOMContentLoaded", function () {
         || event.target.closest(".abh-log-cal-open-month")
         || event.target.closest(".abh-log-cal-days")
         || event.target.closest(".abh-log-cal-agenda")
-        || event.target.closest(".abh-log-cal-assign")
         || event.target.closest(".abh-library-loop-head-cal")
         || event.target.closest(".abh-log-cal-year-form")) {
         return;
@@ -11698,7 +11515,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function calUndatedHtml(chips, count) {
       var head = '<div class="abh-log-cal-bucket-head"><h3>No watch date (' + count + ")</h3>" +
         '<div class="abh-log-cal-bucket-tools"><span class="abh-log-cal-move-here" hidden>＋ Move here</span>' + calUndatedSortHtml("undated", count) + "</div></div>";
-      return '<div class="abh-log-cal-bucket" data-kind="undated">' + head +
+      return '<div class="abh-log-cal-bucket' + (count ? "" : " is-cal-empty") + '" data-kind="undated">' + head +
         '<div class="abh-log-cal-undated-body">' +
         '<div class="abh-log-cal-undated-films">' + (chips || "") + "</div></div></div>";
     }
@@ -11711,14 +11528,20 @@ document.addEventListener("DOMContentLoaded", function () {
       calBucketSort[kind] = next;
       render();
     }
-    function calYearMoveConfirm(ids, year) {
-      if (ids.length === 1) {
+    function calMoveWho(ids) {
+      if ((ids || []).length === 1) {
         var row = items.filter(function (it) { return String(it.library_id) === String(ids[0]); })[0];
         var title = row && row.title ? String(row.title) : "this movie";
         var ry = row && row.year ? " (" + row.year + ")" : "";
-        return window.confirm("Move " + title + ry + " to " + year + "?");
+        return title + ry;
       }
-      return window.confirm("Move " + ids.length + " movies to " + year + "?");
+      return ((ids && ids.length) || 0) + " movies";
+    }
+    function calMoveConfirm(ids, dest) {
+      return window.confirm("Move " + calMoveWho(ids) + " to " + dest + "?");
+    }
+    function calYearMoveConfirm(ids, year) {
+      return calMoveConfirm(ids, "Sometime in " + year);
     }
     function calAssignIdsToYear(ids, year, fromAt) {
       year = String(year || "");
@@ -11771,16 +11594,6 @@ document.addEventListener("DOMContentLoaded", function () {
         return !!bucket.querySelector('.abh-log-cal-item[data-entry-id="' + id + '"]');
       });
     }
-    function calSelectedMonthCardIds() {
-      var ids = calSelectedIdsInBucket(cal.querySelector('.abh-log-cal-bucket[data-kind="month"]'));
-      calSelectedIds().forEach(function (id) {
-        if (ids.indexOf(id) !== -1) return;
-        var row = items.filter(function (it) { return String(it.library_id) === String(id); })[0];
-        var at = row && row.watched_at ? String(row.watched_at) : "";
-        if (at === month || (at.slice(0, 7) === month && /^\d{4}-\d{2}-\d{2}$/.test(at))) ids.push(id);
-      });
-      return ids;
-    }
     function calJumpToCalendar() {
       var target = document.querySelector(".abh-library-loop-head-cal")
         || document.querySelector(".abh-log-cal-nav")
@@ -11791,17 +11604,7 @@ document.addEventListener("DOMContentLoaded", function () {
       window.scrollTo(0, Math.max(0, top - 8));
     }
     function calMonthMoveConfirm(ids, ym) {
-      var parts = String(ym || "").split("-");
-      var y = parseInt(parts[0], 10);
-      var m = parseInt(parts[1], 10);
-      var label = (monthNames[m - 1] || "") + (y ? (", " + y) : "");
-      if (ids.length === 1) {
-        var row = items.filter(function (it) { return String(it.library_id) === String(ids[0]); })[0];
-        var title = row && row.title ? String(row.title) : "this movie";
-        var ry = row && row.year ? " (" + row.year + ")" : "";
-        return window.confirm("Move " + title + ry + " to " + label + "?");
-      }
-      return window.confirm("Move " + ids.length + " movies to " + label + "?");
+      return calMoveConfirm(ids, calMonthFieldLabel(ym));
     }
     function calDayLabel(iso) {
       var p = String(iso || "").split("-");
@@ -11815,15 +11618,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function calDayMoveConfirm(ids, iso) {
       var label = calDayLabel(iso);
       var future = !!(todayIso && /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) && String(iso) > todayIso);
-      var who;
-      if (ids.length === 1) {
-        var row = items.filter(function (it) { return String(it.library_id) === String(ids[0]); })[0];
-        var title = row && row.title ? String(row.title) : "this movie";
-        var ry = row && row.year ? " (" + row.year + ")" : "";
-        who = title + ry;
-      } else {
-        who = ids.length + " movies";
-      }
+      var who = calMoveWho(ids);
       if (future) {
         return window.confirm("Schedule " + who + " on " + label + "?");
       }
@@ -11838,6 +11633,17 @@ document.addEventListener("DOMContentLoaded", function () {
       calStampYears(ids, iso, fromAt);
       ids.forEach(function (id) {
         calSaveYear(id, iso, fromAt);
+      });
+      return true;
+    }
+    function calAssignIdsToUndated(ids, fromAt) {
+      fromAt = calNormAt(fromAt);
+      ids = ids || [];
+      if (!ids.length || !calCanDropOnUndated(fromAt)) return false;
+      if (!calUndateConfirm(ids, calUndateFromLabel(ids))) return false;
+      calStampYears(ids, "", fromAt);
+      ids.forEach(function (id) {
+        calSaveYear(id, "", fromAt);
       });
       return true;
     }
@@ -11966,7 +11772,7 @@ document.addEventListener("DOMContentLoaded", function () {
       };
     }
     function calClearDrop() {
-      cal.querySelectorAll(".abh-log-cal-bucket.is-drop, .abh-log-cal-day.is-drop, .abh-log-cal-month-films.is-drop, .abh-log-cal-year-field.is-drop, .abh-log-cal-month-field.is-drop").forEach(function (el) {
+      cal.querySelectorAll(".abh-log-cal-bucket.is-drop, .abh-log-cal-day.is-drop, .abh-log-cal-month-films.is-drop, .abh-log-cal-year-field.is-drop, .abh-log-cal-month-field.is-drop, .abh-log-cal-bucket-head h3.is-drop").forEach(function (el) {
         el.classList.remove("is-drop");
       });
     }
@@ -12009,17 +11815,19 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       return null;
     }
-    function calMonthBucketAt(x, y) {
-      var bucket = cal.querySelector('.abh-log-cal-open-month .abh-log-cal-bucket[data-kind="month"]');
-      if (!bucket || !cal.contains(bucket)) return null;
-      var box = bucket.getBoundingClientRect();
-      if (x < box.left || x > box.right || y < box.top || y > box.bottom) return null;
+    function calPointInBox(x, y, el) {
+      if (!el || !el.getBoundingClientRect) return false;
+      var box = el.getBoundingClientRect();
+      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    }
+    function calBucketHitAt(bucket, x, y) {
+      if (!bucket || !cal.contains(bucket) || !calPointInBox(x, y, bucket)) return null;
       var tools = bucket.querySelector(":scope > .abh-log-cal-bucket-head .abh-log-cal-bucket-tools");
-      if (tools) {
-        var t = tools.getBoundingClientRect();
-        if (x >= t.left && x <= t.right && y >= t.top && y <= t.bottom) return null;
-      }
+      if (tools && calPointInBox(x, y, tools)) return null;
       return bucket;
+    }
+    function calMonthBucketAt(x, y) {
+      return calBucketHitAt(cal.querySelector('.abh-log-cal-open-month .abh-log-cal-bucket[data-kind="month"]'), x, y);
     }
     function calCanDropOnYear(from, year) {
       from = calNormAt(from);
@@ -12033,15 +11841,8 @@ document.addEventListener("DOMContentLoaded", function () {
       var buckets = cal.querySelectorAll('.abh-log-cal-bucket[data-kind="year"]');
       var i;
       for (i = 0; i < buckets.length; i++) {
-        var bucket = buckets[i];
-        var box = bucket.getBoundingClientRect();
-        if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
-        var tools = bucket.querySelector(":scope > .abh-log-cal-bucket-head .abh-log-cal-bucket-tools");
-        if (tools) {
-          var t = tools.getBoundingClientRect();
-          if (x >= t.left && x <= t.right && y >= t.top && y <= t.bottom) continue;
-        }
-        return bucket;
+        var hit = calBucketHitAt(buckets[i], x, y);
+        if (hit) return hit;
       }
       return null;
     }
@@ -12050,10 +11851,32 @@ document.addEventListener("DOMContentLoaded", function () {
       return bucket ? bucket.querySelector(".abh-log-cal-year-field") : null;
     }
     function calUndatedBucketAt(x, y) {
-      var el = document.elementFromPoint(x, y);
-      if (!el || typeof el.closest !== "function") return null;
-      var bucket = el.closest('.abh-log-cal-bucket[data-kind="undated"]');
-      return bucket && cal.contains(bucket) ? bucket : null;
+      return calBucketHitAt(cal.querySelector('.abh-log-cal-bucket[data-kind="undated"]'), x, y);
+    }
+    function calCanDropOnUndated(from) {
+      from = calNormAt(from);
+      return from !== "" && /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(from);
+    }
+    function calDropTargetAt(x, y, from) {
+      from = calNormAt(from);
+      var monthB = calMonthBucketAt(x, y);
+      if (monthB && calCanDropOnMonth(from, monthB.getAttribute("data-month") || month || "")) {
+        return { kind: "month", el: monthB, field: monthB.querySelector(".abh-log-cal-month-field"), ym: monthB.getAttribute("data-month") || month || "" };
+      }
+      var yearB = calYearBucketAt(x, y);
+      if (yearB && calCanDropOnYear(from, yearB.getAttribute("data-year") || "")) {
+        return { kind: "year", el: yearB, field: yearB.querySelector(".abh-log-cal-year-field"), year: yearB.getAttribute("data-year") || "" };
+      }
+      var undatedB = calUndatedBucketAt(x, y);
+      if (undatedB && calCanDropOnUndated(from)) {
+        return { kind: "undated", el: undatedB, field: undatedB.querySelector(".abh-log-cal-bucket-head h3") };
+      }
+      var day = calDayAt(x, y);
+      var iso = day ? (day.getAttribute("data-date") || "") : "";
+      if (day && calCanDropOnDay(from, iso)) {
+        return { kind: "day", el: day, iso: iso };
+      }
+      return null;
     }
     function calSelectedIds() {
       return Object.keys(calSelected).filter(function (id) { return calSelected[id]; });
@@ -12077,11 +11900,21 @@ document.addEventListener("DOMContentLoaded", function () {
       if (/^\d{4}$/.test(at)) return 1;
       return 0;
     }
+    function calSelectedRank() {
+      var rank = 0;
+      calSelectedIds().forEach(function (id) {
+        rank = Math.max(rank, calDateRank(calRowWatchedAt(id)));
+      });
+      return rank;
+    }
+    function calPhoneAllowsTarget(targetRank) {
+      return !calIsPhone() || targetRank >= calSelectedRank();
+    }
     function calPaintSelected() {
       cal.querySelectorAll('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item[data-entry-id], .abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item[data-entry-id], .abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item[data-entry-id], .abh-log-cal-day .abh-log-cal-item[data-entry-id], .abh-log-cal-agenda .abh-log-cal-item[data-entry-id]').forEach(calPaintChipSelected);
       if (popEl) popEl.querySelectorAll(".abh-log-cal-item[data-entry-id]").forEach(calPaintChipSelected);
       var daysEl = cal.querySelector(".abh-log-cal-days");
-      var canDay = calSelectedIds().some(function (id) {
+      var canDay = calPhoneAllowsTarget(3) && calSelectedIds().some(function (id) {
         var at = calRowWatchedAt(id);
         if (/^\d{4}-\d{2}-\d{2}$/.test(at)) return at.slice(0, 7) === month;
         return /^\d{4}-\d{2}$/.test(at) || /^\d{4}$/.test(at) || at === "";
@@ -12089,9 +11922,8 @@ document.addEventListener("DOMContentLoaded", function () {
       if (daysEl) daysEl.classList.toggle("is-cal-assign", canDay);
       cal.querySelectorAll('.abh-log-cal-bucket[data-kind="year"]').forEach(function (bucket) {
         var year = bucket.getAttribute("data-year") || "";
-        var canYear = calSelectedIds().some(function (id) {
-          var at = calRowWatchedAt(id);
-          return calDateRank(at) === 0 && calCanDropOnYear(at, year);
+        var canYear = calPhoneAllowsTarget(1) && calSelectedIds().some(function (id) {
+          return calCanDropOnYear(calRowWatchedAt(id), year);
         });
         bucket.classList.toggle("is-cal-assign", canYear);
         if (canYear && !bucket.querySelector(":scope > .abh-log-cal-year-drop")) {
@@ -12103,9 +11935,8 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       cal.querySelectorAll('.abh-log-cal-open-month .abh-log-cal-bucket[data-kind="month"]').forEach(function (bucket) {
         var ym = bucket.getAttribute("data-month") || month || "";
-        var canMonth = calSelectedIds().some(function (id) {
-          var at = calRowWatchedAt(id);
-          return calDateRank(at) < 2 && calCanDropOnMonth(at, ym);
+        var canMonth = calPhoneAllowsTarget(2) && calSelectedIds().some(function (id) {
+          return calCanDropOnMonth(calRowWatchedAt(id), ym);
         });
         bucket.classList.toggle("is-cal-assign", canMonth);
         if (canMonth && !bucket.querySelector(":scope > .abh-log-cal-month-drop")) {
@@ -12117,15 +11948,16 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       cal.querySelectorAll(".abh-log-cal-undate").forEach(function (btn) {
         var bucket = btn.closest(".abh-log-cal-bucket");
-        var n = bucket && bucket.getAttribute("data-kind") === "month"
-          ? calSelectedMonthCardIds().length
-          : calSelectedIdsInBucket(bucket).length;
+        var n = calSelectedIdsInBucket(bucket).length;
         btn.disabled = n === 0;
         btn.classList.toggle("is-active", n > 0);
       });
       var undatedBucket = cal.querySelector('.abh-log-cal-bucket[data-kind="undated"]');
       if (undatedBucket) {
-        undatedBucket.classList.remove("is-cal-assign");
+        var canUndated = calPhoneAllowsTarget(0) && calSelectedIds().some(function (id) {
+          return calCanDropOnUndated(calRowWatchedAt(id));
+        });
+        undatedBucket.classList.toggle("is-cal-assign", canUndated);
       }
       cal.querySelectorAll(".abh-log-cal-move-here").forEach(function (hint) {
         var bucket = hint.closest(".abh-log-cal-bucket");
@@ -12323,21 +12155,12 @@ document.addEventListener("DOMContentLoaded", function () {
       if (/^\d{4}$/.test(at)) return at;
       return "this date";
     }
-    function calUndateConfirm(ids, fromLabel) {
-      fromLabel = String(fromLabel || calUndateFromLabel(ids) || "this date");
-      if (ids.length === 1) {
-        var row = items.filter(function (it) { return String(it.library_id) === String(ids[0]); })[0];
-        var title = row && row.title ? String(row.title) : "this movie";
-        var ry = row && row.year ? " (" + row.year + ")" : "";
-        return window.confirm("Remove " + title + ry + " from " + fromLabel + "?");
-      }
-      return window.confirm("Remove " + ids.length + " movies from " + fromLabel + "?");
+    function calUndateConfirm(ids) {
+      return calMoveConfirm(ids, "No watch date");
     }
     function calUndateBucket(bucket) {
       if (!bucket || !cal.contains(bucket)) return;
-      var ids = bucket.getAttribute("data-kind") === "month"
-        ? calSelectedMonthCardIds()
-        : calSelectedIdsInBucket(bucket);
+      var ids = calSelectedIdsInBucket(bucket);
       if (!ids.length) return;
       var fromLabel = bucket.getAttribute("data-kind") === "month"
         ? calMonthUndateFrom()
@@ -12384,6 +12207,9 @@ document.addEventListener("DOMContentLoaded", function () {
         body: body.toString()
       }).then(function (res) { return res.json(); }).then(function (json) {
         if (!json || !json.success) throw new Error((json && json.data && json.data.message) || "Could not save.");
+        if (json.data && json.data.counts && typeof window.abhNoteLibraryCounts === "function") {
+          window.abhNoteLibraryCounts(json.data.counts);
+        }
       }).catch(function () {
         items.forEach(function (row) {
           if (!row || String(row.library_id || "") !== String(entryId)) return;
@@ -12440,56 +12266,12 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function calPaintDropAt(x, y) {
       calClearDrop();
-      var from = calDrag ? (calDrag.watchedAt || "") : "";
-      cal.querySelectorAll('.abh-log-cal-bucket[data-kind="year"]').forEach(function (bucket) {
-        bucket.classList.toggle("is-cal-assign", calCanDropOnYear(from, bucket.getAttribute("data-year") || ""));
-      });
-      cal.querySelectorAll('.abh-log-cal-open-month .abh-log-cal-bucket[data-kind="month"]').forEach(function (bucket) {
-        bucket.classList.toggle("is-cal-assign", calCanDropOnMonth(from, bucket.getAttribute("data-month") || month || ""));
-      });
-      if (/^\d{4}-\d{2}-\d{2}$/.test(from)) {
-        var monthDrop = calMonthBucketAt(x, y);
-        if (monthDrop && calCanDropOnMonth(from, monthDrop.getAttribute("data-month") || month || "")) {
-          monthDrop.classList.add("is-drop");
-          var datedField = monthDrop.querySelector(".abh-log-cal-month-field");
-          if (datedField) datedField.classList.add("is-drop");
-          return monthDrop;
-        }
-      }
-      if (calDrag) {
-        var yearLabel = calYearLabelAt(x, y);
-        var labelBucket = yearLabel ? yearLabel.closest('.abh-log-cal-bucket[data-kind="year"]') : null;
-        var labelYear = labelBucket ? (labelBucket.getAttribute("data-year") || "") : "";
-        if (yearLabel && calCanDropOnYear(from, labelYear)) {
-          yearLabel.classList.add("is-drop");
-          if (labelBucket) labelBucket.classList.add("is-drop");
-          return yearLabel;
-        }
-        var hoverDay = calDayAt(x, y);
-        if (hoverDay && calCanDropOnDay(from, hoverDay.getAttribute("data-date") || "")) {
-          hoverDay.classList.add("is-drop");
-          return hoverDay;
-        }
-      }
-      var yearBucket = calYearBucketAt(x, y);
-      if (yearBucket && calCanDropOnYear(from, yearBucket.getAttribute("data-year") || "")) {
-        yearBucket.classList.add("is-drop");
-        var bucketField = yearBucket.querySelector(".abh-log-cal-year-field");
-        if (bucketField) bucketField.classList.add("is-drop");
-        return yearBucket;
-      }
-      var undatedBucket = calUndatedBucketAt(x, y);
-      if (undatedBucket) {
-        undatedBucket.classList.add("is-drop");
-        return undatedBucket;
-      }
-      var monthBucket = calMonthBucketAt(x, y);
-      if (monthBucket && calCanDropOnMonth(from, monthBucket.getAttribute("data-month") || month || "")) {
-        monthBucket.classList.add("is-drop");
-        var monthField = monthBucket.querySelector(".abh-log-cal-month-field");
-        if (monthField) monthField.classList.add("is-drop");
-      }
-      return monthBucket;
+      if (!calDrag) return null;
+      var hit = calDropTargetAt(x, y, calDrag.watchedAt || "");
+      if (!hit || !hit.el) return null;
+      hit.el.classList.add("is-drop");
+      if (hit.field) hit.field.classList.add("is-drop");
+      return hit.el;
     }
     function calDragAutoScroll(x, y) {
       if (!calDrag || !calDrag.moved) return;
@@ -12504,7 +12286,7 @@ document.addEventListener("DOMContentLoaded", function () {
         dir = 1;
         amp = (y - (vh - edge)) / edge;
       }
-      if (!dir || calYearLabelAt(x, y) || calYearBucketAt(x, y) || calUndatedBucketAt(x, y)) {
+      if (!dir || calDropTargetAt(x, y, calDrag.watchedAt || "")) {
         calStopDragScroll();
         return;
       }
@@ -12521,7 +12303,7 @@ document.addEventListener("DOMContentLoaded", function () {
           if (calRootCanScroll(node, calDrag.scrollDir)) calScrollRootBy(node, step);
         });
         calPaintDropAt(calDrag.lastX, calDrag.lastY);
-        if (calYearLabelAt(calDrag.lastX, calDrag.lastY) || calYearBucketAt(calDrag.lastX, calDrag.lastY) || calDayAt(calDrag.lastX, calDrag.lastY)) {
+        if (calDropTargetAt(calDrag.lastX, calDrag.lastY, calDrag.watchedAt || "")) {
           calStopDragScroll();
           return;
         }
@@ -12559,55 +12341,26 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!ids.length) return;
       var dropX = event ? event.clientX : state.lastX;
       var dropY = event ? event.clientY : state.lastY;
-      if (state.lastX != null && calYearLabelAt(state.lastX, state.lastY) && !calYearLabelAt(dropX, dropY) && !calYearBucketAt(dropX, dropY)) {
-        dropX = state.lastX;
-        dropY = state.lastY;
-      }
-      var bucket = calYearBucketAt(dropX, dropY);
-      var year = bucket ? (bucket.getAttribute("data-year") || "") : "";
-      var undatedBucket = calUndatedBucketAt(dropX, dropY);
-      var yearLabel = calYearLabelAt(dropX, dropY);
-      var labelBucket = yearLabel ? yearLabel.closest('.abh-log-cal-bucket[data-kind="year"]') : null;
-      var labelYear = labelBucket ? (labelBucket.getAttribute("data-year") || "") : "";
-      var dropYear = labelYear || year || "";
-      if (calCanDropOnYear(fromYear, dropYear)) {
-        calAssignIdsToYear(ids, dropYear, fromYear);
+      var hit = calDropTargetAt(dropX, dropY, fromYear);
+      if (!hit && state.lastX != null) hit = calDropTargetAt(state.lastX, state.lastY, fromYear);
+      if (!hit) {
+        calPaintSelected();
         return;
       }
-      var day = calDayAt(dropX, dropY);
-      var iso = day ? (day.getAttribute("data-date") || "") : "";
-      if (/^\d{4}-\d{2}-\d{2}$/.test(fromYear)) {
-        var monthDrop = calMonthBucketAt(dropX, dropY);
-        var monthDropYm = monthDrop ? (monthDrop.getAttribute("data-month") || month || "") : "";
-        if (monthDrop && calCanDropOnMonth(fromYear, monthDropYm)) {
-          calAssignIdsToMonth(ids, monthDropYm, fromYear, false);
-          return;
-        }
-        if (calCanDropOnMonth(fromYear, ym)) {
-          calAssignIdsToMonth(ids, ym, fromYear, true);
-          return;
-        }
-      }
-      if (calCanDropOnDay(fromYear, iso)) {
-        calAssignIdsToDay(ids, iso, fromYear);
+      if (hit.kind === "year") {
+        calAssignIdsToYear(ids, hit.year, fromYear);
         return;
       }
-      if (/^\d{4}-\d{2}-\d{2}$/.test(fromYear)) {
+      if (hit.kind === "month") {
+        calAssignIdsToMonth(ids, hit.ym, fromYear, false);
         return;
       }
-      if (calMonthBucketAt(dropX, dropY) && calCanDropOnMonth(fromYear, month)) {
-        calAssignIdsToMonth(ids, month, fromYear, false);
+      if (hit.kind === "day") {
+        calAssignIdsToDay(ids, hit.iso, fromYear);
         return;
       }
-      if (year && year !== fromYear) {
-        calAssignIdsToYear(ids, year, fromYear);
-        return;
-      }
-      if (undatedBucket && /^\d{4}$/.test(fromYear)) {
-        calStampYears(ids, "", fromYear);
-        ids.forEach(function (id) {
-          calSaveYear(id, "", fromYear);
-        });
+      if (hit.kind === "undated") {
+        calAssignIdsToUndated(ids, fromYear);
         return;
       }
       calPaintSelected();
@@ -12652,17 +12405,20 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!event.target || typeof event.target.closest !== "function") return;
       if (event.target.closest(".abh-log-cal-year-clear") || event.target.closest("button.abh-log-cal-more") || event.target.closest(".abh-log-cal-check")) return;
       var handle = event.target.closest(".abh-log-cal-handle");
-      if (!handle) return;
-      var item = handle.closest(".abh-log-cal-item[data-entry-id]");
+      var item = handle
+        ? handle.closest(".abh-log-cal-item[data-entry-id]")
+        : event.target.closest(".abh-log-cal-agenda .abh-log-cal-item[data-entry-id]");
       if (!item) return;
       if (!cal.contains(item) && !(popEl && popEl.contains(item))) return;
       var undated = item.closest('.abh-log-cal-bucket[data-kind="undated"]');
       var yearBucket = item.closest('.abh-log-cal-bucket[data-kind="year"]');
       var monthBucket = item.closest('.abh-log-cal-bucket[data-kind="month"]');
       var dayCell = item.closest(".abh-log-cal-day");
+      var agenda = item.closest(".abh-log-cal-agenda");
       var inPop = !!(popEl && popEl.contains(item));
-      if ((!undated || !cal.contains(undated)) && (!yearBucket || !cal.contains(yearBucket)) && (!monthBucket || !cal.contains(monthBucket)) && (!dayCell || !cal.contains(dayCell)) && !inPop) return;
+      if ((!undated || !cal.contains(undated)) && (!yearBucket || !cal.contains(yearBucket)) && (!monthBucket || !cal.contains(monthBucket)) && (!dayCell || !cal.contains(dayCell)) && !(agenda && cal.contains(agenda)) && !inPop) return;
       event.preventDefault();
+      try { (handle || item).setPointerCapture(event.pointerId); } catch (err) {}
       var box = item.getBoundingClientRect();
       var entryId = item.getAttribute("data-entry-id") || "";
       var ids = (entryId && calSelected[entryId]) ? calSelectedIds() : (entryId ? [entryId] : []);
@@ -12676,7 +12432,7 @@ document.addEventListener("DOMContentLoaded", function () {
         items: dragItems,
         ids: ids,
         entryId: entryId,
-        watchedAt: calNormAt(item.getAttribute("data-watched-at") || ""),
+        watchedAt: calNormAt(item.getAttribute("data-watched-at") || calRowWatchedAt(entryId) || ""),
         pointerId: event.pointerId,
         x: event.clientX,
         y: event.clientY,

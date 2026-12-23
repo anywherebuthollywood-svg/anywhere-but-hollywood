@@ -8802,6 +8802,9 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
       return;
     }
     var poster = closest(e.target, ".movie-tile, .abh-home-recent-cell.has-hover-actions, .abh-front-writeup-media-wrap.has-hover-actions");
+    if (poster && poster.classList.contains("abh-home-recent-cell")) {
+      return;
+    }
     if (poster && poster.querySelector(".abh-taste-actions, .abh-taste-trailer, .abh-taste-listing-cue")) {
       if (isPeekControl(e)) return;
       if (closest(e.target, "a.abh-library-tile-title")) return;

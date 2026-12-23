@@ -437,7 +437,7 @@ test.describe('member', () => {
     await expect(stuff.getByRole('link', { name: 'Someday Stack', exact: true })).toHaveCount(0);
     await expect(stuff.getByRole('link', { name: 'Saw it', exact: true })).toHaveCount(0);
     await expect(stuff.getByRole('link', { name: 'Pinboard', exact: true })).toHaveCount(0);
-    await expect(stuff.getByRole('link', { name: 'Streaming', exact: true })).toBeVisible();
+    await expect(stuff.getByRole('link', { name: /^Streaming/ })).toBeVisible();
     await closeMyStuff(page);
     await expect(movieNav.locator('.is-current, [aria-current="page"]')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
@@ -2994,7 +2994,7 @@ test.describe('member', () => {
     await expect(recent).toBeVisible();
     const badge = page.locator('.header-library-invite-stack a.abh-conjure-stack-progress');
     await expect(badge).toBeVisible();
-    await expect(recent.locator('.abh-my-catalog__col-label')).toHaveText('Someday Stack');
+    await expect(recent.locator('.abh-my-catalog__col-label')).toHaveText(/Someday Stack\s*\(\d+\)/);
     await expect(recent.locator('.abh-my-catalog__col-label')).toHaveAttribute('href', /unwatched=1/);
     await expect(recent.locator('.abh-home-recent-row')).toBeVisible();
     const films = recent.locator('.abh-home-recent-cell:not(.is-more):not(.is-empty)');
@@ -3044,8 +3044,8 @@ test.describe('member', () => {
     const catalog = page.locator('.abh-my-catalog');
     const recent = catalog.locator('.abh-home-recent-stack');
     const saw = catalog.locator('.abh-home-recent-saw');
-    await expect(recent.locator('.abh-my-catalog__col-label')).toHaveText('Someday Stack');
-    await expect(saw.locator('.abh-my-catalog__col-label')).toHaveText('Saw it');
+    await expect(recent.locator('.abh-my-catalog__col-label')).toHaveText(/Someday Stack\s*\(\d+\)/);
+    await expect(saw.locator('.abh-my-catalog__col-label')).toHaveText(/Saw it\s*\(\d+\)/);
     await expect(saw.locator('.abh-my-catalog__col-label')).toHaveAttribute('href', /watched=1/);
     const somedayBox = await recent.boundingBox();
     const sawBox = await saw.boundingBox();
@@ -3080,11 +3080,11 @@ test.describe('member', () => {
     const saw = page.locator('.abh-my-catalog .abh-home-recent-saw .abh-my-catalog__col-label');
     const cal = page.locator('.abh-my-catalog .abh-home-recent-cal .abh-my-catalog__col-label');
     const featured = page.locator('.abh-front-featured > h2.abh-front-section-label .abh-front-section-link');
-    await expect(someday).toHaveText('Someday Stack');
+    await expect(someday).toHaveText(/Someday Stack\s*\(\d+\)/);
     await expect(someday).toHaveAttribute('href', /unwatched=1/);
-    await expect(saw).toHaveText('Saw it');
+    await expect(saw).toHaveText(/Saw it\s*\(\d+\)/);
     await expect(saw).toHaveAttribute('href', /watched=1/);
-    await expect(cal).toHaveText('Calendar');
+    await expect(cal).toHaveText(/Calendar\s*\(\d+\)/);
     await expect(cal).toHaveAttribute('href', /view=viewings/);
     await expect(page.locator('.abh-my-catalog .abh-home-recent-cal .abh-home-recent-date').first()).toBeVisible();
     await expect(featured).toContainText('Featured');
@@ -3120,6 +3120,20 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/\/featured\/?/);
     await expect(page.locator('#abh-front-featured-label')).toHaveText('Featured');
     await expect(page.locator('.abh-featured-writeups .abh-front-writeup').first()).toBeVisible();
+  });
+
+  test('a phone tap on a My stuff poster opens the movie', async ({ page }) => {
+    wp('library-seed', { ABH_ROWS: 4 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const cell = page.locator('.abh-my-catalog .abh-home-recent-stack .abh-home-recent-cell.has-hover-actions').first();
+    await expect(cell).toBeVisible();
+    await expect(cell.locator('.abh-taste-trailer')).toBeHidden();
+    const href = await cell.locator('a.abh-home-recent-poster-link').getAttribute('href');
+    expect(href).toMatch(/\/movie\//);
+    await cell.locator('a.abh-home-recent-poster-link').click();
+    await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   });
 
   test('clicking blank space on homepage rows opens the linked page', async ({ page }) => {

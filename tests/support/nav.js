@@ -224,10 +224,19 @@ async function expectHeaderShelfLinks(page, { picks = true } = {}) {
     }
   }
   const stuff = await openMyStuffMenu(page);
-  await expect(stuff.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
-  await expect(stuff.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
-  await expect(stuff.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
-  await expect(stuff.getByRole('link', { name: 'Streaming', exact: true })).toBeVisible();
+  const phoneShelves = phoneHeader(page);
+  const shelfNames = [/^Someday/, /^Saw it/, /^Calendar/, /^Pinboard/];
+  for (const name of shelfNames) {
+    const link = stuff.getByRole('link', { name });
+    if (phoneShelves) {
+      await expect(link).toBeVisible();
+      await expect(link).toHaveText(/\(\d+\)/);
+    } else {
+      await expect(link).toHaveCount(0);
+    }
+  }
+  await expect(stuff.getByRole('link', { name: /^Streaming/ })).toBeVisible();
+  await expect(stuff.getByRole('link', { name: /^Streaming/ })).toHaveText(/\(\d+\)/);
   await closeMyStuff(page);
 }
 
@@ -261,8 +270,8 @@ async function clickFeaturedPoster(cell) {
   const page = cell.page();
   const before = page.url();
   await click();
-  // A coarse pointer spends the first tap revealing the poster actions.
-  // A tap that already opened the film leaves this cell behind.
+  // Home recent cells open the film on the first tap. Other hover posters
+  // still spend a coarse first tap revealing trailer / actions.
   const left = await page.waitForURL((url) => url.href !== before, { timeout: 1500 }).then(() => true).catch(() => false);
   if (left) {
     return;

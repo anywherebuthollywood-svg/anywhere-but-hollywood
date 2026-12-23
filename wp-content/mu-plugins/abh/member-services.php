@@ -568,6 +568,16 @@ add_action(
         var label = (long && long.textContent) ? long.textContent.trim() : "Streaming services";
         a.setAttribute("aria-label", label + text);
       });
+      document.querySelectorAll('.abh-my-stuff-menu a[data-abh-stuff="services"]').forEach(function (a) {
+        var tally = a.querySelector(".abh-my-stuff-tally");
+        if (!tally) {
+          tally = document.createElement("span");
+          tally.className = "abh-my-stuff-tally";
+          a.appendChild(document.createTextNode(" "));
+          a.appendChild(tally);
+        }
+        tally.textContent = "(" + n + ")";
+      });
     }
     function paintSearch() {
       var needle = q ? q.value.trim().toLowerCase() : "";

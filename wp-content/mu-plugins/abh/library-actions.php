@@ -1121,6 +1121,7 @@ add_action(
 				'watched_at' => function_exists( 'abh_library_sanitize_watched_at' )
 					? abh_library_sanitize_watched_at( $year )
 					: $year,
+				'counts'     => function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts( get_current_user_id() ) : array(),
 			)
 		);
 	}
@@ -9997,7 +9998,7 @@ add_action( "wp_footer", function () {
 .abh-conjure-results .movie-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:focus-visible) .abh-syn-preview{opacity:1!important;visibility:visible!important;}
 .abh-conjure-results .movie-tile:has(.abh-taste-listing-cue:hover) .abh-taste-trailer,
 .abh-conjure-results .movie-tile:has(.abh-taste-listing-cue:focus-visible) .abh-taste-trailer{opacity:0;visibility:hidden;pointer-events:none;}
-.abh-conjure-results .abh-shelf-mine{position:static;left:auto;right:auto;bottom:auto;z-index:1;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:4px;width:auto;max-width:100%;margin:.35rem 0 0;padding:0;background:none;box-shadow:none;transform:none;pointer-events:auto;}
+.abh-conjure-results .abh-shelf-mine{position:static;left:auto;right:auto;bottom:auto;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;width:100%;max-width:100%;margin:.35rem 0 0;padding:0;background:none;box-shadow:none;transform:none;pointer-events:auto;}
 .abh-conjure-results .abh-shelf-mine-chip{display:inline-flex;align-items:center;gap:3px;height:16px;max-width:100%;padding:0 5px 0 3px;border-radius:4px;background:rgba(16,26,32,.92);box-shadow:0 1px 3px rgba(0,0,0,.4);color:#eef4f8;}
 .abh-conjure-results .abh-shelf-mine-logo{display:block;width:12px!important;height:12px!important;max-width:12px!important;max-height:12px!important;border-radius:2px;object-fit:contain;flex:0 0 12px;}
 .abh-conjure-results .abh-shelf-mine-name{display:inline;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eef4f8;font-size:9px;font-weight:700;letter-spacing:.02em;line-height:1;text-transform:uppercase;}
@@ -12481,9 +12482,6 @@ function abhConjureBind(wrap, opts) {
     filtersToggle.addEventListener("click", function () {
       var on = wrap.classList.toggle("is-rail-open");
       filtersToggle.setAttribute("aria-pressed", on ? "true" : "false");
-      var closeBtn = wrap.closest("#abh-conjure-modal");
-      closeBtn = closeBtn ? closeBtn.querySelector(".abh-conjure-modal-close") : null;
-      if (closeBtn) closeBtn.hidden = on;
     });
   }
   function resetWheel() {
@@ -12976,7 +12974,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="144">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="147">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:row;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:0;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
@@ -12985,7 +12983,7 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-modal-stage:has(.abh-conjure.is-revealed){flex:0 0 auto;padding-top:0;}
 #abh-conjure-modal .abh-conjure.is-revealed{flex:1 1 auto;height:100%;min-height:0;}
 #abh-conjure-modal .abh-conjure-modal-card:focus{outline:none;}
-#abh-conjure-modal .abh-conjure-modal-close{position:absolute;top:10px;right:10px;z-index:3;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
+#abh-conjure-modal .abh-conjure-modal-close{position:static;flex:0 0 auto;z-index:3;width:32px;height:32px;margin:0 0 0 auto;padding:0;border:0;border-radius:999px;background:transparent;color:#8aa0ae;font-size:1.5rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
 #abh-conjure-modal .abh-conjure-modal-close:hover,#abh-conjure-modal .abh-conjure-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
 #abh-conjure-modal .abh-conjure-modal-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
 #abh-conjure-modal .abh-conjure-modal-stage{flex:1 1 auto;min-height:0;width:100%;padding:0;display:flex;justify-content:stretch;align-items:stretch;box-sizing:border-box;}
@@ -13030,7 +13028,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure.is-casting .abh-conjure-tile-pills .abh-conjure-pill{appearance:none;-webkit-appearance:none;position:static!important;left:auto!important;top:auto!important;transform:none!important;display:inline-flex!important;visibility:visible!important;opacity:1!important;float:none!important;width:auto!important;height:auto!important;max-width:100%;margin:0;padding:6px 10px!important;border:1.5px solid #F4C15A;border-radius:999px;background:rgba(244,193,90,.12);color:#F4C15A;font-size:.68rem!important;font-weight:600;line-height:1.25!important;white-space:nowrap;overflow:visible;flex:0 0 auto;pointer-events:auto;cursor:pointer;}
 #abh-conjure-modal .abh-conjure-pool-count{margin:auto 0 0;padding-top:8px;border-top:1px solid #1a2332;color:#556677;font-size:10px;}
 #abh-conjure-modal .abh-conjure-main{position:relative;z-index:1;flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
-#abh-conjure-modal .abh-conjure-deskbar{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:10px 44px 10px 16px;border-bottom:1px solid #1a2332;}
+#abh-conjure-modal .abh-conjure-deskbar{display:flex;align-items:center;gap:8px;flex:0 0 auto;padding:10px 12px 10px 16px;border-bottom:1px solid #1a2332;}
 #abh-conjure-modal .abh-conjure-status{min-width:0;flex:1 1 auto;}
 #abh-conjure-modal .abh-conjure-status-primary{margin:0;color:#e8eff4;font-size:12px;font-weight:600;}
 #abh-conjure-modal .abh-conjure-status-secondary{display:none;}
@@ -13093,7 +13091,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure-results .abh-taste-actions{position:absolute;top:100%;left:0;right:0;bottom:auto;width:100%;max-width:214px;margin:-8px auto 0;padding:4px 8px;gap:2px;border-radius:999px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 6px 18px rgba(0,0,0,.4);}
 #abh-conjure-modal .abh-conjure-results .abh-library-tile-poster{margin-bottom:54px;}
 #abh-conjure-modal .abh-conjure-results .abh-conjure-act{max-width:48px;background:transparent;}
-#abh-conjure-modal .abh-conjure-modal-close{top:10px;right:10px;width:24px;height:24px;font-size:14px;background:#1a2332;color:#8aa0ae;}
+#abh-conjure-modal .abh-conjure-modal-close{width:28px;height:28px;font-size:1.35rem;background:transparent;color:#8aa0ae;}
 #abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-advanced,#abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-includes{position:static;width:auto;padding:0;margin:0;}
 #abh-conjure-modal .abh-conjure-advanced{align-self:stretch;width:100%;margin:0 0 4px;padding:0 28px 0 0;box-sizing:border-box;}
 #abh-conjure-modal .abh-conjure-advanced-toggle{min-height:28px;}
@@ -13212,7 +13210,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-dock .abh-conjure-dock-open{appearance:none;-webkit-appearance:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;margin:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;color:#141c22;font:inherit;cursor:pointer;float:none!important;outline:none!important;}
 #abh-conjure-dock .abh-conjure-dock-open:hover,#abh-conjure-dock .abh-conjure-dock-open:focus,#abh-conjure-dock .abh-conjure-dock-open:focus-visible{outline:none!important;box-shadow:none;}
 #abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-mark{outline:none;}
-#abh-conjure-dock .abh-conjure-dock-wrap{position:relative;width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);overflow:visible;border-radius:50%;box-sizing:border-box;border:1.5px solid #667788;}
+#abh-conjure-dock .abh-conjure-dock-wrap{position:relative;width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);overflow:visible;border-radius:50%;box-sizing:border-box;border:1.5px solid #e8eff4;transition:transform .15s,border-color .2s;}
 #abh-conjure-dock .abh-conjure-ring-mini{display:none!important;}
 #abh-conjure-dock .abh-conjure-dock-mark,.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;width:auto!important;height:auto!important;min-width:0;min-height:0;max-width:none;max-height:none;flex:none!important;box-sizing:border-box;overflow:hidden;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;transition:transform .2s,box-shadow .2s,opacity .25s,filter .25s;}
 <?php echo function_exists( 'abh_conjure_aperture_css' ) ? abh_conjure_aperture_css() : ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' ); ?>
@@ -13223,6 +13221,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-dock .abh-conjure-dock-open:hover .abh-conjure-dock-wrap,
 #abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-wrap{
   border-color:#F4C15A;
+  transform:scale(1.08);
 }
 #abh-conjure-dock.is-held .abh-conjure-dock-mark{box-shadow:none;}
 #abh-conjure-dock.is-locked .abh-conjure-dock-mark{opacity:.45;filter:grayscale(.35);}
@@ -13282,7 +13281,8 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure-results .abh-library-tile-poster,#abh-conjure-modal .abh-conjure-results .abh-library-tile-meta{width:100%;max-width:min(220px,calc((100dvh - 22rem) * 2 / 3));margin-left:auto;margin-right:auto;}
 #abh-conjure-modal .abh-conjure-results .abh-library-tile-meta{text-align:center;}
 #abh-conjure-modal .abh-conjure-results .abh-watch-providers,
-#abh-conjure-modal .abh-conjure-results .abh-member-stream-logos{max-width:100%;overflow:hidden;}
+#abh-conjure-modal .abh-conjure-results .abh-member-stream-logos,
+#abh-conjure-modal .abh-conjure-results .abh-shelf-mine{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;width:100%;max-width:100%;overflow:hidden;}
 #abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-nav{display:flex;flex-direction:column;align-items:center;gap:2px;position:sticky;bottom:0;z-index:20;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,#13202a 65%,rgba(19,32,42,0));}
 #abh-conjure-modal .abh-conjure-nav[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-count{color:#8a9aa6;font-size:.78rem;font-weight:500;line-height:1.3;}
@@ -13313,6 +13313,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-desk-actions{display:none!important;}
 #abh-conjure-modal .abh-conjure-filters-toggle{display:inline-flex;margin-left:auto;flex:0 0 auto;}
 #abh-conjure-modal .abh-conjure-filters-toggle[aria-pressed="true"]{border-color:#F4C15A;color:#F4C15A;background:rgba(244,193,90,.12);}
+#abh-conjure-modal .abh-conjure-modal-close{position:static;margin-left:0;width:32px;height:32px;font-size:1.5rem;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-rail-label{color:#c5d4dc;font-size:11px;letter-spacing:.06em;margin:0 0 10px;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-rail .abh-conjure-include,
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-scope-btn{min-height:40px!important;font-size:14px!important;gap:10px;color:#d7e2ea;}
@@ -13326,12 +13327,11 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-pool-count{margin-top:8px;padding-top:14px;font-size:13px;color:#8aa0ae;position:relative;z-index:1;background:#13202a;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-vibes,
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-vibes + .abh-conjure-rail-divider{display:none;}
-#abh-conjure-modal .abh-conjure-deskbar{padding-right:48px;}
+#abh-conjure-modal .abh-conjure-deskbar{padding-right:12px;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-status{display:none!important;}
-#abh-conjure-modal:has(.abh-conjure.is-rail-open) .abh-conjure-modal-close{display:none!important;}
 #abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-advanced{padding-right:0;}
 #abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-includes{position:static;width:100%;margin:0 0 10px;}
-#abh-conjure-modal .abh-conjure-modal-close{position:fixed;top:16px;right:16px;z-index:100092;margin:0;}
+#abh-conjure-modal .abh-conjure-modal-close{position:static;z-index:3;margin:0;}
 #abh-conjure-modal .abh-conjure-modal-stage{flex:none;display:block;height:auto;padding:0;align-items:stretch;}
 #abh-conjure-modal .abh-conjure{flex:none;min-height:0;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed){overflow:auto;}
@@ -13349,7 +13349,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none!important;opacity:1;filter:none;transform:none;overflow:visible;}
 #abh-conjure-modal .abh-conjure-modal-card:has(.abh-conjure.is-casting){overflow:hidden;}
 #abh-conjure-modal .abh-conjure:not(.is-locked) .abh-conjure-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:auto!important;height:auto!important;}
-#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-tools{display:flex!important;justify-content:center;align-items:center;gap:12px;position:static!important;width:auto!important;height:auto!important;top:auto!important;left:auto!important;transform:none!important;margin:0 0 12px!important;padding:0;pointer-events:none;z-index:9;}
+#abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-tools{display:flex!important;justify-content:center;align-items:center;gap:28px;position:static!important;width:auto!important;height:auto!important;top:auto!important;left:auto!important;transform:none!important;margin:0 0 12px!important;padding:0;pointer-events:none;z-index:9;}
 #abh-conjure-modal .abh-conjure-random,
 #abh-conjure-modal .abh-conjure-clear,
 #abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-random:not([hidden]),
@@ -13405,7 +13405,6 @@ body.abh-conjure-modal-open{overflow:hidden;}
 <?php echo abh_conjure_dock_markup(); ?>
 <div id="abh-conjure-modal" hidden data-abh-conjure-skin="21">
   <div class="abh-conjure-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-label="<?php echo esc_attr__( 'Hocus Focus', 'abh' ); ?>">
-    <button type="button" class="abh-conjure-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
     <div class="abh-conjure-modal-stage">
       <?php echo abh_library_conjure_markup( $stack, array( 'shelf' => false, 'anchor' => false ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
     </div>
@@ -14049,13 +14048,70 @@ body.abh-conjure-modal-open{overflow:hidden;}
     window.abhSyncConjureStack(n + 1);
     return n;
   };
+  function paintCatalogTally(sel, n) {
+    document.querySelectorAll(sel).forEach(function (el) {
+      el.textContent = "(" + n + ")";
+    });
+  }
+  function paintStuffTally(key, n) {
+    n = Math.max(0, parseInt(n, 10) || 0);
+    var text = "(" + n + ")";
+    document.querySelectorAll('.abh-my-stuff-menu a[data-abh-stuff="' + key + '"]').forEach(function (a) {
+      var tally = a.querySelector(".abh-my-stuff-tally");
+      if (!tally) {
+        tally = document.createElement("span");
+        tally.className = "abh-my-stuff-tally";
+        a.appendChild(document.createTextNode(" "));
+        a.appendChild(tally);
+      }
+      tally.textContent = text;
+    });
+  }
+  function bumpInviteCount(link, num) {
+    if (!link || reduceStackMotion()) return;
+    link.classList.remove("is-pop");
+    void link.offsetWidth;
+    link.classList.add("is-pop");
+    setTimeout(function () { if (link) link.classList.remove("is-pop"); }, 620);
+    if (!num) return;
+    num.classList.remove("is-bump");
+    void num.offsetWidth;
+    num.classList.add("is-bump");
+    setTimeout(function () { if (num) num.classList.remove("is-bump"); }, 560);
+  }
+  function paintHeaderInviteCount(sel, n, one, many) {
+    n = Math.max(0, parseInt(n, 10) || 0);
+    document.querySelectorAll(sel).forEach(function (link) {
+      var prev = parseInt(link.getAttribute("data-count") || "0", 10);
+      if (isNaN(prev)) prev = 0;
+      link.setAttribute("data-count", String(n));
+      var lab = n === 1 ? one : many.replace("%s", String(n));
+      link.setAttribute("aria-label", lab);
+      link.setAttribute("title", lab);
+      var num = link.querySelector(".header-library-invite-icon-count");
+      if (num) paintCountDigits(num, n);
+      if (n > prev) bumpInviteCount(link, num);
+    });
+  }
   window.abhNoteLibraryCounts = function (counts, item) {
     if (!counts) return;
     rememberSomedayPills(item);
-    if (counts.unwatched != null) window.abhSyncConjureStack(counts.unwatched);
+    if (counts.unwatched != null) {
+      window.abhSyncConjureStack(counts.unwatched);
+      paintCatalogTally(".abh-my-catalog .abh-home-recent-stack .abh-front-section-tally", parseInt(counts.unwatched, 10) || 0);
+      paintStuffTally("someday", counts.unwatched);
+    }
     if (counts.calendar != null) {
       var nCal = parseInt(counts.calendar, 10);
       if (isNaN(nCal) || nCal < 0) nCal = 0;
+      paintHeaderInviteCount(
+        ".header-library-invite-cal",
+        nCal,
+        "Calendar, 1 date",
+        "Calendar, %s dates"
+      );
+      paintCatalogTally(".abh-my-catalog .abh-home-recent-cal .abh-front-section-tally", nCal);
+      paintStuffTally("calendar", nCal);
       document.querySelectorAll(".abh-loop-nav-calendar").forEach(function (a) {
         var tally = a.querySelector(".abh-loop-nav-tally");
         if (!tally) return;
@@ -14064,6 +14120,17 @@ body.abh-conjure-modal-open{overflow:hidden;}
         var label = longEl ? (longEl.textContent || "").trim() : "Calendar";
         a.setAttribute("aria-label", label + " (" + nCal + ")");
       });
+    }
+    if (counts.pinboard != null) {
+      var nPin = parseInt(counts.pinboard, 10);
+      if (isNaN(nPin) || nPin < 0) nPin = 0;
+      paintHeaderInviteCount(
+        ".header-library-invite-pin",
+        nPin,
+        "Pinboard, 1 pin",
+        "Pinboard, %s pins"
+      );
+      paintStuffTally("pinboard", nPin);
     }
     if (counts.watched == null) return;
     var saw = document.querySelector(".header-library-invite-sawit");
@@ -14077,6 +14144,8 @@ body.abh-conjure-modal-open{overflow:hidden;}
     saw.setAttribute("title", lab);
     var num = saw.querySelector(".header-library-invite-sawit-count");
     if (num) paintCountDigits(num, n);
+    paintCatalogTally(".abh-my-catalog .abh-home-recent-saw .abh-front-section-tally", n);
+    paintStuffTally("saw", n);
     if (n > prev) {
       var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
       var icon = saw.querySelector(".abh-saw-tv-icon");
@@ -14197,7 +14266,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     }
     function wrapped(input, init) {
       var action = actionOf(init);
-      var watch = action === "abh_save_library" || action === "abh_library_mark_watch" || action === "abh_remove_from_library" || action === "abh_library_toggle_love";
+      var watch = action === "abh_save_library" || action === "abh_library_mark_watch" || action === "abh_remove_from_library" || action === "abh_library_toggle_love" || action === "abh_library_calendar_year" || action === "abh_profile_collage_pin_stills" || action === "abh_profile_collage_place" || action === "abh_profile_collage_place_many" || action === "abh_profile_collage_unplace" || action === "abh_profile_collage_save";
       var req = orig.apply(this, arguments);
       if (!watch) return req;
       return req.then(function (res) {

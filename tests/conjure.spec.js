@@ -486,7 +486,12 @@ test.describe('conjure', () => {
       expect(vibeBox).toBeTruthy();
       expect(vibeBox.height).toBeGreaterThan(12);
       const filtersBtn = modal.locator('.abh-conjure-filters-toggle');
+      const closeBtn = modal.locator('.abh-conjure-modal-close');
       const filtersBefore = await filtersBtn.boundingBox();
+      const closeBefore = await closeBtn.boundingBox();
+      expect(closeBefore).toBeTruthy();
+      expect(closeBefore.x).toBeGreaterThan(filtersBefore.x + filtersBefore.width - 4);
+      expect(Math.abs(closeBefore.y - filtersBefore.y)).toBeLessThan(12);
       await filtersBtn.click();
       await expect(modal.locator('.abh-conjure')).toHaveClass(/is-rail-open/);
       await expect(modal.locator('.abh-conjure-nav')).toHaveCount(1);
