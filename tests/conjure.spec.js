@@ -466,6 +466,80 @@ test.describe('conjure', () => {
       hasTouch: true,
     });
 
+    test('Conjure from names source and availability only', async ({ page }) => {
+      await signIn(page, LOGIN, PASSWORD);
+      await expectSignedIn(page);
+      await page.goto('/');
+      await openConjureFromHeader(page);
+      const modal = page.locator('#abh-conjure-modal');
+      await expect(modal).toBeVisible();
+      await waitForPills(modal);
+      const status = modal.locator('.abh-conjure-status-primary');
+      await expect(status).toHaveText(/^Conjure from .+, /);
+      await expect(status).not.toHaveText(/ · /);
+      const pill = modal.locator('.abh-conjure-filters .abh-conjure-pill').first();
+      const name = (await pill.innerText()).trim();
+      if (!(await pill.evaluate((el) => el.classList.contains('is-active')))) {
+        await pill.click({ force: true });
+      }
+      await expect(status).toHaveText(/^Conjure from .+, /);
+      if (name) {
+        const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        await expect(status).not.toHaveText(new RegExp(escaped));
+      }
+      await pickAVibe(modal);
+      await clickHub(modal);
+      await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/, { timeout: 15_000 });
+      await expect(status).toHaveText(/^\d+ conjured from .+, /);
+      if (name) {
+        const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        await expect(status).not.toHaveText(new RegExp(escaped));
+      }
+      const statusBox = await status.boundingBox();
+      const filtersBox = await modal.locator('.abh-conjure-filters-toggle').boundingBox();
+      expect(statusBox).toBeTruthy();
+      expect(filtersBox).toBeTruthy();
+      expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(filtersBox.x + 2);
+      await expect(status).toHaveCSS('text-overflow', 'ellipsis');
+      const hubBox = await modal.locator('.abh-conjure-btn').boundingBox();
+      const barBox = await modal.locator('.abh-conjure-deskbar').boundingBox();
+      expect(hubBox).toBeTruthy();
+      expect(barBox).toBeTruthy();
+      expect(hubBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
+      await modal.locator('.abh-conjure-modal-close').click({ force: true });
+      await signOut(page);
+    });
+
+    test('filter edits keep the last conjure from line', async ({ page }) => {
+      await signIn(page, LOGIN, PASSWORD);
+      await expectSignedIn(page);
+      await page.goto('/');
+      await openConjureFromHeader(page);
+      const modal = page.locator('#abh-conjure-modal');
+      await expect(modal).toBeVisible();
+      await waitForPills(modal);
+      await pickAVibe(modal);
+      await clickHub(modal);
+      await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/, { timeout: 15_000 });
+      const status = modal.locator('.abh-conjure-status-primary');
+      await expect(status).toHaveText(/^\d+ conjured from /);
+      const before = (await status.innerText()).trim();
+      const filtersBtn = modal.locator('.abh-conjure-filters-toggle');
+      await filtersBtn.click();
+      await expect(modal.locator('.abh-conjure')).toHaveClass(/is-rail-open/);
+      const featured = modal.locator('.abh-conjure-include.abh-conjure-featured');
+      if ((await featured.getAttribute('aria-pressed')) === 'true') {
+        await featured.click();
+      } else {
+        await modal.locator('.abh-conjure-include.abh-conjure-stack').click();
+      }
+      await filtersBtn.click();
+      await expect(modal.locator('.abh-conjure')).not.toHaveClass(/is-rail-open/);
+      await expect(status).toHaveText(before);
+      await modal.locator('.abh-conjure-modal-close').click({ force: true });
+      await signOut(page);
+    });
+
     test('conjure results keep vibe labels readable', async ({ page }) => {
       await signIn(page, LOGIN, PASSWORD);
       await expectSignedIn(page);
@@ -485,6 +559,11 @@ test.describe('conjure', () => {
       const vibeBox = await vibe.boundingBox();
       expect(vibeBox).toBeTruthy();
       expect(vibeBox.height).toBeGreaterThan(12);
+      const vibeName = (await vibe.innerText()).trim();
+      await vibe.click();
+      await expect(modal.locator('.abh-conjure-status-primary')).toHaveText(
+        new RegExp(`^\\d+ conjured from ${vibeName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+      );
       const filtersBtn = modal.locator('.abh-conjure-filters-toggle');
       const closeBtn = modal.locator('.abh-conjure-modal-close');
       const filtersBefore = await filtersBtn.boundingBox();
@@ -494,14 +573,15 @@ test.describe('conjure', () => {
       expect(Math.abs(closeBefore.y - filtersBefore.y)).toBeLessThan(12);
       await filtersBtn.click();
       await expect(modal.locator('.abh-conjure')).toHaveClass(/is-rail-open/);
-      await expect(modal.locator('.abh-conjure-nav')).toHaveCount(1);
-      await expect(modal.locator('.abh-conjure-nav')).toBeHidden();
+      await expect(filtersBtn).toHaveAttribute('aria-expanded', 'true');
       await expect(modal.locator('.abh-conjure-status')).toBeHidden();
-      await expect(modal.locator('.abh-conjure-rail-label').filter({ hasText: 'Draw from' })).toBeVisible();
+      await expect(modal.locator('.abh-conjure-rail-label').filter({ hasText: 'Conjure from' })).toBeVisible();
+      await expect(tile).toBeVisible();
       const filtersAfter = await filtersBtn.boundingBox();
       expect(Math.abs(filtersAfter.x - filtersBefore.x)).toBeLessThan(8);
       await filtersBtn.click();
       await expect(modal.locator('.abh-conjure')).not.toHaveClass(/is-rail-open/);
+      await expect(filtersBtn).toHaveAttribute('aria-expanded', 'false');
       await expect(modal.locator('.abh-conjure-nav')).toBeVisible();
       await expect(modal.locator('.abh-conjure-status-primary')).toBeVisible();
       await modal.locator('.abh-conjure-modal-close').click({ force: true });
@@ -664,8 +744,41 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
+  test('desktop Conjure spins the word cloud and blows it apart together', async ({ page }) => {
+    test.skip(mobileNav(page), 'phones blow immediately; desk spins and blows together');
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/');
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    await pickAVibe(modal);
+    await clickHub(modal);
+    const wrap = modal.locator('.abh-conjure');
+    await expect(wrap).toHaveClass(/is-casting/);
+    await expect(wrap).toHaveClass(/is-blowing/);
+    const names = await modal.locator('.abh-conjure-filters .abh-conjure-pills').evaluate((box) => {
+      const pills = [...box.querySelectorAll('.abh-conjure-pill')].filter((el) => {
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
+      });
+      const first = pills[0];
+      return {
+        wrap: getComputedStyle(box).animationName,
+        pill: first ? getComputedStyle(first).animationName : '',
+        blowX: first ? getComputedStyle(first).getPropertyValue('--abh-blow-x').trim() : '',
+      };
+    });
+    expect(names.wrap).toMatch(/orbit-cast/);
+    expect(names.pill).toMatch(/pill-blow-orbit/);
+    expect(names.blowX).toMatch(/-?\d+px/);
+    await modal.locator('.abh-conjure-modal-close').click({ force: true });
+    await signOut(page);
+  });
+
   test('mobile Conjure blows the word cloud apart instead of spinning it', async ({ page }) => {
-    test.skip(!mobileNav(page), 'desktop keeps the radial spin');
+    test.skip(!mobileNav(page), 'desktop spins and blows together');
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
     await page.goto('/');
@@ -1516,7 +1629,7 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="hunt"]')).toHaveClass(/abh-conjure-locked/);
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="disc"]')).toHaveAttribute('data-tip', /Save 15 more films to unlock/);
     await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
-    await expect(modal.locator('.abh-conjure-btn')).toHaveAttribute('aria-label', 'Hocus Focus');
+    await expect(modal.locator('.abh-conjure-btn')).toHaveAttribute('aria-label', 'Conjure');
     await expect(modal.locator('.abh-conjure-random')).toBeVisible();
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await page.evaluate(() => window.abhSyncConjureStack(50));

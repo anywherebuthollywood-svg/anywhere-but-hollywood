@@ -3297,8 +3297,8 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$src_featured_on = $guest || ! $stack_ready;
 	$src_stack_on    = ! $guest && $stack_ready;
 	$html .= '<aside class="abh-conjure-rail">';
-	$html .= '<div class="abh-conjure-rail-section abh-conjure-includes" role="group" aria-label="' . esc_attr__( 'Draw from', 'abh' ) . '">';
-	$html .= '<p class="abh-conjure-rail-label">' . esc_html__( 'Draw from', 'abh' ) . '</p>';
+	$html .= '<div class="abh-conjure-rail-section abh-conjure-includes" role="group" aria-label="' . esc_attr__( 'Conjure from', 'abh' ) . '">';
+	$html .= '<p class="abh-conjure-rail-label">' . esc_html__( 'Conjure from', 'abh' ) . '</p>';
 	$srcs = array(
 		array(
 			'key'   => 'featured',
@@ -3314,7 +3314,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 			'count' => $stack_n,
 			'on'    => $src_stack_on,
 			'off'   => $guest || $stack_n < 1,
-			'tip'   => __( 'Save films to your Someday Stack to draw from it', 'abh' ),
+			'tip'   => __( 'Save films to your Someday Stack to conjure from it', 'abh' ),
 		),
 		array(
 			'key'   => 'seen',
@@ -3322,7 +3322,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 			'count' => $saw_count,
 			'on'    => false,
 			'off'   => $guest || $saw_count < 1,
-			'tip'   => __( "Log films you've seen to draw from Saw It", 'abh' ),
+			'tip'   => __( "Log films you've seen to conjure from Saw It", 'abh' ),
 		),
 	);
 	foreach ( $srcs as $src ) {
@@ -3431,7 +3431,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<div class="abh-conjure-status">';
 	$html .= '<p class="abh-conjure-status-primary"></p>';
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-conjure-filters-toggle" aria-pressed="false">' . esc_html__( 'Filters', 'abh' ) . '</button>';
+	$html .= '<button type="button" class="abh-conjure-filters-toggle" aria-pressed="false" aria-expanded="false">' . esc_html__( 'Filters', 'abh' ) . '</button>';
 	$html .= '<button type="button" class="abh-conjure-modal-close" aria-label="' . esc_attr__( 'Close', 'abh' ) . '">&times;</button>';
 	$html .= '</header>';
 	$html .= '<div class="abh-conjure-cloud">';
@@ -3450,7 +3450,7 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<div class="abh-conjure-row" data-group="moods"><div class="abh-conjure-pills"></div></div>';
 	$html .= '</div></div>';
 	$html .= '<div class="abh-conjure-hub">';
-	$hub_label = __( 'Hocus Focus', 'abh' );
+	$hub_label = __( 'Conjure', 'abh' );
 	$hub_icon  = function_exists( 'abh_conjure_hub_face_markup' ) ? abh_conjure_hub_face_markup( 92 ) : '';
 	$html .= '<button type="button" class="abh-conjure-btn" aria-label="' . esc_attr( $hub_label ) . '" title="' . esc_attr( $hub_label ) . '">';
 	$html .= $hub_icon;
@@ -3761,11 +3761,11 @@ function abh_stack_progression( $count = 0 ) {
 		$teaser_html = esc_html( $teaser );
 	}
 	if ( $unlocks['conjure'] ) {
-		$tooltip = __( 'Hocus Focus', 'abh' );
+		$tooltip = __( 'Conjure', 'abh' );
 	} else {
 		$tooltip = sprintf(
 			/* translators: %s: films still needed to unlock Conjure */
-			__( 'Add %s more to unlock Hocus Focus', 'abh' ),
+			__( 'Add %s more to unlock Conjure', 'abh' ),
 			number_format_i18n( max( 1, $remaining ) )
 		);
 	}
@@ -3926,8 +3926,8 @@ function abh_stack_progression_js_config() {
 		'tiers'       => $tiers,
 		'milestones'  => $milestones,
 		'allUnlocked' => __( 'All features unlocked', 'abh' ),
-		'readyTip'    => __( 'Hocus Focus', 'abh' ),
-		'lockedTip'   => __( 'Add %s more to unlock Hocus Focus', 'abh' ),
+		'readyTip'    => __( 'Conjure', 'abh' ),
+		'lockedTip'   => __( 'Add %s more to unlock Conjure', 'abh' ),
 		'moreFilms'   => __( 'Add %s more to Someday Stack', 'abh' ),
 	);
 }
@@ -4472,9 +4472,9 @@ add_action(
     return formatN(next.at - count) + " more to " + next.teaser;
   }
   function tooltipText(count) {
-    if (count >= need) return cfg.readyTip || "Hocus Focus";
+    if (count >= need) return cfg.readyTip || "Conjure";
     var left = Math.max(1, need - count);
-    var tpl = cfg.lockedTip || "Add %s more to unlock Hocus Focus";
+    var tpl = cfg.lockedTip || "Add %s more to unlock Conjure";
     return tpl.replace("%s", formatN(left));
   }
   function lockLabel(needAt, count) {
@@ -4591,7 +4591,7 @@ add_action(
     var dock = document.getElementById("abh-conjure-dock");
     if (dock) {
       var tip = dock.querySelector(".abh-conjure-dock-tooltip");
-      var text = cfg.readyTip || "Hocus Focus";
+      var text = cfg.readyTip || "Conjure";
       if (tip) tip.textContent = text;
       var open = dock.querySelector(".abh-conjure-dock-open");
       if (open) {
@@ -7582,8 +7582,9 @@ add_action(
 		$css .= '.abh-conjure-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px 0 0 -2px;border-radius:50%;background:#F4C15A;box-shadow:0 0 8px 2px rgba(244,193,90,.85);opacity:0;animation:abh-spark .75s ease-out forwards;}';
 		$css .= '.abh-conjure-spark.is-star{width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:0;background:transparent;box-shadow:none;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);background:#F4EFE2;}';
 		// Cast: word ring clockwise; pills then fade so sparkles can rise from center.
-		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:abh-orbit-cast .95s cubic-bezier(.15,.75,.25,1) forwards;transform-origin:center center;pointer-events:none;will-change:transform,opacity,filter;}';
+		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:abh-orbit-cast 1.25s cubic-bezier(.12,.7,.28,1) forwards;transform-origin:center center;pointer-events:none;will-change:transform;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:none;}';
+		$css .= '@media (min-width:721px){.abh-conjure.is-casting.is-blowing .abh-conjure-filters .abh-conjure-pills{overflow:visible;}.abh-conjure.is-casting.is-blowing:not(.is-locked) .abh-conjure-filters .abh-conjure-pill{animation:abh-pill-blow-orbit .85s cubic-bezier(.15,.75,.25,1) forwards;pointer-events:none;will-change:margin,opacity,filter;}}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:opacity .28s ease;pointer-events:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-filters{display:none;}';
 		$css .= '.abh-conjure.is-revealed{position:relative;}';
@@ -7604,9 +7605,10 @@ add_action(
 		$css .= '.abh-conjure.is-revealed .abh-conjure-results{margin-top:0;padding-top:12px;position:relative;z-index:8;}';
 		$css .= '@media (max-width:720px){.abh-conjure.is-revealed > .abh-conjure-advanced{padding-right:0;}.abh-conjure.is-revealed > .abh-conjure-includes{position:static;width:100%;max-width:100%;margin:0 0 10px;}}';
 		$css .= '@keyframes abh-spark{0%{opacity:1;transform:translate(0,0) scale(.3);}70%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1);}}';
-		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}38%{opacity:1;filter:blur(0)}100%{transform:rotate(340deg);opacity:0;filter:blur(7px)}}';
+		$css .= '@keyframes abh-orbit-cast{0%{transform:rotate(0deg);opacity:1;filter:blur(0)}100%{transform:rotate(280deg);opacity:1;filter:blur(0)}}';
 		$css .= '@keyframes abh-iris-cast{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}';
 		$css .= '@keyframes abh-pill-blow{0%{transform:translate(0,0) rotate(0deg) scale(1);opacity:1;filter:blur(0)}28%{opacity:1;filter:blur(0)}100%{transform:translate(var(--abh-blow-x,0px),var(--abh-blow-y,-56px)) rotate(var(--abh-blow-r,12deg)) scale(.82);opacity:0;filter:blur(6px)}}';
+		$css .= '@keyframes abh-pill-blow-orbit{0%{margin-left:0;margin-top:0;opacity:1;filter:blur(0)}22%{opacity:1;filter:blur(0)}100%{margin-left:var(--abh-blow-x,0px);margin-top:var(--abh-blow-y,-56px);opacity:0;filter:blur(6px)}}';
 		$css .= '@media (prefers-reduced-motion:reduce){.abh-conjure-spark{animation:none;opacity:0;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:0;filter:none;transform:none;}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pill{animation:none;opacity:0;}.abh-conjure.is-casting .abh-conjure-tools{opacity:0;transition:none;}}';
 		$css .= '@media (max-width:720px){.abh-conjure-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}.abh-conjure-pill.is-parked{display:none!important;}.abh-conjure:not(.is-locked):not(.is-casting) .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-hub{position:relative;left:auto;top:auto;transform:none;margin:0 auto 16px;pointer-events:auto;flex:0 0 auto;}.abh-conjure-hub .abh-conjure-btn{pointer-events:auto;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-orbit{display:flex;flex-direction:column;align-items:center;min-height:0;pointer-events:none;}.abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-cloud-lock{position:static;inset:auto;width:100%;z-index:auto;}.abh-conjure-tools{position:static;transform:none;width:100%;height:auto;padding:0 12px;margin:0 0 8px;display:flex;justify-content:space-between;}.abh-conjure-random,.abh-conjure-clear{position:static;left:auto;top:auto;transform:none;pointer-events:auto;}.abh-conjure-random:hover,.abh-conjure-clear:hover{transform:scale(1.06);}.abh-conjure.is-casting .abh-conjure-filters .abh-conjure-pills{animation:none;opacity:1;filter:none;transform:none;overflow:visible;}.abh-conjure.is-casting:not(.is-locked) .abh-conjure-filters .abh-conjure-pill{position:static;left:auto;top:auto;animation:abh-pill-blow .85s cubic-bezier(.15,.75,.25,1) forwards;pointer-events:none;will-change:transform,opacity,filter;}}';
 		$css .= '@media (max-width:720px){.abh-conjure.is-locked .abh-conjure-cloud{overflow:visible;min-height:320px;}.abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pills{display:block;width:auto;height:auto;}.abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pill{position:absolute!important;left:50%;top:50%;pointer-events:none;}}';

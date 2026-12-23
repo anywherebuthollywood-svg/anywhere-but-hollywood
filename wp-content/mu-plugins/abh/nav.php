@@ -246,7 +246,10 @@ function abh_header_my_stuff_markup() {
 	if ( is_admin() ) {
 		return '';
 	}
-	$guest = ! is_user_logged_in();
+	if ( ! is_user_logged_in() ) {
+		return '';
+	}
+	$guest = false;
 	$join  = function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url();
 	$gate  = '';
 	$gate_data = '';
@@ -2900,6 +2903,8 @@ html[data-abh-theme="dark"] .header-library-invite-icons a.is-current{
 .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-open:focus-visible .is-empty{
   border-color:#F4C15A;
 }
+body:not(.logged-in) .abh-my-stuff,
+body:not(.logged-in) .abh-my-stuff-slot{display:none!important;}
 .abh-top-bar-end .abh-my-stuff-slot{margin-left:0;}
 .abh-top-bar-end .abh-my-stuff>summary{
   width:auto;
@@ -3061,6 +3066,7 @@ body.is-abh-header-search .abh-header-search-close{
   .header-library-invite-sawit-wrap,
   .header-library-invite-cal-wrap,
   .header-library-invite-pin-wrap{display:none!important;}
+  body:not(.logged-in) .header-library-invite-icons{display:none!important;}
   .header-library-invite-icons{
     background:transparent;
     border:0;
@@ -3208,7 +3214,7 @@ CSS;
 			wp_enqueue_style( $handle );
 			wp_add_inline_style( $handle, $css );
 		} else {
-			wp_register_style( "abh-mobile-nav", false, array(), "7.89" );
+			wp_register_style( "abh-mobile-nav", false, array(), "7.90" );
 			wp_enqueue_style( "abh-mobile-nav" );
 			wp_add_inline_style( "abh-mobile-nav", $css );
 		}

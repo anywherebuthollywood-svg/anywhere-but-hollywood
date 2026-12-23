@@ -97,6 +97,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
     await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock')).toBeVisible();
+    await expect(page.locator('.abh-my-stuff')).toHaveCount(0);
     await expect(page.locator('#abh-conjure-dock')).toHaveClass(/is-ready/);
     await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-open')).not.toHaveClass(/abh-login-gate/);
     await page.locator('#abh-conjure-dock .abh-conjure-dock-open').click();
@@ -126,10 +127,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(discover.locator('a[aria-current="page"]')).toHaveText('Picks');
     await expect(discover.locator('a[href*="/featured"]')).toBeVisible();
     await expect(discover.locator('a[href*="/articles"]')).toHaveText(/Articles/);
-    await expect(page.locator('.abh-my-stuff summary')).toBeVisible();
-    await page.locator('.abh-my-stuff summary').click();
-    await expect(page.locator('.abh-my-stuff-menu a[data-abh-signout="1"]')).toHaveCount(0);
-    await page.locator('.abh-my-stuff summary').click();
+    await expect(page.locator('.abh-my-stuff')).toHaveCount(0);
     await expect(page.locator('.abh-front-editors')).toBeVisible();
     await expect(page.locator('.abh-front-editors .article-card')).toHaveCount(3);
     await discover.locator('a[href*="/articles"]').click();
@@ -182,6 +180,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(modal.locator('.abh-conjure-include.abh-conjure-seen')).toHaveAttribute('aria-disabled', 'true');
     const streamsHere = modal.locator('.abh-conjure-scope-btn[data-avail="local"]');
     await expect(streamsHere).toHaveAttribute('aria-pressed', 'true');
+    await expect(modal.locator('.abh-conjure-status-primary')).toHaveText('Conjure from Featured, Streams here');
     await streamsHere.dispatchEvent('click');
     await expect(streamsHere).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-tone-range')).toBeDisabled();
@@ -192,6 +191,9 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
       if (await pills.first().isVisible().catch(() => false)) {
         expect(await pills.count()).toBeGreaterThan(3);
         await pills.first().click();
+        await expect(modal.locator('.abh-conjure-status-primary')).toHaveText(
+          'Conjure from Featured, Streams here'
+        );
       }
       await modal.locator('.abh-conjure-btn').click();
     }
@@ -294,8 +296,8 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(featuredNav.locator('.abh-loop-nav-featured')).toHaveClass(/is-current/);
     await expect(featuredNav.locator('.abh-loop-nav-picks')).toBeVisible();
     await expect(page.locator('.abh-header-nav-row')).toHaveCount(0);
-    await expect(featuredNav.locator('.abh-my-stuff')).toBeHidden();
-    await expect(page.locator('.abh-header-loop-row .abh-my-stuff')).toBeVisible();
+    await expect(featuredNav.locator('.abh-my-stuff')).toHaveCount(0);
+    await expect(page.locator('.abh-header-loop-row .abh-my-stuff')).toHaveCount(0);
     await expect(page.locator('h2.abh-front-section-label').first()).toBeVisible();
   });
 });
@@ -628,7 +630,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(nextUpDock.locator('.abh-dock-caption')).toHaveCount(0);
     await expect(page.locator('#abh-conjure-dock .abh-dock-caption')).toHaveCount(0);
     await expect(nextUpDock.locator('.abh-nextup-dock-open')).toHaveAttribute('aria-label', 'Next Up');
-    await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-open')).toHaveAttribute('aria-label', /Hocus Focus|Conjure|Someday Stack/);
+    await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-open')).toHaveAttribute('aria-label', /Conjure|Someday Stack/);
     await expect(page.locator('.top-header-wrapper .header-account-menu')).toHaveCount(0);
     await expect(page.locator('.abh-library-loop-head .header-account-menu')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar-end .header-account-menu')).toHaveCount(0);
