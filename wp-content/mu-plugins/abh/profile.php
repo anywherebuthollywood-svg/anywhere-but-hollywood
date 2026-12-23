@@ -400,10 +400,12 @@ add_action(
 		if ( ( ! abh_profile_is_request() || is_404() ) && ! $library_desk ) {
 			return;
 		}
-		$css  = "body.abh-profile #secondary,body.abh-profile aside.widget-area{display:none!important}";
-		$css .= "body.abh-profile #content.grid-x{display:block}";
-		$css .= "body.abh-profile #primary,body.abh-profile #primary.large-8,body.abh-profile #primary.medium-8,body.abh-profile #primary.content-area,body.abh-profile #primary.small-12{width:100%!important;max-width:100%!important;flex:0 0 100%!important;flex-basis:100%!important;float:none!important}";
-		$css .= ".abh-profile-wrap{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0}";
+		$css  = "body.abh-profile,html.abh-profile{overflow-x:clip}";
+		$css .= "body.abh-profile #content.grid-x{overflow:visible}";
+		$css .= "body.abh-profile #primary{min-height:0;overflow:visible}";
+		$css .= ".abh-profile-wrap{display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:100%!important;min-width:0;padding-top:0}";
+		$css .= "body.abh-profile #main > .abh-discovery-tabs{position:relative;z-index:3}";
+		$css .= ".abh-profile-hero.has-board{position:relative;z-index:1}";
 		$css .= ".abh-profile-head,.abh-profile-collage-wrap,.abh-profile-movies,.abh-profile-shelf,.abh-profile-activity,.abh-taste,.abh-profile-settings{width:100%;max-width:100%;min-width:0;flex:0 0 auto}";
 		$css .= ".abh-profile-movies .movie-grid,.abh-profile-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important;gap:22px;width:100%!important;max-width:100%!important;float:none!important;clear:both}";
 		$css .= ".abh-profile-movies .movie-tile,.abh-profile-tile{float:none!important;width:auto!important;max-width:none!important}";
@@ -511,8 +513,8 @@ add_action(
 		$css .= ".abh-profile-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:.55rem 0 0;position:relative;z-index:4}";
 		$css .= ".abh-profile-edit-link{display:inline-block;margin:0;padding:0;border:0;background:none;color:#5c6f7c;text-decoration:underline;text-underline-offset:2px;font-weight:600;font-size:.85rem;white-space:nowrap;writing-mode:horizontal-tb}";
 		$css .= ".abh-profile-edit-link:hover,.abh-profile-edit-link:focus{background:none;color:#C98C28}";
-		$css .= ".abh-profile-hero.has-board{display:flex;flex-direction:column;align-items:stretch;position:relative;width:100%;margin:0 0 1.75rem;overflow:hidden;border-radius:16px;background:#162129}";
-		$css .= ".abh-profile-hero.has-board .abh-profile-collage-wrap{position:relative;z-index:1;width:100%;max-width:none;margin:0;aspect-ratio:100/var(--abh-view-h,38.049);max-height:none;border-radius:0;overflow:hidden;background:#162129}";
+		$css .= ".abh-profile-hero.has-board{display:flex;flex-direction:column;align-items:stretch;position:relative;width:100%;margin:0 0 1.75rem;overflow:visible;border-radius:0;background:transparent}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-collage-wrap{position:relative;z-index:1;width:100%;max-width:none;margin:0;aspect-ratio:100/var(--abh-view-h,38.049);max-height:none;border-radius:16px;overflow:hidden;background:#162129}";
 		$css .= ".abh-profile-hero.has-board .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;height:auto;aspect-ratio:100/var(--abh-board-h,38.049);border:0;border-radius:0;background:transparent;overflow:visible;transform:translateY(calc(var(--abh-frame-y, 0) * -1%))}";
 		$css .= ".abh-profile-hero.has-board .abh-profile-head{display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:16px;position:relative;z-index:2;width:100%;max-width:100%;margin:0;padding:14px 18px 16px;float:none!important;background:transparent}";
 		$css .= ".abh-profile-hero.has-board .abh-profile-avatar{flex:0 0 auto;float:none!important}";
@@ -554,7 +556,7 @@ add_action(
 		$css .= ".abh-profile-pin-tools.is-open{display:flex}";
 		$css .= ".abh-profile-pin-tools button{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;margin:0;width:26px;height:26px;padding:0;border:0;border-radius:5px;background:#162129;color:#fff;font:inherit;font-size:.85rem;font-weight:700;line-height:1;cursor:pointer}";
 		$css .= ".abh-profile-pin-tools svg{display:block;width:14px;height:14px}";
-		wp_register_style( "abh-profile", false, array(), "5.9" );
+		wp_register_style( "abh-profile", false, array(), "5.19" );
 		wp_enqueue_style( "abh-profile" );
 		wp_add_inline_style( "abh-profile", $css );
 	},

@@ -1596,7 +1596,16 @@ function abh_conjure_watchable_ids( $ids ) {
 
 if ( ! function_exists( 'abh_conjure_request_include_seen' ) ) {
 function abh_conjure_request_include_seen() {
-	return isset( $_POST['seen'] ) && (string) wp_unslash( $_POST['seen'] ) === '1';
+	if ( ! ( isset( $_POST['seen'] ) && (string) wp_unslash( $_POST['seen'] ) === '1' ) ) {
+		return false;
+	}
+	$need = function_exists( 'abh_conjure_saw_need' ) ? abh_conjure_saw_need() : 5;
+	$saw  = 0;
+	if ( function_exists( 'abh_library_list_counts' ) ) {
+		$counts = abh_library_list_counts();
+		$saw    = isset( $counts['watched'] ) ? (int) $counts['watched'] : 0;
+	}
+	return $saw >= $need;
 }
 }
 
@@ -1623,14 +1632,18 @@ function abh_conjure_someday_only() {
 
 if ( ! function_exists( 'abh_conjure_include_featured' ) ) {
 /**
- * Featured films join the pool when the member presses Featured (only).
- * With the box unset, they fill the wheel until the Someday Stack reaches ten.
+ * Featured films join the pool when the member presses Featured.
+ * Default on through twenty Someday films, then off unless they press it.
  *
  * @return bool
  */
 function abh_conjure_include_featured() {
 	if ( isset( $_POST['featured'] ) ) {
 		return (string) wp_unslash( $_POST['featured'] ) === '1';
+	}
+	if ( function_exists( 'abh_conjure_source_defaults' ) ) {
+		$src = abh_conjure_source_defaults();
+		return ! empty( $src['featured'] );
 	}
 	return ! ( function_exists( 'abh_conjure_stack_ready' ) && abh_conjure_stack_ready() );
 }
@@ -1832,7 +1845,7 @@ function abh_conjure_request_avail() {
 			$want[ $bit ] = true;
 		}
 	}
-	$count = function_exists( 'abh_conjure_source_unlock_count' ) ? abh_conjure_source_unlock_count() : 0;
+	$count = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	foreach ( array( 'intl', 'disc', 'hunt' ) as $key ) {
 		if ( isset( $want[ $key ] ) && function_exists( 'abh_conjure_unlock_allows' ) && ! abh_conjure_unlock_allows( $key, $count ) ) {
 			unset( $want[ $key ] );
@@ -1855,7 +1868,7 @@ if ( ! function_exists( 'abh_conjure_request_tone' ) ) {
  * @return int
  */
 function abh_conjure_request_tone() {
-	if ( function_exists( 'abh_conjure_unlock_allows' ) && ! abh_conjure_unlock_allows( 'mood' ) ) {
+	if ( function_exists( 'abh_conjure_unlock_allows' ) && ! abh_conjure_unlock_allows( 'tone' ) ) {
 		return 50;
 	}
 	if ( ! isset( $_POST['tone'] ) ) {
@@ -1958,7 +1971,7 @@ if ( ! function_exists( 'abh_conjure_request_scare' ) ) {
  * @return int
  */
 function abh_conjure_request_scare() {
-	if ( function_exists( 'abh_conjure_unlock_allows' ) && ! abh_conjure_unlock_allows( 'mood' ) ) {
+	if ( function_exists( 'abh_conjure_unlock_allows' ) && ! abh_conjure_unlock_allows( 'scare' ) ) {
 		return 50;
 	}
 	if ( ! isset( $_POST['scare'] ) ) {
@@ -3539,9 +3552,12 @@ function abh_conjure_terms_for_post( $post_id ) {
 	if ( isset( $term_cache[ $post_id ] ) ) {
 		return $term_cache[ $post_id ];
 	}
+	$cached = null;
 	if ( function_exists( 'abh_conjure_pills_cached_terms' ) ) {
 		$cached = abh_conjure_pills_cached_terms( $post_id );
-		if ( is_array( $cached ) ) {
+		// An empty index row is not a finished read. Conjure AJAX skips TMDB,
+		// and a backfill under that flag used to persist "no pills" forever.
+		if ( is_array( $cached ) && $cached ) {
 			$term_cache[ $post_id ] = $cached;
 			return $cached;
 		}
@@ -3641,7 +3657,7 @@ function abh_conjure_terms_for_post( $post_id ) {
 	if ( $lang !== '' && $lang !== 'en' && ! $speaks_english ) {
 		$terms['nobody-speaks-english'] = 'nobody speaks english';
 	}
-	if ( function_exists( 'abh_conjure_pills_persist' ) ) {
+	if ( $terms && function_exists( 'abh_conjure_pills_persist' ) ) {
 		abh_conjure_pills_persist( $post_id, $terms );
 	}
 	$term_cache[ $post_id ] = $terms;
@@ -3814,7 +3830,7 @@ function abh_conjure_stack_moods( $post_ids ) {
 	// pills into the orbit and drown films tagged with five. Shared vibes
 	// already speak for more than one film, so they stay. Unique tags are
 	// capped per film so each title gets the same voice.
-	$per_film_unique = $pool <= 8 ? 2 : 1;
+	$per_film_unique = $pool <= 24 ? 2 : 1;
 	$kept_unique     = array();
 	$taken           = array();
 	foreach ( $unique as $pill ) {
@@ -3828,26 +3844,10 @@ function abh_conjure_stack_moods( $post_ids ) {
 	}
 	$unique = $kept_unique;
 	// A short list (a service with three exclusives, a Buy filter) often
-	// shares no vibe. The usual pair-or-nothing rule would leave the orbit
-	// empty, so a small pool keeps the tags that sit on even one film.
-	if ( $pool <= 8 ) {
-		$moods = array();
-		foreach ( array_merge( $shared, $unique ) as $pill ) {
-			$moods[] = array(
-				'id'    => $pill['id'],
-				'label' => $pill['label'],
-			);
-		}
-		shuffle( $moods );
-		unset( $GLOBALS['abh_conjure_skip_tmdb_kw'] );
-		return $moods;
-	}
-	$take_unique = count( $shared );
-	if ( $take_unique > count( $unique ) ) {
-		$take_unique = count( $unique );
-	}
-	$unique = array_slice( $unique, 0, $take_unique );
-	$moods  = array();
+	// shares no vibe. Keep every tag that sits on even one film. Larger
+	// shelves keep every shared vibe plus one unique tag per film, then
+	// cap the orbit so a keyword-heavy title cannot fill the wheel.
+	$moods = array();
 	foreach ( array_merge( $shared, $unique ) as $pill ) {
 		$moods[] = array(
 			'id'    => $pill['id'],
@@ -3855,9 +3855,8 @@ function abh_conjure_stack_moods( $post_ids ) {
 		);
 	}
 	shuffle( $moods );
-	$keep = (int) ceil( count( $moods ) / 2 );
-	if ( $keep < count( $moods ) ) {
-		$moods = array_slice( $moods, 0, max( 1, $keep ) );
+	if ( $pool > 8 && count( $moods ) > 36 ) {
+		$moods = array_slice( $moods, 0, 36 );
 	}
 	unset( $GLOBALS['abh_conjure_skip_tmdb_kw'] );
 	return $moods;
@@ -4724,7 +4723,7 @@ add_action(
 		if ( ! empty( $post_ids ) ) {
 			$sorted = $post_ids;
 			sort( $sorted, SORT_NUMERIC );
-			$mood_key = 'abh_cmo_' . $user_id . '_' . md5( implode( ',', $sorted ) );
+			$mood_key = 'abh_cmo2_' . $user_id . '_' . md5( implode( ',', $sorted ) );
 			$cached   = get_transient( $mood_key );
 			if ( is_array( $cached ) ) {
 				$moods = $cached;
@@ -10284,9 +10283,11 @@ function abhConjureBind(wrap, opts) {
     if (stack) out += includeOn(stack) ? "&someday=1" : "&someday=0";
     var featuredBox = wrap.querySelector(".abh-conjure-featured");
     if (featuredBox) out += includeOn(featuredBox) ? "&featured=1" : "&featured=0";
-    if (featureReady("mood")) {
+    if (featureReady("tone")) {
       var tone = toneValue();
       if (tone !== 50) out += "&tone=" + encodeURIComponent(String(tone));
+    }
+    if (featureReady("scare")) {
       var scare = scareValue();
       if (scare !== 50) out += "&scare=" + encodeURIComponent(String(scare));
     }
@@ -10516,17 +10517,11 @@ function abhConjureBind(wrap, opts) {
 
   function defaultScope() {
     applyDefaultAvail();
-    var thin = stackCount() < stackNeed();
     var seen = wrap.querySelector(".abh-conjure-seen");
     if (seen) setOption(seen, false);
     var featured = wrap.querySelector(".abh-conjure-featured");
-    var stackSrc = wrap.querySelector(".abh-conjure-stack");
-    var useStack = !thin && stackSrc && !stackSrc.classList.contains("is-disabled");
-    if (featured) {
-      setOption(featured, !useStack);
-      featured.removeAttribute("data-touched");
-    }
-    if (stackSrc) setOption(stackSrc, !!useStack);
+    if (featured) featured.removeAttribute("data-touched");
+    applySourceDefaults();
     syncIncludeClasses();
     resetSliderValues();
     syncUnlocks();
@@ -10566,14 +10561,33 @@ function abhConjureBind(wrap, opts) {
       var parsed = raw ? JSON.parse(raw) : null;
       if (parsed && typeof parsed === "object") return parsed;
     } catch (err) {}
-    return { intl: 10, years: 10, disc: 25, hunt: 25, mood: 50, nav: 5 };
+    return { stack_solo: 21, seen: 5, intl: 0, disc: 0, hunt: 30, tone: 40, mood: 40, scare: 50, years: 60, nav: 5 };
+  }
+  function stackSoloAt() {
+    var map = unlockThresholds();
+    if (typeof map.stack_solo === "number") return map.stack_solo;
+    return parseInt(wrap.getAttribute("data-stack-solo") || "21", 10) || 21;
+  }
+  function sawNeed() {
+    var map = unlockThresholds();
+    if (typeof map.seen === "number") return map.seen;
+    return parseInt(wrap.getAttribute("data-saw-need") || "5", 10) || 5;
+  }
+  function sourceBand(n) {
+    n = parseInt(n, 10) || 0;
+    if (n >= stackSoloAt()) return 2;
+    if (n >= stackNeed()) return 1;
+    return 0;
+  }
+  function applySourceDefaults() {
+    var n = stackCount();
+    var featured = wrap.querySelector(".abh-conjure-featured");
+    var stackSrc = wrap.querySelector(".abh-conjure-stack");
+    if (featured) setOption(featured, n < stackSoloAt());
+    if (stackSrc) setOption(stackSrc, n >= stackNeed() && n >= 1 && !stackSrc.classList.contains("is-disabled"));
   }
   function selectedUnlockCount() {
-    var n = 0;
-    if (includeOn(wrap.querySelector(".abh-conjure-stack"))) n += stackCount();
-    if (includeOn(wrap.querySelector(".abh-conjure-seen"))) n += sawCount();
-    if (includeOn(wrap.querySelector(".abh-conjure-featured")) && n < 1) n += stackCount();
-    return n;
+    return stackCount();
   }
   function unlockTip(need, count) {
     var left = Math.max(0, (parseInt(need, 10) || 0) - (parseInt(count, 10) || 0));
@@ -10592,11 +10606,9 @@ function abhConjureBind(wrap, opts) {
     return parseInt((cfg.unlocks || {})[feature] || 0, 10) || 0;
   }
   function featureReady(feature) {
+    if (feature === "mood") feature = "tone";
     if (feature === "streaming" || feature === "random") return true;
     var at = unlockAt(feature);
-    if (feature === "mood" || feature === "years") {
-      return at < 1 || selectedUnlockCount() >= at;
-    }
     return at < 1 || stackCount() >= at;
   }
   function setControlLocked(el, locked, tip) {
@@ -10649,7 +10661,7 @@ function abhConjureBind(wrap, opts) {
         }
       }
     }
-    ["mood", "years"].forEach(function (feature) {
+    ["tone", "scare", "mood", "years"].forEach(function (feature) {
       var group = wrap.querySelector('.abh-conjure-control[data-feature="' + feature + '"]');
       if (!group) return;
       var need = parseInt(group.getAttribute("data-unlock") || map[feature] || "0", 10) || 0;
@@ -10669,12 +10681,15 @@ function abhConjureBind(wrap, opts) {
       });
       var label = group.querySelector(".abh-lock-label");
       if (label) label.textContent = tip;
-      if (locked && feature === "mood" && (toneValue() !== 50 || scareValue() !== 50)) {
+      if (locked && (feature === "tone" || feature === "mood") && toneValue() !== 50) {
         setTone(50);
+        stripped = true;
+      }
+      if (locked && feature === "scare" && scareValue() !== 50) {
         setScare(50);
         stripped = true;
       }
-      if (locked && feature === "years" && !slidersAreDefault()) {
+      if (locked && feature === "years") {
         var span = yearSpan();
         if (yearFromValue() !== span.min || yearToValue() !== span.max) {
           setYears(span.min, span.max);
@@ -10696,8 +10711,9 @@ function abhConjureBind(wrap, opts) {
     }
     var seenSrc = wrap.querySelector(".abh-conjure-seen");
     if (seenSrc) {
-      var seenOff = sawCount() < 1;
-      var seenTip = "Log films you've seen to conjure from Saw It";
+      var needSeen = sawNeed();
+      var seenOff = sawCount() < needSeen;
+      var seenTip = "Log " + needSeen + " films you've seen to conjure from Saw It";
       setControlLocked(seenSrc, seenOff, seenOff ? seenTip : "");
       if (seenOff && includeOn(seenSrc)) {
         setOption(seenSrc, false);
@@ -10776,18 +10792,14 @@ function abhConjureBind(wrap, opts) {
     var prev = stackCount();
     wrap.setAttribute("data-stack", String(count));
     var featured = wrap.querySelector(".abh-conjure-featured");
-    var need = stackNeed();
-    var crossed = (prev < need && count >= need) || (prev >= need && count < need);
+    var crossed = sourceBand(prev) !== sourceBand(count);
     if (featured && crossed && featured.getAttribute("data-touched") !== "1") {
-      var thinNow = count < need;
-      setOption(featured, thinNow);
-      var stackSrc = wrap.querySelector(".abh-conjure-stack");
-      if (stackSrc) setOption(stackSrc, !thinNow);
+      applySourceDefaults();
     }
     syncIncludeClasses();
     var stripped = syncUnlocks();
     syncIncludeClasses();
-    var unlocked = (prev < 10 && count >= 10) || (prev < 25 && count >= 25) || (prev < 50 && count >= 50);
+    var unlocked = (prev < 10 && count >= 10) || (prev < 21 && count >= 21) || (prev < 25 && count >= 25) || (prev < 30 && count >= 30) || (prev < 40 && count >= 40) || (prev < 50 && count >= 50) || (prev < 60 && count >= 60);
     if (stripped && wrap.classList.contains("is-revealed")) runConjure();
     if ((!crossed && !unlocked && !stripped) || isLocked()) return;
     var modalRoot = wrap.closest("#abh-conjure-modal");
@@ -12182,12 +12194,12 @@ function abhConjureBind(wrap, opts) {
       host.innerHTML = "";
       host.appendChild(frame);
       if (trailerStage) {
-        trailerStage.style.cssText = "position:absolute;inset:0;width:100%;height:100%;";
+        trailerStage.style.cssText = "position:absolute;inset:0;width:auto;height:auto;overflow:hidden;border-radius:16px;";
       }
       box.hidden = false;
-      box.style.cssText = "display:block;position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:20;background:#000;overflow:hidden;border-radius:16px;";
+      box.style.cssText = "display:block;position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:20;background:#000;overflow:visible;border-radius:16px;";
       cardEl.style.position = "relative";
-      cardEl.style.overflow = "hidden";
+      cardEl.style.overflow = "visible";
       cardEl.classList.add("is-playing-trailer");
       return;
     }
@@ -13021,7 +13033,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="156">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="159">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:row;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:0;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
@@ -13211,7 +13223,7 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure.is-revealed > .abh-conjure-advanced{display:flex;align-items:flex-start;width:100%;margin:0 0 8px;padding-right:min(40rem,calc(100% - 8.25rem));}
 #abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-advanced-toggle{min-height:38px;}
 #abh-conjure-modal .abh-conjure-sliders{display:flex;flex-direction:column;gap:2px;width:min(560px,92%);margin:0 auto;padding:2px 0 6px;box-sizing:border-box;flex:0 0 auto;}
-#abh-conjure-modal .abh-conjure-control[data-feature="mood"],#abh-conjure-modal .abh-conjure-control[data-feature="years"]{margin-bottom:0;}
+#abh-conjure-modal .abh-conjure-control[data-feature="mood"],#abh-conjure-modal .abh-conjure-control[data-feature="tone"],#abh-conjure-modal .abh-conjure-control[data-feature="scare"],#abh-conjure-modal .abh-conjure-control[data-feature="years"]{margin-bottom:0;}
 #abh-conjure-modal .abh-conjure-control[data-feature="years"] .abh-conjure-sliders{padding-top:0;}
 #abh-conjure-modal .abh-conjure-axis{display:grid;grid-template-columns:8.4rem minmax(0,1fr) 8.4rem;align-items:center;column-gap:14px;width:100%;margin:0;}
 #abh-conjure-modal .abh-conjure-axis-label{display:block;color:#8aa0ae;font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.25;user-select:none;}
@@ -13248,11 +13260,13 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure-filters .abh-conjure-pill{font-size:.8rem;padding:5px 11px;}
 #abh-conjure-modal .abh-conjure-cloud,#abh-conjure-modal .abh-conjure-orbit{margin-left:auto;margin-right:auto;max-width:100%;}
 #abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-orbit{max-height:none;}
-#abh-conjure-modal .abh-conjure-trailer{display:none;position:absolute;inset:0;z-index:20;margin:0;background:#000;border-radius:16px;overflow:hidden;}
+#abh-conjure-modal:has(.abh-conjure-modal-card.is-playing-trailer){overflow:visible;padding-top:64px;}
+#abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer{overflow:visible!important;}
+#abh-conjure-modal .abh-conjure-trailer{display:none;position:absolute;inset:0;z-index:20;margin:0;background:#000;border-radius:16px;overflow:visible;}
 #abh-conjure-modal .abh-conjure-trailer[hidden]{display:none!important;}
-#abh-conjure-modal .abh-conjure-trailer-stage{position:absolute;inset:0;}
+#abh-conjure-modal .abh-conjure-trailer-stage{position:absolute;inset:0;overflow:hidden;border-radius:16px;}
 #abh-conjure-modal .abh-conjure-trailer iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}
-#abh-conjure-modal .abh-conjure-trailer-close{position:absolute;top:8px;right:8px;z-index:5;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
+#abh-conjure-modal .abh-conjure-trailer-close{position:absolute;top:auto;right:0;bottom:calc(100% + 10px);left:auto;z-index:5;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
 #abh-conjure-modal .abh-conjure-trailer-close:hover,#abh-conjure-modal .abh-conjure-trailer-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
 #abh-conjure-modal .abh-conjure-trailer-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
 #abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-conjure-modal-stage{visibility:hidden;pointer-events:none;}
@@ -14051,21 +14065,25 @@ body.abh-conjure-modal-open{overflow:hidden;}
       } else {
         var prevStack = parseInt(wrap.getAttribute("data-stack") || "0", 10) || 0;
         var featured = wrap.querySelector(".abh-conjure-featured");
-        var crossed = (prevStack < need && count >= need) || (prevStack >= need && count < need);
+        var soloAt = parseInt(wrap.getAttribute("data-stack-solo") || "21", 10) || 21;
+        var prevBand = prevStack >= soloAt ? 2 : (prevStack >= need ? 1 : 0);
+        var nextBand = count >= soloAt ? 2 : (count >= need ? 1 : 0);
+        var crossed = prevBand !== nextBand;
         if (featured && crossed && featured.getAttribute("data-touched") !== "1") {
-          var onThin = count < need;
-          featured.setAttribute("aria-pressed", onThin ? "true" : "false");
+          var featOn = count < soloAt;
+          var stackOn = count >= need;
+          featured.setAttribute("aria-pressed", featOn ? "true" : "false");
           var chip = wrap.querySelector(".abh-conjure-featured-only");
-          if (chip) chip.setAttribute("aria-pressed", onThin ? "true" : "false");
+          if (chip) chip.setAttribute("aria-pressed", featOn && !stackOn ? "true" : "false");
           var opt = featured.closest(".abh-conjure-include");
-          if (opt) opt.classList.toggle("is-current", onThin);
+          if (opt) opt.classList.toggle("is-current", featOn);
           var stackSrc = wrap.querySelector(".abh-conjure-stack");
           if (stackSrc) {
-            stackSrc.setAttribute("aria-pressed", onThin ? "false" : "true");
+            stackSrc.setAttribute("aria-pressed", stackOn ? "true" : "false");
             var stackChip = wrap.querySelector(".abh-conjure-stack-only");
             if (stackChip) stackChip.setAttribute("aria-pressed", "false");
             var stackOpt = stackSrc.closest(".abh-conjure-include");
-            if (stackOpt) stackOpt.classList.toggle("is-current", !onThin);
+            if (stackOpt) stackOpt.classList.toggle("is-current", stackOn);
           }
         }
         wrap.setAttribute("data-stack", String(count));

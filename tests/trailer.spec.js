@@ -173,6 +173,12 @@ test.describe('trailer embed on the writeup page', () => {
     expect(await frame.getAttribute('src')).toBe(
       `https://www.youtube-nocookie.com/embed/${movie.key}?autoplay=1&rel=0`
     );
+    const close = page.getByRole('button', { name: 'Close trailer' });
+    const closeBox = await close.boundingBox();
+    const frameBox = await frame.boundingBox();
+    expect(closeBox).toBeTruthy();
+    expect(frameBox).toBeTruthy();
+    expect(closeBox.y + closeBox.height).toBeLessThanOrEqual(frameBox.y + 1);
     const after = await hero.evaluate((el) => el.getBoundingClientRect().height);
     expect(Math.abs(after - before)).toBeLessThan(6);
     await expect(hero).not.toHaveClass(/is-playing/);

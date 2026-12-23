@@ -564,7 +564,7 @@ if ( $action === 'mood-voice' ) {
 	_prime_post_caches( $ids, true, true );
 	$moods = function_exists( 'abh_conjure_stack_moods' ) ? abh_conjure_stack_moods( $ids ) : array();
 	$pool  = count( $ids );
-	$cap   = $pool <= 8 ? 2 : 1;
+	$cap   = $pool <= 24 ? 2 : 1;
 	$labels_on = array();
 	foreach ( $ids as $pid ) {
 		$labels_on[ $pid ] = array();

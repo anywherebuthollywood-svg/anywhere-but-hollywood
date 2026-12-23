@@ -39,10 +39,12 @@ function abh_header_discovery_current() {
 function abh_header_loop_in_page() {
 	$on_articles = function_exists( 'abh_article_post_type' )
 		&& ( is_singular( abh_article_post_type() ) || is_post_type_archive( abh_article_post_type() ) );
+	$on_profile  = function_exists( 'abh_profile_is_request' ) && abh_profile_is_request();
 	return ( function_exists( 'abh_library_shows_loop_title' ) && abh_library_shows_loop_title() )
 		|| ( function_exists( 'abh_movie_shows_loop_nav' ) && abh_movie_shows_loop_nav() )
 		|| ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() )
-		|| $on_articles;
+		|| $on_articles
+		|| $on_profile;
 }
 
 /**
@@ -305,16 +307,16 @@ function abh_header_my_stuff_markup() {
 	$html .= '<span class="abh-my-stuff-menu">';
 	foreach ( $phone_items as $item ) {
 		$on   = ( $shelf === $item[0] );
-		$pcls = 'abh-my-stuff-phone' . ( $guest ? ' abh-login-gate' : '' );
+		$pcls = 'abh-my-stuff-phone' . ( $guest ? ' abh-login-gate' : '' ) . ( $on ? ' is-current' : '' );
 		$html .= '<a class="' . esc_attr( $pcls ) . '" href="' . esc_url( $href( $item[1] ) ) . '" data-abh-stuff="' . esc_attr( $item[0] ) . '"' . $gate_data . ( $on ? ' aria-current="page"' : '' ) . '>' . esc_html( $item[2] ) . ( $item[3] === null ? '' : $tally( $item[3] ) ) . '</a>';
 	}
 	$html .= '<span class="abh-my-stuff-rule abh-my-stuff-phone" aria-hidden="true"></span>';
 	foreach ( $items as $item ) {
 		$on    = ( $shelf === $item[0] );
-		$html .= '<a href="' . esc_url( $href( $item[1] ) ) . '" data-abh-stuff="' . esc_attr( $item[0] ) . '"' . $gate . ( $on ? ' aria-current="page"' : '' ) . '>' . esc_html( $item[2] ) . ( $item[3] === null ? '' : $tally( $item[3] ) ) . '</a>';
+		$html .= '<a' . ( $on ? ' class="is-current"' : '' ) . ' href="' . esc_url( $href( $item[1] ) ) . '" data-abh-stuff="' . esc_attr( $item[0] ) . '"' . $gate . ( $on ? ' aria-current="page"' : '' ) . '>' . esc_html( $item[2] ) . ( $item[3] === null ? '' : $tally( $item[3] ) ) . '</a>';
 	}
 	$html .= '<span class="abh-my-stuff-rule" aria-hidden="true"></span>';
-	$html .= '<a href="' . esc_url( $href( $account ) ) . '"' . ( $guest ? $gate : '' ) . ( $on_account ? ' aria-current="page"' : '' ) . '>' . esc_html__( 'Profile', 'abh' ) . '</a>';
+	$html .= '<a' . ( $on_account ? ' class="is-current"' : '' ) . ' href="' . esc_url( $href( $account ) ) . '"' . ( $guest ? $gate : '' ) . ( $on_account ? ' aria-current="page"' : '' ) . '>' . esc_html__( 'Profile', 'abh' ) . '</a>';
 	if ( ! $guest && function_exists( 'abh_user_can_use_wp_admin' ) && abh_user_can_use_wp_admin() && function_exists( 'abh_nav_admin_links' ) ) {
 		$html .= '<span class="abh-my-stuff-rule" aria-hidden="true"></span>';
 		foreach ( abh_nav_admin_links() as $link ) {
@@ -979,6 +981,22 @@ add_action(
  * Magazinely pins #iot-menu-left at top:0. With the WP admin bar the first
  * drawer item (the Library row) sits underneath it and looks "missing".
  */
+add_filter(
+	"body_class",
+	function ( $classes ) {
+		$marks = array( "abh-front-page", "abh-featured-page", "abh-articles-page", "abh-article-page", "abh-profile", "library-entry" );
+		$want  = (bool) array_intersect( $marks, $classes );
+		if ( ! $want && function_exists( "abh_library_pages" ) && is_page( abh_library_pages() ) ) {
+			$want = true;
+		}
+		if ( $want && ! in_array( "abh-card-page", $classes, true ) ) {
+			$classes[] = "abh-card-page";
+		}
+		return $classes;
+	},
+	99
+);
+
 add_action(
 	"wp_enqueue_scripts",
 	function () {
@@ -1095,6 +1113,103 @@ body.admin-bar #iot-menu-left {
   grid-column:1;
   min-width:0;
 }
+/* Editorial card: Magazinely #page.grid-container is 75rem with cell padding.
+   Do not zero #content.grid-padding-x margins — those pull #primary out to the
+   75rem edge. Tabs use this padding plus #primary's 16px. Do not re-pad per page. */
+body.abh-card-page #secondary,
+body.abh-card-page aside.widget-area{display:none!important}
+body.abh-card-page #page,
+body.abh-card-page #page.site{
+  display:block!important;
+  margin-top:0!important;
+  margin-left:auto;
+  margin-right:auto;
+  overflow-x:clip;
+  width:100%;
+  max-width:75rem;
+  box-sizing:border-box;
+}
+body.abh-card-page #primary,
+body.abh-card-page #primary.large-8,
+body.abh-card-page #primary.medium-8,
+body.abh-card-page #primary.content-area,
+body.abh-card-page #primary.small-12{
+  width:100%!important;
+  max-width:100%!important;
+  flex:0 0 100%!important;
+  flex-basis:100%!important;
+  float:none!important;
+  margin-top:20px!important;
+  padding:18px 16px 18px!important;
+  box-sizing:border-box;
+}
+body.abh-card-page #primary > .site-main,
+body.abh-card-page #primary article,
+body.abh-card-page #primary .entry-content{
+  margin-left:0!important;
+  margin-right:0!important;
+  padding-left:0!important;
+  padding-right:0!important;
+}
+body.abh-card-page .abh-discovery-tabs,
+body.abh-card-page .entry-content .abh-discovery-tabs{
+  margin:0!important;
+  padding:4px 16px 8px!important;
+  box-sizing:border-box;
+}
+.abh-discovery-tabs,
+.entry-content .abh-discovery-tabs{
+  display:flex!important;
+  flex-wrap:nowrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:8px;
+  width:100%;
+  margin:0;
+  padding:4px 16px 8px;
+  box-sizing:border-box;
+  border-bottom:1px solid #1a2332;
+  overflow-x:auto;
+  float:none!important;
+}
+.abh-discovery-tabs a.abh-discovery-tabs__tab,
+.abh-discovery-tabs a.abh-discovery-tabs__tab:link,
+.abh-discovery-tabs a.abh-discovery-tabs__tab:visited,
+.entry-content .abh-discovery-tabs a.abh-discovery-tabs__tab,
+.entry-content .abh-discovery-tabs a.abh-discovery-tabs__tab:link,
+.entry-content .abh-discovery-tabs a.abh-discovery-tabs__tab:visited{
+  display:inline-flex!important;
+  align-items:center;
+  float:none!important;
+  width:auto!important;
+  margin:0!important;
+  padding:8px 12px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  color:#667788!important;
+  font-size:13px!important;
+  font-weight:600!important;
+  line-height:1.2;
+  text-decoration:none!important;
+  white-space:nowrap;
+}
+.abh-discovery-tabs a.abh-discovery-tabs__tab:hover,
+.abh-discovery-tabs a.abh-discovery-tabs__tab:focus-visible,
+.entry-content .abh-discovery-tabs a.abh-discovery-tabs__tab:hover,
+.entry-content .abh-discovery-tabs a.abh-discovery-tabs__tab:focus-visible{
+  color:#F4C15A!important;
+  background:transparent!important;
+  outline:none;
+}
+.abh-discovery-tabs a.abh-discovery-tabs__tab.is-active,
+.abh-discovery-tabs a.abh-discovery-tabs__tab[aria-current="page"],
+.entry-content .abh-discovery-tabs a.abh-discovery-tabs__tab.is-active,
+.entry-content .abh-discovery-tabs a.abh-discovery-tabs__tab[aria-current="page"]{
+  color:#F4C15A!important;
+  background:transparent!important;
+}
+.abh-discovery-tabs__count{color:inherit;opacity:.72;font-size:11px;font-weight:500;}
 .header-library-invite-dock > .abh-discovery-tabs,
 .abh-top-bar-inner > .abh-discovery-tabs,
 .abh-top-bar-inner > .abh-header-nav-row{
@@ -1293,19 +1408,26 @@ body:has(.abh-header-loop-row .abh-my-stuff-slot) .abh-discovery-tabs .abh-my-st
 .abh-my-stuff-menu a:focus-visible{
   background:transparent;
   color:#F4C15A!important;
+  -webkit-text-fill-color:#F4C15A;
   outline:none;
 }
+.abh-my-stuff-menu a.is-current,
+.abh-my-stuff-menu a.is-current:link,
+.abh-my-stuff-menu a.is-current:visited,
+.abh-my-stuff-menu a.is-current:hover,
 .abh-my-stuff-menu a[aria-current="page"],
 .abh-my-stuff-menu a[aria-current="page"]:link,
 .abh-my-stuff-menu a[aria-current="page"]:visited,
 .abh-my-stuff-menu a[aria-current="page"]:hover{
-  background:#F4C15A;
-  color:#182533!important;
+  background:transparent!important;
+  color:#F4C15A!important;
+  -webkit-text-fill-color:#F4C15A;
   outline:none;
 }
 .abh-my-stuff-rule{height:1px;margin:4px 0;background:#2a3a4a;}
 .abh-my-stuff-tally{font-weight:500;opacity:.72;}
-.abh-my-stuff-menu a[aria-current="page"] .abh-my-stuff-tally{opacity:.8;}
+.abh-my-stuff-menu a.is-current .abh-my-stuff-tally,
+.abh-my-stuff-menu a[aria-current="page"] .abh-my-stuff-tally{color:inherit;opacity:1;}
 .abh-my-stuff-phone{display:none;}
 .abh-my-stuff-menu a.abh-my-stuff-phone{display:none;}
 @keyframes abh-dock-pulse{
@@ -2447,7 +2569,7 @@ body.admin-bar header#masthead{
 .abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a:link,
 .abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a:visited{display:flex!important;justify-content:flex-start;width:100%;height:auto;margin:0;padding:10px 14px;border-radius:0;background:transparent!important;color:#e8eff4!important;font-size:.85rem;}
 .abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a.is-current,
-.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a[aria-current="page"]{color:#182533!important;background:#F4C15A!important;}
+.abh-top-bar .abh-header-loop-nav .nav-mystuff-panel a[aria-current="page"]{color:#F4C15A!important;background:transparent!important;}
 .abh-top-bar .abh-header-loop-nav .nav-mystuff .abh-loop-nav-long{display:inline!important;}
 .abh-top-bar .abh-header-loop-nav .nav-mystuff .abh-loop-nav-short{display:none!important;}
 .abh-top-bar .abh-header-loop-nav .nav-mystuff-who{gap:10px;}
@@ -3214,7 +3336,7 @@ CSS;
 			wp_enqueue_style( $handle );
 			wp_add_inline_style( $handle, $css );
 		} else {
-			wp_register_style( "abh-mobile-nav", false, array(), "7.90" );
+			wp_register_style( "abh-mobile-nav", false, array(), "7.94" );
 			wp_enqueue_style( "abh-mobile-nav" );
 			wp_add_inline_style( "abh-mobile-nav", $css );
 		}

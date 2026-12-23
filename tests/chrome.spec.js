@@ -331,6 +331,33 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(stuff.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
   });
 
+  test('the editorial card and Picks line up on Featured, Articles, Streaming, and profile', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const chromeOf = async () => page.evaluate(() => {
+      const card = document.querySelector('#primary');
+      const picks = document.querySelector('#primary .abh-discovery-tabs a.abh-discovery-tabs__tab');
+      if (!card || !picks) return null;
+      const c = card.getBoundingClientRect();
+      const p = picks.getBoundingClientRect();
+      return {
+        cardLeft: c.left,
+        cardWidth: c.width,
+        picksInset: p.left - c.left,
+      };
+    });
+    await page.goto('/');
+    const home = await chromeOf();
+    expect(home).toBeTruthy();
+    for (const path of ['/featured/', '/articles/', '/library/', '/library/?services=1', '/members/abhplay1/']) {
+      await page.goto(path);
+      const here = await chromeOf();
+      expect(here, path).toBeTruthy();
+      expect(Math.abs(here.cardLeft - home.cardLeft), `${path} card left`).toBeLessThanOrEqual(2);
+      expect(Math.abs(here.cardWidth - home.cardWidth), `${path} card width`).toBeLessThanOrEqual(2);
+      expect(Math.abs(here.picksInset - home.picksInset), `${path} Picks inset`).toBeLessThanOrEqual(2);
+    }
+  });
+
   test('opening Picks keeps the homepage tapes where they were', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');

@@ -1089,7 +1089,7 @@ function abh_home_featured_strip_markup() {
 	$title = __( 'Featured', 'abh' );
 	$url   = abh_front_featured_list_url();
 	$html  = '<section class="abh-front-featured" aria-labelledby="' . esc_attr( $id ) . '">';
-	$html .= abh_front_section_label_html( $id, $title, $url, false, '', '', (int) $q->found_posts );
+	$html .= abh_front_section_label_html( $id, $title, $url );
 	$row   = '<div class="abh-home-featured-strip">';
 	$row  .= '<div class="abh-home-recent-row abh-home-featured-row">';
 	$shown = 0;
@@ -1124,7 +1124,7 @@ function abh_featured_index_markup() {
 	);
 	$id    = 'abh-front-featured-label';
 	$html  = '<section class="abh-featured-index" aria-labelledby="' . esc_attr( $id ) . '">';
-	$html .= abh_front_section_label_html( $id, __( 'Featured', 'abh' ), abh_front_featured_list_url(), false, 'featured' );
+	$html .= '<h2 id="' . esc_attr( $id ) . '" class="screen-reader-text">' . esc_html__( 'Featured', 'abh' ) . '</h2>';
 	if ( ! $q->have_posts() ) {
 		$html .= '<p class="abh-featured-empty">' . esc_html__( 'No featured writeups yet.', 'abh' ) . '</p>';
 		$html .= '</section>';
@@ -1400,28 +1400,23 @@ function abh_home_trio_markup( $user_id = 0 ) {
  */
 function abh_discovery_tabs_markup( $current = 'picks' ) {
 	$current = sanitize_key( (string) $current );
-	$feat_n  = function_exists( 'abh_featured_listing_count' ) ? (int) abh_featured_listing_count() : 0;
 	$arts    = function_exists( 'abh_articles_url' ) ? abh_articles_url() : home_url( '/articles/' );
 	$feat    = function_exists( 'abh_front_featured_list_url' ) ? abh_front_featured_list_url() : home_url( '/featured/' );
 	$tabs    = array(
-		'picks'    => array( home_url( '/' ), __( 'Picks', 'abh' ), null ),
-		'featured' => array( $feat, __( 'Featured', 'abh' ), $feat_n ),
-		'articles' => array( $arts, __( 'Articles', 'abh' ), null ),
+		'picks'    => array( home_url( '/' ), __( 'Picks', 'abh' ) ),
+		'featured' => array( $feat, __( 'Featured', 'abh' ) ),
+		'articles' => array( $arts, __( 'Articles', 'abh' ) ),
 	);
 	$html = '<nav class="abh-discovery-tabs" aria-label="' . esc_attr__( 'Discover', 'abh' ) . '">';
 	foreach ( $tabs as $key => $tab ) {
 		$on    = ( $current === $key );
-		$count = '';
-		if ( $tab[2] !== null ) {
-			$count = ' <span class="abh-discovery-tabs__count">(' . esc_html( number_format_i18n( (int) $tab[2] ) ) . ')</span>';
-		}
 		$href  = $tab[0];
 		$extra = '';
 		if ( $key === 'picks' && is_user_logged_in() ) {
 			$href  = '#abh-picks-modal';
 			$extra = ' data-abh-open-picks="1" aria-haspopup="dialog"';
 		}
-		$html .= '<a class="abh-discovery-tabs__tab' . ( $on ? ' is-active' : '' ) . '" href="' . esc_url( $href ) . '"' . ( $on ? ' aria-current="page"' : '' ) . $extra . '>' . esc_html( $tab[1] ) . $count . '</a>';
+		$html .= '<a class="abh-discovery-tabs__tab' . ( $on ? ' is-active' : '' ) . '" href="' . esc_url( $href ) . '"' . ( $on ? ' aria-current="page"' : '' ) . $extra . '>' . esc_html( $tab[1] ) . '</a>';
 	}
 	$html .= '</nav>';
 	return $html;
@@ -1855,10 +1850,10 @@ html,body.abh-front-page,body.abh-featured-page,body.abh-articles-page{overflow-
 .abh-front-page #page,.abh-front-page #page.site,
 .abh-featured-page #page,.abh-featured-page #page.site,
 .abh-articles-page #page,.abh-articles-page #page.site{display:block!important;margin-top:0!important;margin-left:auto;margin-right:auto;overflow-x:clip;width:100%;max-width:75rem;box-sizing:border-box;}
-.abh-front-page #primary,.abh-front-page .abh-front{width:100%!important;max-width:100%!important;float:none!important;margin-top:20px!important;padding-top:18px!important;}
-.abh-featured-page #primary,.abh-featured-page .abh-featured-primary{padding-bottom:18px!important;}
+.abh-front-page #primary,.abh-front-page .abh-front{width:100%!important;max-width:100%!important;float:none!important;margin-top:20px!important;padding:18px 16px 18px!important;}
+.abh-featured-page #primary,.abh-featured-page .abh-featured-primary{padding:18px 16px 18px!important;}
 .abh-articles-page #secondary{display:none!important;}
-.abh-articles-page #primary,.abh-articles-page .abh-articles-primary{width:100%!important;max-width:100%!important;flex:none!important;float:none!important;margin-top:20px!important;padding-top:18px!important;padding-bottom:18px!important;}
+.abh-articles-page #primary,.abh-articles-page .abh-articles-primary{width:100%!important;max-width:100%!important;flex:none!important;float:none!important;margin-top:20px!important;padding:18px 16px 18px!important;}
 .abh-articles-page .abh-front-main{display:block!important;width:100%!important;max-width:100%!important;float:none!important;clear:both;padding-top:0!important;}
 .abh-articles-page .abh-home-mystuff,.abh-articles-page .abh-my-catalog,.abh-articles-page .abh-editorial-personal-divider,.abh-articles-page .abh-home-trio,.abh-articles-page .abh-home-recent-stack,.abh-articles-page .abh-home-recent-saw,.abh-articles-page .abh-home-recent-cal{display:none!important;}
 .abh-front-page #secondary{display:none}

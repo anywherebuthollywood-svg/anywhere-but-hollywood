@@ -1525,7 +1525,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .movie-notes-text p{padding:.65rem .85rem;font-size:.95rem;line-height:1.5;background:rgba(15,23,30,.55);border-color:rgba(201,140,40,.28);color:#eef4f8}
 .movie-page-hero-journal .movie-notes-text p:has(> .abh-note-embed:only-child){padding:0!important;border:0!important;background:transparent!important}
 .movie-page-hero-journal .abh-note-embed{display:block;margin:0}
-.movie-page-hero-journal .abh-note-embed.is-loaded{display:flex;flex-direction:column;gap:8px;position:relative}
+.movie-page-hero-journal .abh-note-embed.is-loaded{display:flex;flex-direction:column;gap:8px;position:relative;overflow:visible}
 .movie-page-hero-journal button.abh-note-embed-play{appearance:none!important;-webkit-appearance:none!important;display:flex!important;align-items:center!important;gap:.6rem!important;width:100%!important;min-height:0!important;box-sizing:border-box!important;margin:0!important;padding:.8rem 1rem!important;border:1px solid rgba(201,140,40,.35)!important;border-radius:12px!important;background:rgba(15,23,30,.55)!important;box-shadow:none!important;transform:none!important;color:#eef4f8!important;font:inherit!important;font-weight:700!important;letter-spacing:normal!important;text-transform:none!important;text-decoration:none!important;text-align:left!important;line-height:1.3!important;cursor:pointer;opacity:1!important}
 .movie-page-hero-journal button.abh-note-embed-play:hover,.movie-page-hero-journal button.abh-note-embed-play:focus{border-color:#C98C28!important;background:rgba(201,140,40,.16)!important;color:#F4C15A!important}
 .movie-page-hero-journal .abh-note-embed-text{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -1539,7 +1539,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .abh-note-embed-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .movie-page-hero-journal button.abh-note-embed-close{appearance:none!important;-webkit-appearance:none!important;align-self:flex-start;width:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#9aa8b3!important;font:inherit!important;font-size:.82rem!important;font-weight:700!important;letter-spacing:.04em;text-transform:uppercase!important;text-decoration:none!important;cursor:pointer}
 .movie-page-hero-journal button.abh-note-embed-close:hover,.movie-page-hero-journal button.abh-note-embed-close:focus{color:#F4C15A!important;background:transparent!important}
-.movie-page-hero-journal .abh-note-embed-toggle{position:absolute;right:8px;top:8px;z-index:3;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.82);color:#fff;cursor:pointer;appearance:none;-webkit-appearance:none}
+.movie-page-hero-journal .abh-note-embed-toggle{position:absolute;right:0;top:auto;bottom:calc(100% + 10px);z-index:5;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;cursor:pointer;appearance:none;-webkit-appearance:none}
 .movie-page-hero-journal .abh-note-embed-toggle svg{display:block;width:19px;height:19px}
 .movie-page-hero-journal textarea,.movie-page-hero-journal .abh-library-note-input{font-size:16px;line-height:1.5}
 .movie-page-hero-journal.is-editing .journal-viewings,.movie-page-hero-journal.is-editing .movie-notes{display:none}
@@ -1684,7 +1684,7 @@ body.single-movie .movie-page-hero .poster-hero.is-playing:not(.is-floating){wid
 .poster-hero.is-playing{padding:0;background:#0b1620}
 body.single-movie .movie-page-hero .poster-hero.is-playing img,body.single-movie .movie-page-hero .poster-hero.is-playing img:not(.poster-hero-blur),body.single-movie .movie-page-hero .poster-hero.is-playing .movie-trailer-play{display:none!important;visibility:hidden!important}
 .movie-page-hero .poster-hero.is-playing:not(.is-floating) .movie-trailer-frame{position:absolute!important;inset:0;z-index:4;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;border:0;display:block}
-.poster-hero.is-playing.is-floating{position:fixed!important;top:var(--abh-float-top,76px);left:var(--abh-float-left,16px);right:auto!important;bottom:auto;width:min(var(--abh-float-w,340px),calc(100vw - 32px))!important;height:auto!important;min-height:0!important;max-height:none!important;max-width:calc(100vw - 32px)!important;margin:0!important;padding:0!important;clear:none;box-sizing:border-box;overflow:hidden;aspect-ratio:16/9;border:1px solid rgba(244,193,90,.45);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.55);z-index:480}
+.poster-hero.is-playing.is-floating{position:fixed!important;top:var(--abh-float-top,76px);left:var(--abh-float-left,16px);right:auto!important;bottom:auto;width:min(var(--abh-float-w,340px),calc(100vw - 32px))!important;height:auto!important;min-height:0!important;max-height:none!important;max-width:calc(100vw - 32px)!important;margin:0!important;padding:0!important;clear:none;box-sizing:border-box;overflow:visible;aspect-ratio:16/9;border:1px solid rgba(244,193,90,.45);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.55);z-index:480}
 .poster-hero.is-playing.is-floating .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%;max-width:none;aspect-ratio:auto}
 .movie-page-hero > .movie-trailer-slot{width:240px;max-width:240px;min-width:240px;height:360px;align-self:start;justify-self:start}
 .movie-trailer-slot{display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;padding:.5rem;border:1px dashed rgba(244,193,90,.35);border-radius:8px;background:rgba(11,22,32,.55);color:rgba(255,255,255,.6);font-size:.85rem;font-weight:600;text-align:center}
@@ -1696,15 +1696,15 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img,body.single-movie
 .abh-movie-vibes{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0}
 .abh-movie-vibes .abh-conjure-pill{position:static;left:auto;top:auto;transform:none;display:inline-flex;align-items:center;border:1.5px solid rgba(244,193,90,.45);background:transparent;color:#F4C15A;font-size:.72rem;font-weight:600;padding:5px 12px;border-radius:18px;line-height:1;white-space:nowrap;text-decoration:none;cursor:pointer}
 .abh-movie-vibes .abh-conjure-pill:hover{border-color:#F4C15A;background:rgba(244,193,90,.12);color:#F4C15A}
-.movie-trailer-float{position:absolute;right:8px;top:8px;z-index:6;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;cursor:pointer;pointer-events:auto;transition:background .2s,color .2s,transform .15s}
+.movie-trailer-float{position:absolute;right:0;top:auto;bottom:calc(100% + 10px);left:auto;z-index:6;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;cursor:pointer;pointer-events:auto;transition:background .2s,color .2s,transform .15s}
 .movie-trailer-float svg{display:block;width:19px;height:19px}
 .movie-trailer-float:hover,.movie-trailer-float:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08)}
 .movie-trailer-float:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}
-.poster-hero.is-playing.is-floating .movie-trailer-float{right:6px;top:6px;width:26px;height:26px;opacity:.88}
+.poster-hero.is-playing.is-floating .movie-trailer-float{right:0;top:auto;bottom:calc(100% + 10px);width:44px;height:44px;opacity:.88}
 .poster-hero.is-playing.is-floating .movie-trailer-float svg{width:16px;height:16px}
 .poster-hero.is-playing.is-floating .movie-trailer-float:hover,.poster-hero.is-playing.is-floating .movie-trailer-float:focus-visible{opacity:1}
 ';
-		wp_register_style( 'abh-tmdb-credit', false, array(), '1.7' );
+		wp_register_style( 'abh-tmdb-credit', false, array(), '1.9' );
 		wp_enqueue_style( 'abh-tmdb-credit' );
 		wp_add_inline_style( 'abh-tmdb-credit', $css );
 	},
@@ -1718,12 +1718,12 @@ add_action(
 			return;
 		}
 		echo '<style id="abh-trailer-playing">';
-		echo '.abh-trailer-lightbox{position:fixed;inset:0;z-index:100110;display:flex;align-items:center;justify-content:center;padding:max(56px,calc(env(safe-area-inset-top,0px) + 44px)) 16px max(24px,env(safe-area-inset-bottom,0px));background:rgba(6,12,16,.84)}';
+		echo '.abh-trailer-lightbox{position:fixed;inset:0;z-index:100110;display:flex;align-items:center;justify-content:center;padding:max(56px,calc(env(safe-area-inset-top,0px) + 44px)) 16px max(24px,env(safe-area-inset-bottom,0px));background:rgba(6,12,16,.84);overflow:visible}';
 		echo '.abh-trailer-lightbox[hidden]{display:none!important}';
 		echo '.abh-trailer-lightbox-card{position:relative;width:min(960px,calc(100vw - 32px));aspect-ratio:16/9;background:#000;border-radius:12px;overflow:visible;box-shadow:0 24px 64px rgba(0,0,0,.55)}';
 		echo '.abh-trailer-lightbox-stage{position:absolute;inset:0;overflow:hidden;border-radius:12px}';
 		echo '.abh-trailer-lightbox-stage iframe,.abh-trailer-lightbox-card .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}';
-		echo '.abh-trailer-lightbox-close{position:absolute;top:auto;right:0;bottom:calc(100% + 10px);z-index:2;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s}';
+		echo '.abh-trailer-lightbox-close{position:absolute;top:auto;right:0;bottom:calc(100% + 10px);left:auto;z-index:5;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s}';
 		echo '.abh-trailer-lightbox-close:hover,.abh-trailer-lightbox-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none}';
 		echo '.abh-trailer-lightbox-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}';
 		echo '</style>';
