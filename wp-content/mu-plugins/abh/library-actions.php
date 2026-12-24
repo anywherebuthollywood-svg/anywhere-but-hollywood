@@ -52,6 +52,17 @@ function abh_library_note_handle_markup() {
 }
 }
 
+if ( ! function_exists( 'abh_library_note_placeholder' ) ) {
+/**
+ * Empty-field copy for a journal note: date is optional; a note, URL, or YouTube video is the rest.
+ *
+ * @return string
+ */
+function abh_library_note_placeholder() {
+	return __( 'Add a date and/or a note, URL, or YouTube video', 'abh' );
+}
+}
+
 if ( ! function_exists( 'abh_library_note_row_markup' ) ) {
 /**
  * One row of the Notes repeater.
@@ -86,7 +97,7 @@ function abh_library_note_row_markup( $value = '', $comment_id = 0, $pinned = fa
 	}
 	$html = '<div class="abh-library-note-row"' . $attrs . '>';
 	$html .= abh_library_note_handle_markup();
-	$html .= '<textarea class="abh-library-note-input" name="notes[]" rows="2" maxlength="1000" aria-label="Note" placeholder="Note, link, or video URL">' . esc_textarea( $value ) . '</textarea>';
+	$html .= '<textarea class="abh-library-note-input" name="notes[]" rows="2" maxlength="1000" aria-label="Note" placeholder="' . esc_attr( abh_library_note_placeholder() ) . '">' . esc_textarea( $value ) . '</textarea>';
 	$html .= '<p class="abh-library-note-hint" hidden>Make sure your link starts with "https://" or "www."</p>';
 	$html .= '<label class="abh-library-note-post" title="Publishes this note as a public comment on the movie page."><input type="checkbox" class="abh-library-note-post-box" name="note_comment[]" value="1" /> Share as comment</label>';
 	$html .= '<button type="button" class="abh-library-note-remove" aria-label="Remove note">&times;</button>';
@@ -9087,6 +9098,16 @@ document.addEventListener("DOMContentLoaded", function () {
       } else {
         openJournalInplace("watch", { card: card, watchKey: card.getAttribute("data-watch-key") || "" });
       }
+      return;
+    }
+    var emptyField = e.target.closest(".movie-page-hero-journal-empty");
+    if (emptyField) {
+      e.preventDefault();
+      var emptyWrap = emptyField.closest(".movie-page-hero-journal");
+      var emptyNote = emptyWrap ? emptyWrap.querySelector(".movie-page-hero-journal-add-note") : null;
+      var emptyPlus = emptyWrap ? emptyWrap.querySelector(".movie-page-hero-journal-add") : null;
+      if (emptyNote) emptyNote.click();
+      else if (emptyPlus) emptyPlus.click();
       return;
     }
     var addPlus = e.target.closest(".movie-page-hero-journal-add");

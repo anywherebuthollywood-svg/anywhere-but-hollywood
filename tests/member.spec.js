@@ -1244,7 +1244,7 @@ test.describe('member', () => {
     await expect(journal.locator('.movie-page-hero-journal-edit')).toHaveCount(0);
     await expect(journalAddWatch(journal)).toBeVisible();
     await expect(journalAddNote(journal)).toBeVisible();
-    await expect(journal.locator('.movie-page-hero-journal-empty')).toHaveText('Watched it? Drop a note.');
+    await expect(journal.locator('.movie-page-hero-journal-empty')).toHaveAttribute('placeholder', 'Add a date and/or a note, URL, or YouTube video');
     await journalPlace(page).locator('.movie-page-hero-journal-open').click();
     await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
@@ -3653,7 +3653,7 @@ test.describe('member', () => {
     await expect(sheet.locator('.abh-library-notes-title')).toHaveCount(0);
     await expect(row.locator('.abh-library-note-input')).toHaveAttribute(
       'placeholder',
-      'Note, link, or video URL'
+      'Add a date and/or a note, URL, or YouTube video'
     );
     const postBox = inplaceShareBox(sheet);
     await expect(postBox).not.toBeChecked();
@@ -3680,7 +3680,7 @@ test.describe('member', () => {
     const secondRow = inplaceNoteRow(sheet);
     await expect(secondRow.locator('.abh-library-note-input')).toHaveAttribute(
       'placeholder',
-      'Note, link, or video URL'
+      'Add a date and/or a note, URL, or YouTube video'
     );
     await expect(inplaceShareBox(sheet)).toBeDisabled();
     await secondRow.locator('.abh-library-note-input').fill(second);

@@ -1647,7 +1647,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const journal = page.locator('.movie-page-hero-journal');
     const addWatch = journalAddWatch(journal);
     const addNote = journalAddNote(journal);
-    await expect(journal.locator('.movie-page-hero-journal-empty')).toHaveText('Watched it? Drop a note.');
+    await expect(journal.locator('.movie-page-hero-journal-empty')).toHaveAttribute('placeholder', 'Add a date and/or a note, URL, or YouTube video');
     await expect(addWatch).toBeVisible();
     await expect(addNote).toBeVisible();
     await expect(addWatch).toHaveAttribute('aria-expanded', 'false');
