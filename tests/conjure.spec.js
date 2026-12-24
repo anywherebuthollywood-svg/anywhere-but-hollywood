@@ -540,6 +540,44 @@ test.describe('conjure', () => {
       await signOut(page);
     });
 
+    test('locked filter tips stay inside the rail', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signIn(page, LOGIN, PASSWORD);
+      await expectSignedIn(page);
+      await page.goto('/');
+      await openConjureFromHeader(page);
+      const modal = page.locator('#abh-conjure-modal');
+      await expect(modal).toBeVisible();
+      await waitForPills(modal);
+      await modal.locator('.abh-conjure-filters-toggle').click();
+      await expect(modal.locator('.abh-conjure')).toHaveClass(/is-rail-open/);
+      const row = modal.locator('.abh-conjure-rail .abh-conjure-include').first();
+      await row.evaluate((el) => {
+        el.setAttribute('data-tip', 'Log 10 films you have seen to include Saw it.');
+        el.classList.add('is-disabled', 'is-tip-armed');
+      });
+      const pos = await row.evaluate((el) => {
+        const after = getComputedStyle(el, '::after');
+        const rail = el.closest('.abh-conjure-rail').getBoundingClientRect();
+        return {
+          content: after.content,
+          left: after.left,
+          right: after.right,
+          transform: after.transform,
+          maxWidth: after.maxWidth,
+          railWidth: rail.width,
+          viewport: window.innerWidth,
+        };
+      });
+      expect(pos.content).not.toBe('none');
+      expect(pos.left).toBe('0px');
+      expect(pos.right).toBe('0px');
+      expect(pos.maxWidth).toBe('none');
+      expect(pos.railWidth).toBeLessThanOrEqual(pos.viewport);
+      await modal.locator('.abh-conjure-modal-close').click({ force: true });
+      await signOut(page);
+    });
+
     test('conjure results keep vibe labels readable', async ({ page }) => {
       await signIn(page, LOGIN, PASSWORD);
       await expectSignedIn(page);

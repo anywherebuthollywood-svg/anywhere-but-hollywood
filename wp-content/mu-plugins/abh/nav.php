@@ -91,6 +91,7 @@ add_action(
 			. '.header-library-invite-stack,.header-library-invite-sawit-wrap,.header-library-invite-cal-wrap,.header-library-invite-pin-wrap,.header-library-invite-tools{flex:0 0 auto;}'
 			. '.header-library-invite-search{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);visibility:hidden;pointer-events:none;}'
 			. '.abh-header-search-toggle{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border:1.5px solid #e8eff4;border-radius:50%;background:transparent;color:#e8eff4;flex:0 0 48px;}'
+			. '.iot-menu-left-open,#iot-menu-left,.iot-menu-left-filter{display:none!important;}'
 			. '.abh-top-bar-conjure{flex:0 0 auto;--abh-invite-chip:48px;}'
 			. '.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;z-index:2;}'
 			. '.abh-header-loop-row .abh-conjure-stack-progress{display:flex;flex-direction:column;align-items:center;width:auto;max-width:none;margin:0;padding:0;flex:0 0 auto;}'
@@ -1919,8 +1920,13 @@ html[data-abh-theme="dark"] .abh-header-loop-row .abh-stack-next strong{color:#F
   .abh-header-auth .header-library-invite-action,
   .abh-header-auth .header-library-invite-action:visited{padding:7px 11px;font-size:.78rem;}
 }
+.iot-menu-left-open,
+button.iot-menu-left-open,
 .abh-header-loop-row > .iot-menu-left-open,
-#site-navigation .iot-menu-left-open{
+.header-library-invite .iot-menu-left-open,
+#site-navigation .iot-menu-left-open,
+#iot-menu-left,
+.iot-menu-left-filter{
   display:none!important;
 }
 .abh-header-icon{
@@ -2304,7 +2310,10 @@ body.admin-bar header#masthead{
   display:none!important;
 }
 @media screen and (max-width:63.9375em){
+  .iot-menu-left-open,
+  button.iot-menu-left-open,
   .abh-header-loop-row > .iot-menu-left-open,
+  .header-library-invite .iot-menu-left-open,
   #site-navigation .iot-menu-left-open{display:none!important;}
 }
 .abh-header-loop-nav .abh-conjure-stack-progress{
@@ -3336,7 +3345,7 @@ CSS;
 			wp_enqueue_style( $handle );
 			wp_add_inline_style( $handle, $css );
 		} else {
-			wp_register_style( "abh-mobile-nav", false, array(), "7.94" );
+			wp_register_style( "abh-mobile-nav", false, array(), "7.95" );
 			wp_enqueue_style( "abh-mobile-nav" );
 			wp_add_inline_style( "abh-mobile-nav", $css );
 		}
@@ -3698,7 +3707,7 @@ jQuery(function ($) {
 
   // Print config before Magazinely clone when possible.
   function abhStripHeaderHamburger() {
-    $(".abh-header-loop-row > .iot-menu-left-open, #site-navigation .iot-menu-left-open").remove();
+    $(".iot-menu-left-open, #iot-menu-left, .iot-menu-left-filter").remove();
   }
   abhInitMobileNav();
   abhStripHeaderHamburger();

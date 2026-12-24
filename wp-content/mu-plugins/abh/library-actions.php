@@ -10935,10 +10935,22 @@ function abhConjureBind(wrap, opts) {
       runConjure();
     }
   }
+  function armConjureTip(el) {
+    wrap.querySelectorAll("[data-tip].is-tip-armed").forEach(function (armed) {
+      if (armed !== el) armed.classList.remove("is-tip-armed");
+    });
+    el.classList.toggle("is-tip-armed");
+  }
   wrap.addEventListener("click", function (e) {
     var opt = e.target.closest(".abh-conjure-include");
     if (opt && wrap.contains(opt)) {
-      if (isSample() || opt.classList.contains("is-disabled") || opt.getAttribute("aria-disabled") === "true") return;
+      if (isSample() || opt.classList.contains("is-disabled") || opt.getAttribute("aria-disabled") === "true") {
+        if (opt.getAttribute("data-tip")) {
+          e.preventDefault();
+          armConjureTip(opt);
+        }
+        return;
+      }
       e.preventDefault();
       setOption(opt, !includeOn(opt));
       var featured = wrap.querySelector(".abh-conjure-featured");
@@ -10949,7 +10961,13 @@ function abhConjureBind(wrap, opts) {
     }
     var scopeBtn = e.target.closest(".abh-conjure-scope-btn");
     if (!scopeBtn || !wrap.contains(scopeBtn)) return;
-    if (isSample() || scopeBtn.classList.contains("is-disabled") || scopeBtn.getAttribute("aria-disabled") === "true") return;
+    if (isSample() || scopeBtn.classList.contains("is-disabled") || scopeBtn.getAttribute("aria-disabled") === "true") {
+      if (scopeBtn.getAttribute("data-tip")) {
+        e.preventDefault();
+        armConjureTip(scopeBtn);
+      }
+      return;
+    }
     e.preventDefault();
     var on = scopeBtn.getAttribute("aria-pressed") === "true";
     scopeBtn.setAttribute("aria-pressed", on ? "false" : "true");
@@ -13033,7 +13051,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="159">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="160">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:row;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:0;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
@@ -13068,11 +13086,11 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-scope-btn.is-disabled,#abh-conjure-modal .abh-conjure-scope-btn.abh-conjure-locked,#abh-conjure-modal .abh-conjure-include.is-disabled{cursor:not-allowed;}
 #abh-conjure-modal .abh-conjure-scope-btn.is-disabled > *,#abh-conjure-modal .abh-conjure-scope-btn.abh-conjure-locked > *,#abh-conjure-modal .abh-conjure-include.is-disabled > *{opacity:.35;}
 #abh-conjure-modal .abh-conjure-locked[data-tip],#abh-conjure-modal .abh-conjure-include.is-disabled[data-tip],#abh-conjure-modal .abh-conjure-control.locked-control[data-tip]{position:relative;z-index:1;overflow:visible;}
-#abh-conjure-modal .abh-conjure-locked[data-tip]:hover,#abh-conjure-modal .abh-conjure-include.is-disabled[data-tip]:hover,#abh-conjure-modal .abh-conjure-control.locked-control[data-tip]:hover{z-index:40;}
-#abh-conjure-modal .abh-conjure-locked[data-tip]:hover::after,#abh-conjure-modal .abh-conjure-include.is-disabled[data-tip]:hover::after,#abh-conjure-modal .abh-conjure-control.locked-control[data-tip]:hover::after{
+#abh-conjure-modal .abh-conjure-locked[data-tip]:hover,#abh-conjure-modal .abh-conjure-locked[data-tip].is-tip-armed,#abh-conjure-modal .abh-conjure-include.is-disabled[data-tip]:hover,#abh-conjure-modal .abh-conjure-include.is-disabled[data-tip].is-tip-armed,#abh-conjure-modal .abh-conjure-control.locked-control[data-tip]:hover,#abh-conjure-modal .abh-conjure-control.locked-control[data-tip].is-tip-armed{z-index:40;}
+#abh-conjure-modal .abh-conjure-locked[data-tip]:hover::after,#abh-conjure-modal .abh-conjure-locked[data-tip].is-tip-armed::after,#abh-conjure-modal .abh-conjure-include.is-disabled[data-tip]:hover::after,#abh-conjure-modal .abh-conjure-include.is-disabled[data-tip].is-tip-armed::after,#abh-conjure-modal .abh-conjure-control.locked-control[data-tip]:hover::after,#abh-conjure-modal .abh-conjure-control.locked-control[data-tip].is-tip-armed::after{
 content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);z-index:50;width:max-content;max-width:180px;background:#1a2d3a;border:1px solid rgba(244,193,90,.45);border-radius:6px;padding:6px 8px;font-size:10px;font-weight:600;letter-spacing:0;text-transform:none;color:#e2e8f0;white-space:normal;line-height:1.35;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.45);opacity:1;
 }
-#abh-conjure-modal .abh-conjure-includes:has(.abh-conjure-include.is-disabled[data-tip]:hover){z-index:30;}
+#abh-conjure-modal .abh-conjure-includes:has(.abh-conjure-include.is-disabled[data-tip]:hover),#abh-conjure-modal .abh-conjure-includes:has(.abh-conjure-include.is-disabled[data-tip].is-tip-armed){z-index:30;}
 #abh-conjure-modal .abh-conjure-control.locked-control > :not(.abh-lock-overlay){opacity:.35;filter:none;pointer-events:none;}
 #abh-conjure-modal .abh-conjure-control.locked-control .abh-lock-overlay{display:none;}
 #abh-conjure-modal .abh-conjure-rail .abh-conjure-vibe-hint{display:none;margin:0;color:#556677;font-size:9px;line-height:1.3;}
@@ -13384,7 +13402,30 @@ content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform
 #abh-conjure-modal .abh-conjure-modal-close{position:static;margin-left:0;width:32px;height:32px;font-size:1.5rem;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-rail-label{color:#c5d4dc;font-size:11px;letter-spacing:.06em;margin:0 0 10px;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-rail .abh-conjure-include,
-#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-scope-btn{min-height:40px!important;font-size:14px!important;gap:10px;color:#d7e2ea;}
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-scope-btn{min-height:40px!important;font-size:14px!important;gap:10px;color:#d7e2ea;outline:none;-webkit-tap-highlight-color:transparent;}
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-locked[data-tip]:hover,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-locked[data-tip]:focus,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-locked[data-tip].is-tip-armed,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-include.is-disabled[data-tip]:hover,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-include.is-disabled[data-tip]:focus,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-include.is-disabled[data-tip].is-tip-armed,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-control.locked-control[data-tip]:hover,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-control.locked-control[data-tip]:focus,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-control.locked-control[data-tip].is-tip-armed{z-index:50;outline:none;}
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-locked[data-tip]:hover::after,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-locked[data-tip]:focus::after,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-locked[data-tip].is-tip-armed::after,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-include.is-disabled[data-tip]:hover::after,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-include.is-disabled[data-tip]:focus::after,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-include.is-disabled[data-tip].is-tip-armed::after,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-control.locked-control[data-tip]:hover::after,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-control.locked-control[data-tip]:focus::after,
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-control.locked-control[data-tip].is-tip-armed::after{
+left:0;right:0;top:calc(100% + 6px);transform:none;width:auto;max-width:none;box-sizing:border-box;font-size:12px;padding:8px 10px;
+}
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-includes:has(.abh-conjure-include.is-disabled[data-tip]:hover),
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-includes:has(.abh-conjure-include.is-disabled[data-tip]:focus),
+#abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-includes:has(.abh-conjure-include.is-disabled[data-tip].is-tip-armed){z-index:30;overflow:visible;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-check{width:16px;height:16px;flex-basis:16px;border-radius:4px;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-source-count{font-size:12px;color:#8aa0ae;}
 #abh-conjure-modal .abh-conjure.is-rail-open .abh-conjure-rail-divider{margin:14px 0;background:#2a3a4a;}

@@ -113,6 +113,23 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expectLibraryNav(page, 'login');
   });
 
+  test.describe('iPhone guest header', () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+
+    test('signed-out phone chrome has no Magazinely hamburger', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('.abh-header-auth .header-library-invite-signin')).toBeVisible();
+      await expect(page.locator('.abh-header-auth .header-library-invite-action')).toBeVisible();
+      await expect(page.locator('.iot-menu-left-open')).toHaveCount(0);
+      await expect(page.locator('#iot-menu-left')).toHaveCount(0);
+      await expect(page.locator('.abh-header-search-toggle')).toBeVisible();
+    });
+  });
+
   test('Articles sits in the editorial tab row and the homepage editors row uses dummy copy', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.abh-wordmark-cluster .articles-nav-link')).toHaveCount(0);
