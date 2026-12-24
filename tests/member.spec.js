@@ -2377,7 +2377,7 @@ test.describe('member', () => {
     await expect(mine).toHaveClass(/has-shop/);
     await expect(mine).toHaveAttribute('aria-label', /rent or buy/i);
     await expect(mine).not.toContainText(/On your services:/);
-    await expect(mine.locator('.movie-page-hero-mine-label')).toHaveText(/Rent or buy:/);
+    await expect(mine.locator('.movie-page-hero-mine-label')).toHaveText(/Can be rented or bought at:/);
     const chip = mine.locator(`.abh-shelf-mine [data-svc="${seeded.svc}"]`);
     await expect(chip).toBeVisible();
     await expect(chip).toHaveAttribute('title', /rent or buy on/i);

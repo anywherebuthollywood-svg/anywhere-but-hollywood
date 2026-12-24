@@ -737,7 +737,7 @@ function abh_movie_page_mine_markup( $tmdb ) {
 			)
 		)
 		: '';
-	$shop_label = __( 'Rent or buy:', 'abh' );
+	$shop_label = __( 'Can be rented or bought at:', 'abh' );
 	$row_html   = static function ( $label, $chip_html ) {
 		return '<div class="movie-page-hero-mine-row"><p class="movie-page-hero-mine-label">' . esc_html( $label ) . '</p>' . $chip_html . '</div>';
 	};
