@@ -753,8 +753,9 @@ test.describe('member', () => {
     await expect(owner.locator('.abh-my-stuff')).toBeVisible();
     await expect(owner.locator('.abh-top-bar .nav-mystuff')).toHaveCount(0);
     await expect(owner.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
-    await expect(owner.locator('.abh-top-bar .abh-discovery-tabs')).toBeVisible();
-    await expect(owner.locator('.abh-top-bar .abh-discovery-tabs__tab').first()).toHaveText(/Picks/);
+    await expect(owner.locator('.abh-top-bar .abh-discovery-tabs')).toHaveCount(0);
+    await expect(owner.locator('#main .abh-discovery-tabs')).toBeVisible();
+    await expect(owner.locator('#main .abh-discovery-tabs__tab').first()).toHaveText(/Picks/);
     await expect(owner.locator('.abh-profile-settings')).toHaveCount(0);
     await expect(owner.locator('.abh-profile-shelf')).toHaveCount(0);
     await expect(owner.getByRole('link', { name: 'Edit pinboard' })).toBeVisible();
