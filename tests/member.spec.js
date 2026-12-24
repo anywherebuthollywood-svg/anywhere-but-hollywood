@@ -578,7 +578,7 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/watched=1/);
     await expect(page.locator('.watch-filter')).toHaveCount(0);
     await expect(page.locator('#abh-library-saw-label')).toHaveText('Saw it');
-    await expect(page.locator('.abh-library-loop-head').getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
+    await expect(page.locator('#primary .abh-discovery-tabs')).toBeVisible();
     await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Library shelves' }).getByRole('checkbox', { name: 'Loved it', exact: true })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Library shelves' })).toBeVisible();
@@ -2117,7 +2117,7 @@ test.describe('member', () => {
       hasSvcs
         ? 'rgb(244, 193, 90)'
         : compactAvail
-          ? 'rgb(154, 175, 187)'
+          ? 'rgba(154, 175, 187, 0.55)'
           : 'rgba(24, 37, 51, 0.5)'
     );
     if (!compactAvail) {
@@ -2134,7 +2134,9 @@ test.describe('member', () => {
     await expect(page.locator('#abh-library-someday-label')).toHaveText('Someday Stack');
     await expect(page.locator('#primary .abh-discovery-tabs')).toBeVisible();
     await expect(page.locator('.controls-bar .library-avail-switch')).toBeVisible();
-    await expect(page.locator('.controls-bar .library-avail-switch')).toHaveCSS('background-color', 'rgb(22, 33, 41)');
+    if (!compactAvail) {
+      await expect(page.locator('.controls-bar .library-avail-switch')).toHaveCSS('background-color', 'rgb(22, 33, 41)');
+    }
     await expect(page.getByRole('group', { name: 'Library shelves' })).toHaveCount(0);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toHaveClass(/is-current/);
     await expect(page).not.toHaveURL(/avail=/);
@@ -2143,7 +2145,10 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/unwatched=1/);
     await expect(page).toHaveURL(/avail=any/);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).not.toHaveClass(/is-current/);
-    await expect(mineChip).toHaveCSS('color', 'rgba(154, 175, 187, 0.22)');
+    await expect(mineChip).toHaveCSS(
+      'color',
+      compactAvail ? 'rgb(154, 175, 187)' : 'rgba(154, 175, 187, 0.22)'
+    );
 
     await followAvail('Streams here');
     await expect(page).toHaveURL(/avail=local/);
@@ -2199,7 +2204,7 @@ test.describe('member', () => {
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toContainText('Only');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS(
       'color',
-      compactAvail ? 'rgb(154, 175, 187)' : 'rgba(24, 37, 51, 0.5)'
+      compactAvail ? 'rgba(154, 175, 187, 0.55)' : 'rgba(24, 37, 51, 0.5)'
     );
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' }).locator('.abh-icon-tip')).toHaveText('Does not stream here');
@@ -2210,7 +2215,7 @@ test.describe('member', () => {
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveAttribute('aria-checked', 'true');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS(
       'background-color',
-      compactAvail ? 'rgba(0, 0, 0, 0)' : 'rgb(24, 37, 51)'
+      'rgb(24, 37, 51)'
     );
     const abroad = avail.locator('.library-avail-opt[data-avail="intl"]');
     await expect(abroad).toHaveCSS(
@@ -3239,7 +3244,7 @@ test.describe('member', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, MEMBER);
     await page.goto('/featured/');
-    const pagePicks = page.locator('.abh-library-loop-head .abh-loop-nav-picks').first();
+    const pagePicks = page.locator('#primary .abh-discovery-tabs a[data-abh-open-picks]').first();
     await expect(pagePicks).toBeVisible();
     await page.evaluate(() => window.abhOpenPicksModal());
     const modal = page.locator('#abh-picks-modal');

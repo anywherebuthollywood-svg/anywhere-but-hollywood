@@ -308,10 +308,10 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(page.locator('.abh-header-auth .header-library-invite-signin')).toHaveText('Sign in');
     await expect(invite.locator('.header-library-invite-signin')).toHaveCount(0);
     await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
-    const featuredNav = page.locator('.abh-featured-index').getByRole('navigation', { name: 'Picks and shelves' });
+    const featuredNav = page.locator('#primary .abh-discovery-tabs');
     await expect(featuredNav).toBeVisible();
-    await expect(featuredNav.locator('.abh-loop-nav-featured')).toHaveClass(/is-current/);
-    await expect(featuredNav.locator('.abh-loop-nav-picks')).toBeVisible();
+    await expect(featuredNav.getByRole('link', { name: 'Featured' })).toHaveAttribute('aria-current', 'page');
+    await expect(featuredNav.getByRole('link', { name: 'Picks' })).toBeVisible();
     await expect(page.locator('.abh-header-nav-row')).toHaveCount(0);
     await expect(featuredNav.locator('.abh-my-stuff')).toHaveCount(0);
     await expect(page.locator('.abh-header-loop-row .abh-my-stuff')).toHaveCount(0);
@@ -861,8 +861,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     }
     await signIn(page, MEMBER);
     await page.goto('/library/?tab=pinboard');
-    const nav = page.locator('.abh-header-loop-nav');
-    const picks = nav.locator('.abh-loop-nav-picks');
+    const picks = page.locator('#primary .abh-discovery-tabs a[data-abh-open-picks]');
     await openMyStuff(page);
     const menu = page.locator('.abh-my-stuff-menu');
     await expect(menu.getByRole('link', { name: /^Someday/ })).toBeVisible();
@@ -885,7 +884,6 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-library-loop-head [data-abh-share]')).toHaveCount(0);
     await expect(page.locator('.controls-bar')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
-    await expect(nav.locator('a:not(.abh-loop-nav-search)').first()).toHaveClass(/abh-loop-nav-picks/);
     await picks.scrollIntoViewIfNeeded();
     await expect(picks).toBeVisible();
     const streamingLink = menu.getByRole('link', { name: /^Streaming/ });
@@ -1365,8 +1363,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-front-writeup')).toHaveCount(0);
     await page.goto('/featured/');
     await expect(page.locator('.abh-front-writeup')).toHaveCount(16);
-    await expect(page.locator('.abh-loop-nav-featured')).toHaveClass(/is-current/);
-    const picksLink = page.locator('.abh-library-loop-head a.abh-loop-nav-picks[data-abh-open-picks]');
+    await expect(page.locator('#primary .abh-discovery-tabs a[href*="/featured"]')).toHaveAttribute('aria-current', 'page');
+    const picksLink = page.locator('#primary .abh-discovery-tabs a[data-abh-open-picks]');
     await expect(picksLink).toBeVisible();
     await picksLink.click();
     await expect(page.locator('#abh-picks-modal')).toBeVisible();

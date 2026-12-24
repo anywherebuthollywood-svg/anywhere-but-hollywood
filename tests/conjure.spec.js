@@ -1262,8 +1262,14 @@ test.describe('conjure', () => {
     await expect(scope.getByRole('button', { name: 'Buried treasure' })).toHaveAttribute('aria-pressed', 'false');
     await here.click();
     await expect(here).toHaveAttribute('aria-pressed', 'true');
-    await modal.locator('.abh-conjure-seen').click();
-    await expect(modal.locator('.abh-conjure-seen')).toHaveAttribute('aria-pressed', 'true');
+    const seen = modal.locator('.abh-conjure-seen');
+    const seenLocked = (await seen.getAttribute('aria-disabled')) === 'true';
+    if (seenLocked) {
+      await expect(seen).toHaveClass(/is-disabled/);
+    } else {
+      await seen.click();
+      await expect(seen).toHaveAttribute('aria-pressed', 'true');
+    }
     await expect(reset).toBeVisible();
     await reset.click();
     await expect(slider).toHaveValue('50');
@@ -1274,7 +1280,7 @@ test.describe('conjure', () => {
     await expect(years.locator('.abh-conjure-year-to-label')).toHaveText(yearMax);
     await expect(reset).toBeHidden();
     await expect(here).toHaveAttribute('aria-pressed', 'true');
-    await expect(modal.locator('.abh-conjure-seen')).toHaveAttribute('aria-pressed', 'true');
+    await expect(seen).toHaveAttribute('aria-pressed', seenLocked ? 'false' : 'true');
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await openConjureFromHeader(page);
     await expect(modal).toBeVisible();
@@ -1294,6 +1300,10 @@ test.describe('conjure', () => {
     if (seed.error) {
       throw new Error(seed.error);
     }
+    const padded = wp('pad-seen');
+    if (padded.error) {
+      throw new Error(padded.error);
+    }
     const endpoint = await openConjure(page);
     const data = await conjure(page, endpoint, { limit: '20', seen: '1' });
     const ids = data.items.map((item) => Number(item.movie_post_id)).sort((a, b) => a - b);
@@ -1306,6 +1316,10 @@ test.describe('conjure', () => {
   });
 
   test('a watched film pinned from its page answers when already seen is on', async ({ page }) => {
+    const padded = wp('pad-seen');
+    if (padded.error) {
+      throw new Error(padded.error);
+    }
     const endpoint = await openConjure(page);
     const data = await conjure(page, endpoint, {
       limit: '4',

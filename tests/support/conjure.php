@@ -510,6 +510,39 @@ if ( $action === 'seed' ) {
 	return;
 }
 
+if ( $action === 'pad-seen' ) {
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	wp_set_current_user( $user->ID );
+	$need = function_exists( 'abh_conjure_saw_need' ) ? abh_conjure_saw_need() : 5;
+	$have = 0;
+	if ( function_exists( 'abh_library_list_counts' ) ) {
+		$counts = abh_library_list_counts();
+		$have   = isset( $counts['watched'] ) ? (int) $counts['watched'] : 0;
+	}
+	$n = 0;
+	while ( $have < $need && $n < 20 ) {
+		$n++;
+		$result = abh_library_save(
+			$user->ID,
+			array(
+				'tmdb_id' => (string) ( 910000000 + $n ),
+				'watched' => 1,
+				'queued'  => 0,
+			)
+		);
+		if ( is_wp_error( $result ) ) {
+			continue;
+		}
+		$have++;
+	}
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'watched' => $have ) ) . "\n";
+	return;
+}
+
 if ( $action === 'stream-svcs' ) {
 	$user = get_user_by( 'login', $login );
 	if ( ! $user ) {
