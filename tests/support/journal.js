@@ -33,11 +33,12 @@ async function startJournalWatch(page) {
   const watch = inplaceWatchRow(journal);
   const watchUp = (await watch.count()) > 0 && (await watch.first().isVisible());
   if (!watchUp) {
-    if ((await journal.locator('.journal-viewing.is-inplace').count()) === 0) {
-      await journalAddWatch(journal).click();
-    }
-    await journal.locator('.abh-journal-today-chip .abh-journal-chip-main').click();
-    await expect(journal.locator('.abh-journal-today-chip')).toHaveClass(/is-active/);
+    await journalAddWatch(journal).click();
+  }
+  const today = journal.locator('.abh-journal-today-chip');
+  if (!(await today.evaluate((el) => el.classList.contains('is-active')))) {
+    await today.locator('.abh-journal-chip-main').click();
+    await expect(today).toHaveClass(/is-active/);
   }
   await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
   await expect(inplaceWatchRow(journal)).toBeVisible();
@@ -47,7 +48,9 @@ async function startJournalWatch(page) {
 
 async function startJournalNote(page) {
   const journal = journalSheet(page);
-  if ((await journal.locator('.journal-viewing.is-inplace').count()) === 0) {
+  const note = inplaceNoteRow(journal);
+  const noteUp = (await note.count()) > 0 && (await note.first().isVisible());
+  if (!noteUp) {
     await journalAddNote(journal).click();
   }
   await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
@@ -58,10 +61,13 @@ async function startJournalNote(page) {
 
 async function waitForJournalSave(page, journal) {
   const sheet = journal || journalSheet(page);
-  await expect(sheet.locator('.journal-viewing.is-inplace')).toHaveCount(0, { timeout: 15_000 });
-  await expect(sheet.locator('.abh-library-inplace-chips')).toHaveCount(0);
-  await expect(sheet.locator('.abh-journal-scheduled-hint')).toHaveCount(0);
   await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeHidden();
+  // Movie pages reopen the date form when the saved journal still has no date.
+  if (!/\/movie\//.test(new URL(page.url()).pathname)) {
+    await expect(sheet.locator('.journal-viewing.is-inplace')).toHaveCount(0, { timeout: 15_000 });
+    await expect(sheet.locator('.abh-library-inplace-chips')).toHaveCount(0);
+    await expect(sheet.locator('.abh-journal-scheduled-hint')).toHaveCount(0);
+  }
 }
 
 function watchMovieReload(page) {
@@ -126,9 +132,9 @@ async function saveJournalInplace(page, sheet, opts = {}) {
   if (opts.enter) await page.keyboard.press('Enter');
   else await save.evaluate((el) => el.click());
   await pending;
+  await reloaded;
   await page.waitForLoadState('domcontentloaded').catch(() => {});
   await waitForJournalSave(page, journal);
-  await reloaded;
 }
 
 module.exports = {

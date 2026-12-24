@@ -1647,12 +1647,9 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const journal = page.locator('.movie-page-hero-journal');
     const addWatch = journalAddWatch(journal);
     const addNote = journalAddNote(journal);
-    await expect(journal.locator('.movie-page-hero-journal-empty')).toHaveAttribute('placeholder', 'Add a date and/or a note, URL, or YouTube video');
+    await expect(journal.locator('.movie-page-hero-journal-empty')).toHaveCount(0);
     await expect(addWatch).toBeVisible();
     await expect(addNote).toBeVisible();
-    await expect(addWatch).toHaveAttribute('aria-expanded', 'false');
-    await expect(addNote).toHaveAttribute('aria-expanded', 'false');
-    await addWatch.click();
     await expect(addWatch).toHaveClass(/is-open/);
     await expect(addWatch).toHaveAttribute('aria-expanded', 'true');
     await expect(addNote).toHaveAttribute('aria-expanded', 'false');
@@ -1686,7 +1683,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await saveJournalInplace(page, journal);
 
     const view = journal.locator('.movie-page-hero-journal-view');
-    const card = journal.locator('.journal-viewing--note');
+    const card = journal.locator('.journal-viewing--note:not(.is-inplace)');
     const more = card.locator('.journal-viewing-note-more');
     await expect(card).toContainText('Lorem ipsum');
     await expect(card).toHaveClass(/is-clamped/);
