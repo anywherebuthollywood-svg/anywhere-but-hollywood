@@ -993,7 +993,10 @@ function abh_movie_page_journal_view_markup( $row ) {
 		if ( $notes !== '' ) {
 			$html .= '<div class="movie-notes"><div class="movie-notes-text">' . $notes . '</div></div>';
 		} else {
-			$html .= '<p class="movie-page-hero-journal-empty">' . esc_html__( 'Watched it? Drop a note.', 'abh' ) . '</p>';
+			$placeholder = function_exists( 'abh_library_note_placeholder' )
+				? abh_library_note_placeholder()
+				: __( 'Add a date and/or a note, URL, or YouTube video', 'abh' );
+			$html .= '<textarea class="movie-page-hero-journal-empty" rows="3" readonly placeholder="' . esc_attr( $placeholder ) . '" aria-label="' . esc_attr( $placeholder ) . '"></textarea>';
 		}
 	}
 	if ( is_user_logged_in() ) {
@@ -1446,7 +1449,8 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal-cancel{appearance:none;-webkit-appearance:none;flex:0 0 auto;margin:0;padding:4px 0;border:0;background:none;color:#F4C15A;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .movie-page-hero-journal-cancel[hidden]{display:none!important}
 .movie-page-hero-journal-cancel:hover{color:#fff}
-.movie-page-hero-journal-empty{margin:6px 0 8px;font-size:13px;font-weight:500;font-style:normal;color:#556677;line-height:1.35}
+.movie-page-hero-journal-empty{display:block;width:100%;box-sizing:border-box;min-height:76px;margin:6px 0 8px;padding:10px 12px;border:1px solid rgba(201,140,40,.35);border-radius:12px;background:#162129;color:#eef4f8;font:inherit;font-size:16px;font-weight:500;line-height:1.45;resize:none;cursor:text;outline:none}
+.movie-page-hero-journal-empty::placeholder{color:#8aa0ac;opacity:1}
 .movie-page-hero-journal.is-inplace .movie-page-hero-journal-empty{display:none}
 .movie-page-hero-journal-meta{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:0 0 8px}
 .movie-page-hero-poster{display:flex;flex-direction:column;align-items:center;width:240px;max-width:240px;min-width:240px;align-self:start;justify-self:start;overflow:visible;background:transparent;padding:0 0 8px;--abh-movie-btn:48px;--abh-movie-btn-pull:0px}
