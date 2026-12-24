@@ -382,8 +382,8 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await page.goto('/wp-admin/');
     await expect(page).toHaveURL(/\/library\/?(\?|$)/);
-    await expect(page.getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
+    await expect(page.locator('#primary .abh-discovery-tabs')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Picks and shelves' })).toHaveCount(0);
     const stuff = await openMyStuff(page);
     const pinMenu = stuff.getByRole('link', { name: /^Pinboard/ });
     if (await pinMenu.isVisible()) {

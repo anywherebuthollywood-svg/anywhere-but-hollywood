@@ -332,15 +332,11 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const daysBox = await cal.locator('.abh-log-cal-days').boundingBox();
     const filterBox = await filter.boundingBox();
     const extrasBox = await cal.locator('.abh-log-cal-extras').boundingBox();
-    const loopNavBox = await page.locator('.abh-library-loop-head-cal > .abh-library-loop-nav').boundingBox();
-    expect(headingBox && daysBox && filterBox && extrasBox && loopNavBox).toBeTruthy();
+    const tabsBox = await page.locator('#primary .abh-discovery-tabs').boundingBox();
+    expect(headingBox && daysBox && filterBox && extrasBox && tabsBox).toBeTruthy();
     expect(filterBox.y).toBeGreaterThan(daysBox.y + daysBox.height - 4);
     expect(filterBox.y + filterBox.height).toBeLessThanOrEqual(extrasBox.y + 8);
-    if (phone) {
-      expect(loopNavBox.y + loopNavBox.height).toBeLessThanOrEqual(headingBox.y + 4);
-    } else {
-      expect(Math.abs(loopNavBox.y - headingBox.y)).toBeLessThan(16);
-    }
+    expect(tabsBox.y + tabsBox.height).toBeLessThanOrEqual(headingBox.y + 8);
     const headBox = await page.locator('.abh-library-loop-head-cal').boundingBox();
     const coreBox = await nav.locator('.abh-log-cal-nav-core').boundingBox();
     expect(headBox && coreBox).toBeTruthy();
@@ -350,14 +346,11 @@ test.describe('library calendar', { tag: '@local' }, () => {
     // Phone month/year wraps get extra padding; desktop keeps them on one baseline.
     expect(Math.abs(yearBox.y - headingBox.y)).toBeLessThan(phone ? 16 : 6);
     const chrome = await page.evaluate(() => {
-      const clear = (c) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
       return {
         head: getComputedStyle(document.querySelector('.abh-library-loop-head-cal')).backgroundColor,
-        nav: getComputedStyle(document.querySelector('.abh-library-loop-head-cal > .abh-library-loop-nav')).backgroundColor,
       };
     });
     expect(chrome.head === 'rgba(0, 0, 0, 0)' || chrome.head === 'transparent').toBeTruthy();
-    expect(chrome.nav === 'rgba(0, 0, 0, 0)' || chrome.nav === 'transparent').toBeTruthy();
     const cardChrome = await page.evaluate(() => {
       const edge = getComputedStyle(document.querySelector('.abh-log-cal-card-edge'));
       const stroke = getComputedStyle(document.querySelector('.abh-log-cal-card-stroke'));
@@ -430,7 +423,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
         return el ? el.getBoundingClientRect().toJSON() : null;
       };
       const overlap = (a, b) => a && b && !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-      const navBox = r('.abh-library-loop-head-cal > .abh-library-loop-nav');
+      const navBox = r('#primary .abh-discovery-tabs');
       const core = r('.abh-library-loop-head-cal .abh-log-cal-nav-core');
       const today = r('.abh-library-loop-head-cal .abh-log-cal-today');
       const filter = r('.abh-log-calendar .abh-log-cal-filter');
